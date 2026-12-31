@@ -61,8 +61,50 @@ public class BotOptionsTests
     [Fact]
     public void TheUsageNamesTheFlags()
     {
-        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no] [--breaks yes|no]", BotOptions.Usage);
+        Assert.Equal(
+            "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd|town] [--cheat <n>] [--crates yes|no] [--breaks yes|no]\n"
+            + "       Gametest.Bot [--address <ip>] --trade silo --count 1|2 [--seconds <s>] [--diary <path>] [--day 1..28] [--habit safe|fast|quiet] [--keys <path>]",
+            BotOptions.Usage);
     }
+
+    [Fact]
+    public void ATradeIsRead()
+    {
+        Assert.Equal(
+            new BotOptions(null, 2, 1500, null, Trade: "silo", Diary: "d.jsonl", Day: 3),
+            BotOptions.Parse(["--trade", "silo", "--count", "2", "--day", "3", "--diary", "d.jsonl"]));
+        Assert.Equal(
+            new BotOptions(IPAddress.Loopback, 1, 90, null, Trade: "silo", Keys: "k", HabitName: "quiet"),
+            BotOptions.Parse(["--address", "127.0.0.1", "--trade", "silo", "--count", "1", "--seconds", "90", "--keys", "k", "--habit", "quiet"]));
+        Assert.Equal(28, BotOptions.Parse(["--trade", "silo", "--count", "1", "--day", "28"])!.Day);
+        Assert.Null(BotOptions.Parse(["--count", "5", "--seconds", "9"])!.Trade);
+    }
+
+    [Theory]
+    [InlineData("--trade silo --count 3")]
+    [InlineData("--trade silo --count 0")]
+    [InlineData("--trade silo")]
+    [InlineData("--trade silo --count 2 --seconds 0")]
+    [InlineData("--trade silo --count 2 --walk town")]
+    [InlineData("--trade silo --count 2 --crates yes")]
+    [InlineData("--trade silo --count 2 --cheat 1")]
+    [InlineData("--trade silo --count 2 --breaks yes")]
+    [InlineData("--trade silo --count 2 --report r")]
+    [InlineData("--trade smith --count 2")]
+    [InlineData("--trade silo --count 2 --day 0")]
+    [InlineData("--trade silo --count 2 --day 29")]
+    [InlineData("--trade silo --count 2 --day x")]
+    [InlineData("--trade silo --count 2 --habit loud")]
+    [InlineData("--count 2 --seconds 9 --diary x")]
+    [InlineData("--count 2 --seconds 9 --day 1")]
+    [InlineData("--count 2 --seconds 9 --keys k")]
+    [InlineData("--count 2 --seconds 9 --habit safe")]
+    public void RefusesATradeThatIsNotOne(string line) => Assert.Null(BotOptions.Parse(line.Split(' ')));
+
+    [Theory]
+    [InlineData("--diary")]
+    [InlineData("--keys")]
+    public void RefusesAnEmptyPathOfATrade(string flag) => Assert.Null(BotOptions.Parse(["--trade", "silo", "--count", "2", flag, ""]));
 
     [Fact]
     public void WalkFlagIsRead()
