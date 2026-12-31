@@ -236,8 +236,10 @@ public sealed partial class Cell
     private static short TurnedTowards(short from, int to) =>
         Heading.Normalise(from + Math.Clamp(Heading.Normalise(to - from), (short)-WatchTurnsCentiDegrees, (short)WatchTurnsCentiDegrees));
 
-    // Whether this is he, and not a player: his number is his only where somebody keeps watch.
-    private bool IsWatch(int playerId) => playerId == Fights.Watch.Id && Watch is not null;
+    /// <summary>Whether this is the one who keeps watch, and not a player: his number (<see cref="Fights.Watch.Id"/>) is his only where somebody keeps watch.</summary>
+    /// <param name="playerId">The number.</param>
+    /// <returns>True when it is he, whether he is here or not.</returns>
+    public bool IsWatch(int playerId) => playerId == Fights.Watch.Id && Watch is not null;
 
     // The fighter of one who comes here, from a save or a hand-over. A mark is by number: one from before the one who keeps watch was
     // born here is on whoever kept it before him, somewhere else, and it is let go. That goes for the turn he was born in too, for nobody

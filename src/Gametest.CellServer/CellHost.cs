@@ -251,7 +251,7 @@ public sealed partial class CellHost
     }
 
     /// <summary>
-    /// One turn: what has arrived, then the fight, then the release of players now in a neighbour's cells, then the shadows for
+    /// One turn: what has arrived, then the one who keeps watch, then the fight, then the release of players now in a neighbour's cells, then the shadows for
     /// each neighbour, then the tick, all on the one clock every server shares. The report of the players owned after
     /// the turn goes out before anything else the turn sends, on the same connection. A released player's hand-over
     /// is held until a report without it is accepted, so the world module has written the giver's claim without the
@@ -300,6 +300,7 @@ public sealed partial class CellHost
             }
         }
 
+        TendTheWatch(turn, toPlayers);
         RunFight(turn, toPlayers);
 
         // Players taken up in a cell that knows no thing are told their backpack at once (Ruling 11).
@@ -320,7 +321,7 @@ public sealed partial class CellHost
         {
             mapTaken = false;
             await log.WriteLineAsync($"the map is now version {map.Version}: {partition.Leaves.Count} leaves, {partition.Leaves.Values.Count(o => o == server)} of them mine").ConfigureAwait(false);
-            foreach (var (playerId, _) in cell.Members)
+            foreach (var (playerId, _) in cell.Steered)
             {
                 AddTestInfo(playerId, toPlayers);
             }
@@ -899,7 +900,7 @@ public sealed partial class CellHost
     private void AddTrialBookings(uint turn, long now)
     {
         var last = lastBookedTurn ?? (turn > 0 ? turn - 1 : 0);
-        int[] members = [.. cell.Members.Select(m => m.PlayerId)];
+        int[] members = [.. cell.Steered.Select(m => m.PlayerId)];
         foreach (var t in TrialBookings.TurnsToBook(last, turn))
         {
             foreach (var booking in TrialBookings.At(t, server, fence, members))
@@ -1197,7 +1198,7 @@ public sealed partial class CellHost
     /// </summary>
     private void CountTurn(TimeSpan took)
     {
-        int[] present = [.. cell.Members.Select(m => m.PlayerId)];
+        int[] present = [.. cell.Steered.Select(m => m.PlayerId)];
         load.Turn(took, present);
         GcRead[] kinds = [.. GcKinds.Select(ReadGc)];
         gcPauses.Read(load, kinds, GC.GetTotalPauseDuration());
@@ -1226,7 +1227,7 @@ public sealed partial class CellHost
             return;
         }
 
-        foreach (var (playerId, _) in cell.Members)
+        foreach (var (playerId, _) in cell.Steered)
         {
             toPlayers.Add((playerId, true, figures));
         }
@@ -1243,7 +1244,7 @@ public sealed partial class CellHost
     private async Task ReportAsync(List<ReleasedHandOver> released, CancellationToken cancellation)
     {
         var now = DateTimeOffset.UtcNow;
-        int[] players = [.. cell.Members.Select(m => m.PlayerId).Order()];
+        int[] players = [.. cell.Steered.Select(m => m.PlayerId).Order()];
         if (reportedPlayers is not null
             && players.SequenceEqual(reportedPlayers)
             && TransitNow(players, released).SequenceEqual(reportedTransit)
@@ -1315,7 +1316,7 @@ public sealed partial class CellHost
     private async Task<bool> PublishReportAsync(int[] players, List<ReleasedHandOver> released, CancellationToken cancellation)
     {
         reportNumber++;
-        var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
+        var loads = partition.LoadsOf(server, cell.Steered.Select(m => (m.State.XCm, m.State.ZCm)));
         InTransit[] transit = [.. TransitNow(players, released)];
         var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber, transit, cell.SomeoneIsOut));
         try

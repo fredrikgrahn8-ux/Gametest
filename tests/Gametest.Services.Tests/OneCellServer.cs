@@ -33,6 +33,7 @@ internal sealed class OneCellServer : IAsyncDisposable
 
     private readonly int server;
     private readonly long fence;
+    private readonly int border;
     private readonly FakeNats nats = new();
     private readonly SavingModule saving;
     private readonly EconomyModule economy;
@@ -44,6 +45,7 @@ internal sealed class OneCellServer : IAsyncDisposable
     private readonly ConcurrentQueue<(byte[] Data, string ReplyTo)> reports = new();
     private readonly Lines log;
     private volatile bool worldIsSilent;
+    private volatile Neighbour? toNeighbour;
     private readonly Task<bool> running;
     private readonly CellInbox inbox;
 
@@ -57,11 +59,14 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <param name="cell">Its cell; null for a new one.</param>
     /// <param name="logOut">Whether a body stands on when its window is gone.</param>
     /// <param name="handToHand">Whether its world is one of the bots', where a thing is put on the ground.</param>
+    /// <param name="ledgerTrial">Whether trial changes are booked for its players.</param>
+    /// <param name="border">The x of the border.</param>
     /// <param name="silentTo">The subjects that nobody answers yet (<see cref="AnswerHeldAsync"/>).</param>
-    public OneCellServer(ISaveStore saves, ILedgerStore ledger, int server = 1, (int West, int East)? owners = null, bool keepsWorld = true, long fence = 10, Cell? cell = null, bool logOut = false, bool handToHand = false, params string[] silentTo)
+    public OneCellServer(ISaveStore saves, ILedgerStore ledger, int server = 1, (int West, int East)? owners = null, bool keepsWorld = true, long fence = 10, Cell? cell = null, bool logOut = false, bool handToHand = false, bool ledgerTrial = false, int border = Border, params string[] silentTo)
     {
         this.server = server;
         this.fence = fence;
+        this.border = border;
         saving = new SavingModule(saves);
         economy = new EconomyModule(ledger);
         Silent = [.. silentTo];
@@ -69,6 +74,11 @@ internal sealed class OneCellServer : IAsyncDisposable
         nats.Published = (subject, data) =>
         {
             published.Enqueue((subject, data));
+            if (subject == toNeighbour?.Subject)
+            {
+                toNeighbour.Server.Give(subject, data);
+            }
+
             WhenPublished?.Invoke();
             if (subject == Subjects.ToPlayer && Codec.DecodeEnvelope(data).Gone)
             {
@@ -83,10 +93,10 @@ internal sealed class OneCellServer : IAsyncDisposable
         nats.Asked = Ask;
         var preset = Preset.Parse(handToHand ? Json.Replace("\"handToHand\": false", "\"handToHand\": true", StringComparison.Ordinal) : Json);
         var (west, east) = owners ?? (server, server);
-        Map = Partition.SplitAtX(Border, west, east).ToMap(1, []);
+        Map = Partition.SplitAtX(border, west, east).ToMap(1, []);
         Cell = cell ?? new Cell { Outpost = true, Distress = true, Silo = true, TakesOre = true, SideBySide = true, TwoHands = true, LogOut = logOut };
         inbox = CellInbox.OpenAsync(nats, server, stopping.Token).GetAwaiter().GetResult();
-        var host = new CellHost(Cell, preset, server, fence, Map, "abc", nats, inbox, log) { Clock = default, KeepsWorld = keepsWorld };
+        var host = new CellHost(Cell, preset, server, fence, Map, "abc", nats, inbox, log) { Clock = default, KeepsWorld = keepsWorld, LedgerTrial = ledgerTrial };
         running = host.RunAsync(stopping.Token);
     }
 
@@ -272,6 +282,10 @@ internal sealed class OneCellServer : IAsyncDisposable
         }
     }
 
+    /// <summary>From now on another cell server gets what this one sends it of its players near the border, turn for turn.</summary>
+    /// <param name="other">The other.</param>
+    public void IsHeardBy(OneCellServer other) => toNeighbour = new(Subjects.Cell(other.server, "shadows"), other);
+
     /// <summary>The gateway says that a player's cells have come here from a server that fell.</summary>
     /// <param name="player">The player.</param>
     /// <param name="away">Whether nobody sits at its window.</param>
@@ -308,7 +322,7 @@ internal sealed class OneCellServer : IAsyncDisposable
     /// <summary>The world module gives the cells east of the border to a third server, since the one that had them fell.</summary>
     /// <param name="from">The server that fell.</param>
     /// <param name="to">The third.</param>
-    public void TheEastGoes(int from, int to) => Changes(Partition.SplitAtX(Border, server, to), [new Move(from, to)]);
+    public void TheEastGoes(int from, int to) => Changes(Partition.SplitAtX(border, server, to), [new Move(from, to)]);
 
     /// <summary>The world module moves the other server's cells to this one while both live.</summary>
     public void IsGivenTheRest() => GetsAll([]);
@@ -384,7 +398,7 @@ internal sealed class OneCellServer : IAsyncDisposable
         stopping.Dispose();
     }
 
-    private void GetsAll(Move[] moves) => Changes(Partition.SplitAtX(Border, server, server), moves);
+    private void GetsAll(Move[] moves) => Changes(Partition.SplitAtX(border, server, server), moves);
 
     private void Changes(Partition partition, Move[] moves)
     {
@@ -434,6 +448,8 @@ internal sealed class OneCellServer : IAsyncDisposable
             nats.Give(replyTo, answer);
         }
     }
+
+    private sealed record Neighbour(string Subject, OneCellServer Server);
 
     private sealed class Lines(Func<int> published) : TextWriter
     {

@@ -168,7 +168,7 @@ Console.WriteLine(direct is null
 
 // The ground bakes in a few seconds the first time: do it now, not inside a turn.
 var ground = Ground.SmallWorld;
-var cell = new Cell(ground) { WorkSites = preset.WorkSites, Silo = preset.Silo, Car = preset.Car, Disturbs = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo, TakesOre = preset.Silo, Repairs = preset.Repair, Outpost = preset.Outpost, BuoyLine = preset.BuoyLine, Distress = preset.Distress, LogOut = preset.LogOut, Trial = preset.Trial is { } trial ? new TrialWorld(trial, preset.PlaceFor) : null, Fight = fight, GroundThings = preset.Crates, Charges = preset.Charges };
+var cell = new Cell(ground) { WorkSites = preset.WorkSites, Silo = preset.Silo, Car = preset.Car, Disturbs = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo, TakesOre = preset.Silo, Repairs = preset.Repair, Outpost = preset.Outpost, BuoyLine = preset.BuoyLine, Distress = preset.Distress, LogOut = preset.LogOut, Trial = preset.Trial is { } trial ? new TrialWorld(trial, preset.StartOf) : null, Watch = preset.Watch, Fight = fight, GroundThings = preset.Crates, Charges = preset.Charges };
 cell.BeginSiloAt(preset.SiloSteps);
 var host = new CellHost(cell, preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock, LedgerTrial = ledgerTrial, KeepsWorld = Environment.GetEnvironmentVariable("WORLD") is { Length: > 0 } };
 var clean = await host.RunAsync(stop.Token);

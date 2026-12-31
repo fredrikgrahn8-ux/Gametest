@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Places;
 using Gametest.Logic.Things;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -131,8 +132,8 @@ public class PresetTests
 
         var withCar = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
             .Where(file => Preset.Parse(File.ReadAllText(file)).Car)
-            .Select(Path.GetFileNameWithoutExtension);
-        Assert.Equal(["fight-car"], withCar);
+            .Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal);
+        Assert.Equal(["fight-alone", "fight-car"], withCar);
     }
 
     [Fact]
@@ -613,17 +614,17 @@ public class PresetTests
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
 
     [Fact]
-    public void FightCarIsATrial() =>
-        Assert.Equal(new TrialRules(60, 100), Load("fight-car").Trial);
+    public void WhereOneFightsAtTheCarIsATrial() =>
+        Assert.All(["fight-car", "fight-alone"], name => Assert.Equal(new TrialRules(60, 100), Load(name).Trial));
 
     [Fact]
     public void NoOtherPresetIsATrial()
     {
         var trials = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json")
             .Where(file => Preset.Parse(File.ReadAllText(file)).Trial is not null)
-            .Select(Path.GetFileNameWithoutExtension);
+            .Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal);
 
-        Assert.Equal(["fight-car"], trials);
+        Assert.Equal(["fight-alone", "fight-car"], trials);
         Assert.Null(Preset.Parse("{" + OnePlace + "}").Trial);
     }
 
@@ -658,13 +659,13 @@ public class PresetTests
     }
 
     [Fact]
-    public void OnlyFightCarIsAFight()
+    public void OnlyTheTwoAtTheCarAreAFight()
     {
         var files = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json");
-        var fights = files.Where(file => Preset.Parse(File.ReadAllText(file)).Fight).Select(Path.GetFileNameWithoutExtension);
+        var fights = files.Where(file => Preset.Parse(File.ReadAllText(file)).Fight).Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal);
 
         Assert.True(files.Length > 40, $"only {files.Length} presets were read");
-        Assert.Equal(["fight-car"], fights);
+        Assert.Equal(["fight-alone", "fight-car"], fights);
         Assert.False(Preset.Parse("{" + OnePlace + "}").Fight);
         Assert.False(Preset.Parse("{" + OnePlace + """, "fight": false }""").Fight);
     }
@@ -687,4 +688,76 @@ public class PresetTests
     [InlineData(""" "fight": null """)]
     public void AFightThatIsNotTrueOrFalseIsRefused(string rest) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + "," + rest + "}"));
+
+    private const string ACar = """ "car": true """;
+    private const string AFight = """ "fight": true """;
+    private const string ATrial = """ "trial": { "upAfterSeconds": 6, "wholeAfterSeconds": 10 } """;
+
+    [Theory]
+    [InlineData("the car", AFight, ATrial)]
+    [InlineData("the fight", ACar, ATrial)]
+    [InlineData("the trial", ACar, AFight)]
+    public void AnOpponentNeedsTheCarTheFightAndTheTrial(string missing, params string[] has)
+    {
+        Assert.Equal("first", WithOpponent("\"first\"", ACar, AFight, ATrial).Opponent);
+        Assert.Equal($"The preset has an opponent and not {missing}: he walks round the car, fights by the fight's figures, and stands up as the trial says.", Assert.Throws<InvalidDataException>(() => WithOpponent("\"first\"", has)).Message);
+    }
+
+    // By the rules of the silo he would be a hand to it, and by those of the signal he would wake in town. In the outpost a buoy would call him out by his number.
+    [Theory]
+    [InlineData(""" "silo": true """, "the silo")]
+    [InlineData(""" "distress": true """, "the distress signal")]
+    [InlineData(""" "outpost": true """, "the outpost")]
+    [InlineData(""" "outpost": true, "distress": true """, "the distress signal")]
+    public void NothingThatWouldTakeAnOpponentForAPlayerStandsBesideHim(string beside, string named) =>
+        Assert.Equal($"The preset has an opponent and {named}; its rules would take him for a player.", Assert.Throws<InvalidDataException>(() => WithOpponent("\"first\"", ACar, AFight, ATrial, beside)).Message);
+
+    [Theory]
+    [InlineData("second")]
+    [InlineData("First")]
+    [InlineData("")]
+    public void AnotherWordForHimIsRefused(string word) =>
+        Assert.Equal($"The preset has the opponent \"{word}\"; it can be first.", Assert.Throws<InvalidDataException>(() => WithOpponent($"\"{word}\"", ACar, AFight, ATrial)).Message);
+
+    [Fact]
+    public void OnlyFightAloneHasAnOpponent()
+    {
+        var files = Directory.GetFiles(Path.Combine(RepoRoot(), "cluster", "presets"), "*.json");
+        var with = files.Select(file => Preset.Parse(File.ReadAllText(file))).Where(p => p.Opponent is not null || p.Watch is not null);
+
+        Assert.Equal(["fight-alone"], with.Select(p => p.Name));
+        Assert.Null(WithOpponent("null", ACar, AFight, ATrial).Opponent);
+    }
+
+    // The same world but for him, and one place: a second window stands a metre behind the first.
+    [Fact]
+    public void FightAloneIsFightCarWithHimInTheOthersPlace()
+    {
+        var (alone, car) = (Load("fight-alone"), Load("fight-car"));
+
+        Assert.Equal(("fight-alone", "first"), (alone.Name, alone.Opponent));
+        Assert.Equal([car.Places[0]], alone.Places);
+        Assert.Equal(car.Places[0] with { XCm = car.Places[0].XCm - 100 }, alone.PlaceFor(1));
+        Assert.Equal((car.Clock, car.Car, car.Fight, car.Trial, car.LogOut), (alone.Clock, alone.Car, alone.Fight, alone.Trial, alone.LogOut));
+        Assert.Equal(car.Partition.Leaves, alone.Partition.Leaves);
+    }
+
+    [Fact]
+    public void HisStartIsHisFirstPost()
+    {
+        var alone = Load("fight-alone");
+        var (xCm, zCm) = TheCar.Watch.Corners[0];
+
+        // Facing out: east, and a little south as the post lies.
+        Assert.Equal(new State(xCm, zCm, 9_395), alone.StartOf(Watch.Place - 1));
+        Assert.Equal(alone.Watch!.FirstPost, alone.StartOf(Watch.Place - 1));
+        Assert.Equal((alone.PlaceFor(0), alone.PlaceFor(1), alone.PlaceFor(253)), (alone.StartOf(0), alone.StartOf(1), alone.StartOf(253)));
+
+        // Where he is not, that number is a player's like any other.
+        Assert.Equal(Load("fight-car").PlaceFor(254), Load("fight-car").StartOf(254));
+        Assert.Contains("Trial = preset.Trial is { } trial ? new TrialWorld(trial, preset.StartOf) : null, Watch = preset.Watch,", ClientProject.RepoFile("src", "Gametest.CellServer", "Program.cs"), StringComparison.Ordinal);
+    }
+
+    private static Preset WithOpponent(string opponent, params string[] rest) =>
+        Preset.Parse("{" + string.Join(",", [OnePlace, $" \"opponent\": {opponent} ", .. rest]) + "}");
 }
