@@ -213,7 +213,13 @@ internal sealed partial class StockCheck : Node
         var speed = row.SpeedAt(picture);
         var seen = new PersonSeen
         {
-            Speed = speed, Way = row.Way, Strolls = row.Strolls, Creeps = PersonBearing.SeemsToCreep(speed, row.Strolls), Ready = row.Ready, Aims = row.Aims, Hand = InHand.Weapon,
+            Speed = speed,
+            Way = row.Way,
+            Strolls = row.Strolls,
+            Creeps = PersonBearing.SeemsToCreep(speed, row.Strolls),
+            Ready = row.Ready,
+            Aims = row.Aims,
+            Hand = InHand.Weapon,
         };
         foreach (var person in people)
         {
