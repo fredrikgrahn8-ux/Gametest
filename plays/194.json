@@ -38,8 +38,8 @@
     {
       "id": "creep",
       "what": {
-        "sv": "att krypa med [Ctrl] nere medan du styr med [W]",
-        "en": "creeping with [Ctrl] held while you steer with [W]"
+        "sv": "att gå och krypa med tangenterna [W] och vänster [Ctrl], och att släppa en markering med [Esc]",
+        "en": "walking and creeping with the keys [W] and the left [Ctrl], and letting go of a mark with [Esc]"
       }
     },
     {
@@ -47,6 +47,13 @@
       "what": {
         "sv": "att höra hans steg genom den höga lådan, i dina högtalare eller hörlurar",
         "en": "hearing his steps through the tall box, in your speakers or headphones"
+      }
+    },
+    {
+      "id": "turn",
+      "what": {
+        "sv": "att vända sig med höger musknapp, och att vrida bilden med vänster medan du kryper",
+        "en": "turning with the right mouse button, and turning the picture with the left one while creeping"
       }
     }
   ],
@@ -56,7 +63,7 @@
     "steps": [
       {
         "in": "page",
-        "do": "sätt på ljudet, helst i *hörlurar*: i steg tre går du efter hans steg. Ha den här sidan på telefonen om du kan..",
+        "do": "sätt på ljudet, helst i *hörlurar*: i steg tre går du efter hans steg. Ha den här sidan på telefonen om du kan.",
         "until": "Du hör ljud från datorn."
       },
       {
@@ -80,7 +87,7 @@
         {
           "system": "Linux",
           "date": "2026-12-31",
-          "by": "AI, with a script that pressed the keys and moved the mouse"
+          "by": "AI, with a script that walked the way from inside the client; of the mouse and the keys only the click that starts was real"
         }
       ],
       "overview": [
@@ -133,7 +140,11 @@
             "W"
           ],
           "picture": "plays/194-way.svg",
-          "looksWrong": "på bilden är din start längst ner och framåt är uppåt. Han vänder sig kanske efter dig redan nu: det är rätt."
+          "looksWrong": "på bilden är din start längst ner och framåt är uppåt. Han vänder sig kanske efter dig redan nu: det är rätt.",
+          "relies": [
+            "creep",
+            "turn"
+          ]
         },
         {
           "in": "alone",
@@ -164,8 +175,8 @@
         },
         {
           "in": "alone",
-          "do": "stå still och vänta på honom. Han kommer från höger, går förbi *framför* lådan, stannar en stund där och försvinner sedan *bakom* den. När han har försvunnit: räkna långsamt till åtta.",
-          "until": "Han syns inte längre. Du behöver inte räkna exakt: mellan fyra och tolv sekunder går bra. Han kan titta på dig när han går förbi, men han siktar inte."
+          "do": "stå still och vänta på honom. Han kommer från höger, stannar en stund *framför* lådan, går vidare åt vänster och stannar *en gång till*, till vänster om lådan. Räkna inte då: du ser honom ju fortfarande. *När han har gått vidare därifrån och är helt borta bakom lådan*: räkna långsamt till åtta.",
+          "until": "Han har stannat två gånger där du ser honom, och är sedan borta. Det tar ungefär fyrtio sekunder från det att han lämnade stället framför lådan, och den sista biten ser du honom gå bort från dig. Du behöver inte räkna exakt: mellan fyra och tolv sekunder går bra. Han kan titta på dig när han går förbi, men han siktar inte."
         },
         {
           "in": "alone",
@@ -208,7 +219,8 @@
             3
           ],
           "relies": [
-            "creep"
+            "creep",
+            "turn"
           ]
         },
         {
