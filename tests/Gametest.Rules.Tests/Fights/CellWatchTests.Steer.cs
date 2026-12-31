@@ -214,8 +214,14 @@ public partial class CellWatchTests
 
     // By the way that the page tells: from north of the half, with the half between them, while he is on the other side; then to the west end of
     // it, and when he has stopped at the post on the other side, creep along the inside. The one who creeps goes by what he is told himself.
-    [Fact]
-    public void ACreeperCanComeUpBehindHim()
+    // Nobody counts seconds as a clock does: he may begin after four of them and after twelve.
+    [Theory]
+    [InlineData(4)]
+    [InlineData(6)]
+    [InlineData(8)]
+    [InlineData(10)]
+    [InlineData(12)]
+    public void ACreeperCanComeUpBehindHim(int countsTo)
     {
         var watch = new Steered(AsPlanned);
         var (at, nearest, creepsFrom) = ((X: -750.0, Z: 4_500.0), int.MaxValue, 0u);
@@ -231,7 +237,7 @@ public partial class CellWatchTests
             var isInSight = told is { Hands: not (byte)HandsHold.NotTold };
             hasSeenHim |= isInSight;
             goneSince = isInSight ? watch.Turn : goneSince;
-            if (!hasSeenHim || (creepsFrom == 0 && watch.Turn < goneSince + 60))
+            if (!hasSeenHim || (creepsFrom == 0 && watch.Turn < goneSince + (10 * countsTo)))
             {
                 continue;
             }
@@ -254,7 +260,7 @@ public partial class CellWatchTests
                 (int, int)? now = told is null ? null : (told.State.XCm, told.State.ZCm);
                 isSilentSince = now is not null && now != heardAt ? watch.Turn : isSilentSince;
                 heardAt = now;
-                if (isSilentSince != 0 && watch.Turn >= isSilentSince + 5 && watch.Turn >= creepsFrom - 60 + 500)
+                if (isSilentSince != 0 && watch.Turn >= isSilentSince + 5 && watch.Turn >= creepsFrom - (10 * countsTo) + 500)
                 {
                     comesUp = true;
                     way = new([(-950, 1_100), (-600, 1_000), (-100, 950)]);
