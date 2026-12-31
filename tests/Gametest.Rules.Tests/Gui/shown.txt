@@ -830,7 +830,7 @@ Alt: Steps Left {3} The casing, done (line 100)
 Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, both of you
-== the lift is done, half the ore each
+== the lift is done, and you have taken what there was
 new: Card BottomMiddle {11} The silo is open, it is empty, you hold 450 ore
 known: Card BottomMiddle {11} The silo is open, it is empty, you hold 450 ore
 Alt: Card BottomMiddle {11} The silo is open, it is empty, you hold 450 ore

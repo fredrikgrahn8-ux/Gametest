@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
@@ -425,7 +426,8 @@ public class CrossingLineTests
     }
 
     // The square that the question named is the one that empties when Confirm has been clicked, whatever is clicked on around it: a t throws the square
-    // after it away. The first of the two that is answered is never taken for the other.
+    // after it away. The first of the two that is answered is never taken for the other. What is on its way out of a square already, or waits to be, still looks
+    // as if it lay there, and Confirm throws nothing in its place.
     [Theory]
     [InlineData("t0a", 560, "1:250 2:60", 0)]
     [InlineData("t1a", 560, "0:250 2:60", 0)]
@@ -438,6 +440,10 @@ public class CrossingLineTests
     [InlineData("0at2a", 560, "1:250", 250)]
     [InlineData("t00aa", 560, "1:250 2:60", 0)]
     [InlineData("t0p2p1papapa", 750, "", 500)]
+    [InlineData("0t0a", 560, "1:250 2:60", 250)]
+    [InlineData("t0t0a", 560, "1:250 2:60", 0)]
+    [InlineData("10t0aa", 560, "2:60", 500)]
+    [InlineData("0at0t1a", 560, "2:60", 250)]
     public void TheSquareThatIsThrownAwayIsTheOneThatEmpties(string course, int ore, string left, int back)
     {
         var bag = new AtTheBag(ore, 1_000 - ore);
@@ -462,9 +468,40 @@ public class CrossingLineTests
         Assert.Equal(0, line.Take(Bag(250)));
         Assert.False(line.IsBusy);
 
-        line.Throws([new(Torch)], sees, 200, 3);
+        Assert.Equal([new(Torch)], line.Throws([new(Torch)], sees, 200, 3));
         line.Throws([], sees, 200, 4);
         Assert.False(line.IsBusy);
+    }
+
+    // A pile of two on its way into the silo when Confirm is clicked is not thrown away: only the pack that is still the player's.
+    [Fact]
+    public void AThingOnItsWayOverIsNotThrownAway()
+    {
+        line.Presses([In(Tool), Out(Lying)], Sees(0, 0, Tool, Torch), 0);
+        Assert.Equal([new(Torch)], line.Throws([new(Tool), new(Torch)], Sees(0, 0, Tool, Torch), 50, 0));
+    }
+
+    // Two of one's own go along, and a third lies in the silo. The first is put in, and at once the third is pressed: the server counts the first no
+    // more, and so the line does not say that only two go along. When the first is refused it counts again.
+    [Fact]
+    public void WhatIsPutInMakesRoomForAnotherOfOnesOwn()
+    {
+        const int Me = 1;
+        var mine = Locker.StockOf(Me);
+        var third = mine[2];
+        var two = Sees(0, 0) with { PlayerId = Me, Carried = [.. mine.Take(2).Select(t => new ThingCarried(t.Id, t.Recipe, GearPlace.None))], Beside = BagDropTests.Told(0, (third.Id, third.Recipe, 0)) };
+        ClientSees Now() => two with { IsCrossing = line.IsBusy, ComesOver = line.ComesOver, GoesOut = line.GoesOut };
+        StackDo Third() => StackPress.Of(line.AsItLands(Now(), Spots.BoxFirst - 1), Spots.BoxFirst - 1, StackKeys.Shift);
+
+        Assert.Equal(StackDo.Nothing, Third());
+        line.Presses([In(mine[0].Id)], Now(), 0);
+        Assert.Equal(StackDo.Crosses, Third());
+        line.Take(Bag(0) with { Refusal = (byte)ThingRefusal.NoSlotBeside });
+        Assert.Equal(StackDo.Nothing, Third());
+
+        // What comes out makes none.
+        line.Presses([Out(Lying)], Now(), 100);
+        Assert.Equal(StackDo.Nothing, Third());
     }
 
     // The ledger is slow, and ore is on its way when Confirm is clicked: the server says "Wait a moment" to the throw at once. That is no answer to the
@@ -628,8 +665,7 @@ public class CrossingLineTests
         {
             nowMs += 50;
             var away = GuiMatch.ToThrow(Now, square);
-            line.Throws(away, Now, nowMs, square);
-            unanswered.Enqueue((away.Single().Ore, false));
+            line.Throws(away, Now, nowMs, square).ToList().ForEach(a => unanswered.Enqueue((a.Ore, false)));
         }
 
         private void Sends(IReadOnlyList<BesidePress> presses)

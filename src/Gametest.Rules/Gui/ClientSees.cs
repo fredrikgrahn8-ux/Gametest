@@ -164,6 +164,9 @@ public sealed record ClientSees
     /// <summary>The things of it that are to come into the bag (<see cref="CrossingLine.ComesOver"/>).</summary>
     public IReadOnlyList<CrateRecipe> ComesOver { get; init; } = [];
 
+    /// <summary>The ids of those that are to go out of the bag (<see cref="CrossingLine.GoesOut"/>).</summary>
+    public IReadOnlyList<int> GoesOut { get; init; } = [];
+
     /// <summary>The square that is held (<see cref="BagHand.Held"/>), or null.</summary>
     public int? HeldSpot { get; init; }
 

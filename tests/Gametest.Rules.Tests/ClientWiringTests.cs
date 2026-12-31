@@ -649,7 +649,7 @@ public partial class ClientWiringTests
     {
         InOrder(Body("private void TakeAll()"), ["if (GuiMatch.ToTakeAll(sees) is not { Count: > 0 } presses)", "return;", "if (Sends(crossing.Presses(presses, sees, (long)Time.GetTicksMsec())))"]);
         Assert.Contains("if (Sends(crossing.Presses(presses, sees, (long)Time.GetTicksMsec(), spot)))", Body("private void Cross(int spot)"), StringComparison.Ordinal);
-        InOrder(Body("private bool Sends("), ["foreach (var press in presses)\n        {\n            connection?.SendReliable(press);\n        }", "sees = sees with { IsCrossing = crossing.IsBusy, ComesOver = crossing.ComesOver };"]);
+        InOrder(Body("private bool Sends("), ["foreach (var press in presses)\n        {\n            connection?.SendReliable(press);\n        }", "sees = sees with { IsCrossing = crossing.IsBusy, ComesOver = crossing.ComesOver, GoesOut = crossing.GoesOut };"]);
         InOrder(Body("private void LookAtScreen(ulong now)"), ["sees = SeesNow(now);", "if (Sends(crossing.Look(sees, (long)now)))", "screenState = GuiMatch.StateOf(sees);"]);
 
         // None goes round it: the client makes no press itself, and asks for those that move something only there.
@@ -693,7 +693,7 @@ public partial class ClientWiringTests
         Assert.Matches(@"if \(!bagOpen\)\n        \{[^}]*pointerRests\.Shifted\(\(long\)now\);\n            if \(besideOpen\.Shuts\(\) is \{ \} press\)\n            \{\n                connection\?\.SendReliable\(press\);", Body("private void LookAtScreen(ulong now)"));
         Assert.Contains("case BesideNow told when welcome is not null:\n                besideOpen.Take(told, (long)Time.GetTicksMsec());\n                screenAtMs = 0;\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("BagOpen = bagOpen && !besideOpen.Waits((long)now),", OnScreen, StringComparison.Ordinal);
-        Assert.Contains("Beside = besideOpen.Told,\n        BesideAtMs = besideOpen.ToldAtMs,\n        BesideSlots = besideOpen.Slots,\n        IsCrossing = crossing.IsBusy,\n        ComesOver = crossing.ComesOver,\n", OnScreen, StringComparison.Ordinal);
+        Assert.Contains("Beside = besideOpen.Told,\n        BesideAtMs = besideOpen.ToldAtMs,\n        BesideSlots = besideOpen.Slots,\n        IsCrossing = crossing.IsBusy,\n        ComesOver = crossing.ComesOver,\n        GoesOut = crossing.GoesOut,\n", OnScreen, StringComparison.Ordinal);
     }
 
     // What is held or asked about is looked at before each state is made: a yes would else be for something that has come in its place.
@@ -720,7 +720,7 @@ public partial class ClientWiringTests
         InOrder(Body("private void HandInBag("), ["var clicked = bagHand.Clicked(SlotUnderPointer);\n", "bagHand.Up(SlotUnderPointer)", "if (Spots.AnswerOf(clicked) is { } answer)\n        {\n            Answer(answer);\n            return;\n        }", "Spots.TakeAll"]);
         var answer = Body("private void Answer(BoxAnswer answer)");
         Assert.Matches(@"if \(bagHand\.Asked is not \{ \} asked\)\n +\{\n +return;\n +\}", answer);
-        Assert.Matches(@"if \(answer == BoxAnswer\.Confirm\)\n +\{\n +var away = GuiMatch\.ToThrow\(sees, asked\);\n +crossing\.Throws\(away, sees, \(long\)Time\.GetTicksMsec\(\), asked\);\n +foreach \(var gone in away\)\n +\{\n +connection\?\.SendReliable\(gone\);\n +\}", answer);
+        Assert.Matches(@"if \(answer == BoxAnswer\.Confirm\)\n +\{\n +var away = crossing\.Throws\(GuiMatch\.ToThrow\(sees, asked\), sees, \(long\)Time\.GetTicksMsec\(\), asked\);\n +foreach \(var gone in away\)\n +\{\n +connection\?\.SendReliable\(gone\);\n +\}", answer);
         InOrder(answer, ["GuiMatch.ToThrow(", "bagHand.LetGo();", "pointerRests.Shifted((long)Time.GetTicksMsec());"]);
 
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("GuiMatch.ToThrow(").Skip(1)));

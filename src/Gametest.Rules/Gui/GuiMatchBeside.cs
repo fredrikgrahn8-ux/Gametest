@@ -174,7 +174,8 @@ public static partial class GuiMatch
         }
 
         var takesAll = ToTakeAll(sees).Count > 0;
-        var more = Math.Max(0, Locker.MostAlong - sees.Carried.Count(c => CountsAlong(sees, c.Id)));
+        // As the server counts: what is on its way out of the bag goes along no more.
+        var more = Math.Max(0, Locker.MostAlong - sees.Carried.Count(c => CountsAlong(sees, c.Id) && !sees.GoesOut.Contains(c.Id)));
         var box = BoxOf(sees);
         return new((BesideKind)open.Kind, [.. BagSlotHere.Of(box, ThingsBeside(open)).Zip(box, (here, lies) => here with { GoAlong = lies.Kind is null ? null : GoAlong(lies.Ids) })])
         {

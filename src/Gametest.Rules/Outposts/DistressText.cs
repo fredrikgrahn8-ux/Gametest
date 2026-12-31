@@ -52,7 +52,7 @@ public static class DistressText
     // Ore stays for its weight, and for want of room only where it is the slots that stopped it.
     private static string What(Emptied told, bool isForSlots) => (EmptiedWhat)told.What switch
     {
-        EmptiedWhat.Took when told.OreLeft + told.ThingsLeft > 0 => Said($"You took {What(told.Ore, told.Things)}; {What(told.OreLeft, told.ThingsLeft)} left{(IsForTheLimit(told) ? $": {(!IsForRoom(told) ? "" : isForSlots ? "you have no room, and " : "it is too heavy, and ")}{OnlyTwo}" : "")}"),
+        EmptiedWhat.Took when told.OreLeft + told.ThingsLeft > 0 => Said($"You took {What(told.Ore, told.Things)}; {What(told.OreLeft, told.ThingsLeft)} left{WhyLeft(told, isForSlots)}"),
         EmptiedWhat.Took => Said($"You took {What(told.Ore, told.Things)}; nothing is left"),
         EmptiedWhat.EnoughAlong => Said($"O{OnlyTwo[1..]}: {What(told.OreLeft, told.ThingsLeft)} {(told.ThingsLeft == 1 ? "stays" : "stay")} here"),
         EmptiedWhat.NoRoom when IsForTheLimit(told) => Said($"{(isForSlots ? "You have no room" : "It is too heavy")}, and {OnlyTwo}: {What(told.OreLeft, told.ThingsLeft)} left"),
@@ -61,6 +61,13 @@ public static class DistressText
         EmptiedWhat.SomebodyWasFirst => "Somebody else was at it first",
         _ => "There is nothing within reach",
     };
+
+    // Why the rest of it stays; nothing where it stays for no reason.
+    private static string WhyLeft(Emptied told, bool isForSlots)
+    {
+        string[] why = [.. IsForRoom(told) ? [isForSlots ? "you have no room" : "it is too heavy"] : Array.Empty<string>(), .. IsForTheLimit(told) ? [OnlyTwo] : Array.Empty<string>()];
+        return why.Length == 0 ? "" : ": " + string.Join(", and ", why);
+    }
 
     private static bool IsForRoom(Emptied told) => ((EmptiedStays)told.Stays).HasFlag(EmptiedStays.Room);
 

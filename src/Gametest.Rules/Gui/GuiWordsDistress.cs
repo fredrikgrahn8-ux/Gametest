@@ -108,8 +108,8 @@ public static partial class GuiWords
     private static (string Title, IReadOnlyList<string> Facts, string? Why) Woke(int leftBackpack) =>
         ("You woke in the outpost", leftBackpack > 0 ? ["your backpack lies where you fell"] : [], null);
 
-    // What came of a press at a backpack or at the open silo, or null when it has no words. Ore stays for its weight, and only where
-    // the slots are what stops it now for want of room: a bag may have been made lighter since the press, and was too heavy then.
+    // What came of a press at a backpack or at the open silo, or null when it has no words. Ore stays for its weight, and for
+    // want of room only where it was the slots that stopped it when that was said (DistressFacts.NoMore).
     private static (string Title, IReadOnlyList<string> Facts, string? Why)? Came(Emptied? told, BackpackFit noMore)
     {
         if (told is null)

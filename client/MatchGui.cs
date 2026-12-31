@@ -326,7 +326,7 @@ public partial class Match
             connection?.SendReliable(press);
         }
 
-        sees = sees with { IsCrossing = crossing.IsBusy, ComesOver = crossing.ComesOver };
+        sees = sees with { IsCrossing = crossing.IsBusy, ComesOver = crossing.ComesOver, GoesOut = crossing.GoesOut };
         if (presses.Count == 0)
         {
             return false;
@@ -520,14 +520,13 @@ public partial class Match
         var said = "kept in";
         if (answer == BoxAnswer.Confirm)
         {
-            var away = GuiMatch.ToThrow(sees, asked);
-            crossing.Throws(away, sees, (long)Time.GetTicksMsec(), asked);
+            var away = crossing.Throws(GuiMatch.ToThrow(sees, asked), sees, (long)Time.GetTicksMsec(), asked);
             foreach (var gone in away)
             {
                 connection?.SendReliable(gone);
             }
 
-            said = "thrown away from";
+            said = away.Count > 0 ? "thrown away from" : "nothing is thrown away, on its way over from";
         }
 
         // The squares are back where the buttons were, and the pointer has not pointed at any.
@@ -707,6 +706,7 @@ public partial class Match
         BesideSlots = besideOpen.Slots,
         IsCrossing = crossing.IsBusy,
         ComesOver = crossing.ComesOver,
+        GoesOut = crossing.GoesOut,
         Slots = bagSlots.Look([.. thingsCarried.Where(t => t.Place == GearPlace.None)], oreCarried),
         ChosenSlot = chosenSlot,
         Things = crates.Seen,

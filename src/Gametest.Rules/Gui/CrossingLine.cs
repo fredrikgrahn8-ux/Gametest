@@ -30,6 +30,9 @@ public sealed class CrossingLine
     /// <summary>The things on their way into the bag.</summary>
     public IReadOnlyList<CrateRecipe> ComesOver => [.. things.Where(t => t.Value.IsOut).OrderBy(t => t.Key).Select(t => t.Value.Recipe).OfType<CrateRecipe>()];
 
+    /// <summary>The ids of the things on their way out of the bag: the server counts them no more among the two that go along.</summary>
+    public IReadOnlyList<int> GoesOut => [.. things.Where(t => !t.Value.IsOut).Select(t => t.Key).Order()];
+
     private bool IsAnyOnItsWay => things.Count > 0 || ore.Exists(o => o.IsWaitedFor);
 
     /// <summary>
@@ -74,20 +77,28 @@ public sealed class CrossingLine
         return goes;
     }
 
-    /// <summary>A square of the bag is to be thrown away for good, which goes at once.</summary>
+    /// <summary>
+    /// A square of the bag is to be thrown away for good, which goes at once. Not what is on its way out of that square or waits to be, which
+    /// looks as if it lay there until the answer has come: ore has no names, and other ore would go in its place.
+    /// </summary>
     /// <param name="away">What is sent (<see cref="GuiMatch.ToThrow"/>).</param>
     /// <param name="sees">What the client knows, as the screen shows it.</param>
     /// <param name="nowMs">The time.</param>
     /// <param name="from">The bag's square, by <see cref="Spots"/>.</param>
-    public void Throws(IReadOnlyList<ThrowAway> away, ClientSees sees, long nowMs, int from)
+    /// <returns>What is to be sent now.</returns>
+    public IReadOnlyList<ThrowAway> Throws(IReadOnlyList<ThrowAway> away, ClientSees sees, long nowMs, int from)
     {
         ArgumentNullException.ThrowIfNull(away);
         ArgumentNullException.ThrowIfNull(sees);
         EndTheSilent(nowMs);
-        if (away.Sum(a => a.Ore) is > 0 and var goes)
+        var isOreGoing = ore.Select(o => o.Of).Concat(waits.Select(w => w.Of)).Any(o => !o.IsOut && o.From == from);
+        IReadOnlyList<ThrowAway> stillThere = [.. away.Where(a => a.Thing == 0 ? !isOreGoing : !things.ContainsKey(a.Thing))];
+        if (stillThere.Sum(a => a.Ore) is > 0 and var goes)
         {
             ore.Add(new(new(false, from, goes), sees.Ore, nowMs));
         }
+
+        return stillThere;
     }
 
     /// <summary>
