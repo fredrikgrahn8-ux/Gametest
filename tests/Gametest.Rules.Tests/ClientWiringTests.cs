@@ -588,15 +588,22 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("car", under.Replace("welcome?.Car", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
-    // In a world with a fight a player is asked about as the server asks, with its own figures and with all that is solid to it. All else is asked about as in every world.
+    // In a world with a fight a player is asked about as the server asks, with its own figures, with all that is solid to it and with nothing that is only drawn. All else is asked about as
+    // in every world. Which of the two it is is Pointing's to say.
     [Fact]
-    public void InAFightAPlayerIsPointedAtByTheServersRule() => InOrder(
-        InMouse("private Pointed IsUnder(Vector2 at)"),
-        [
-            "if (box.What.Kind == PointedKind.Player && fight is not null)", "return SeesInAFight(fight.Figures.Reach);", "return Pointing.IsInSight(solids, Ground.SmallWorld, stands, ",
-            "bool SeesInAFight(CoverReach reach)", "SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)",
-            "return Pointing.IsInSight(all, Ground.SmallWorld, stands, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z)), reach)",
-        ]);
+    public void InAFightAPlayerIsPointedAtByTheServersRule()
+    {
+        var under = InMouse("private Pointed IsUnder(Vector2 at)");
+        InOrder(
+            under,
+            [
+                "return Pointing.CharacterSees(box.What, fight?.Figures.Reach, ByTheRule, AsElsewhere);",
+                "bool AsElsewhere()", "return Pointing.IsInSight(solids, Ground.SmallWorld, stands, ", "&& Pointing.IsSeenFrom(",
+                "bool ByTheRule(CoverReach reach) => Pointing.IsInSight(", "SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)",
+                "Ground.SmallWorld, stands, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z)), reach);",
+            ]);
+        Assert.Equal(2, under.Split("IsSeenFrom").Length);
+    }
 
     [Fact]
     public void NobodyWalksInAWorldThatIsGone()

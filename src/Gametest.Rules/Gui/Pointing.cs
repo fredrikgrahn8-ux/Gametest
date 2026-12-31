@@ -189,6 +189,21 @@ public static class Pointing
         return !solids.Hides(IsKnown(own) && IsKnown(other) ? ground : null, own.XCm, own.ZCm, other.XCm, other.ZCm, reach);
     }
 
+    /// <summary>
+    /// Whether the own character sees what the pointer is on, and which question that is. In a world with a fight a player is judged by the server's one rule alone: at a corner it shows
+    /// somebody whom the walls as they are drawn hide from the eyes. All else, and a player in every other world, is judged as elsewhere. That the camera sees him is asked of all (<see cref="At"/>).
+    /// </summary>
+    /// <param name="what">What it is.</param>
+    /// <param name="reach">How close one stands to have cover, by the fight's figures; null in a world without a fight.</param>
+    /// <param name="byTheRule">Whether the server's rule there leaves it in sight.</param>
+    /// <param name="asElsewhere">Whether it is seen by the server's lines and past what is drawn.</param>
+    public static bool CharacterSees(Pointed what, CoverReach? reach, Func<CoverReach, bool> byTheRule, Func<bool> asElsewhere)
+    {
+        ArgumentNullException.ThrowIfNull(byTheRule);
+        ArgumentNullException.ThrowIfNull(asElsewhere);
+        return what.Kind == PointedKind.Player && reach is { } close ? byTheRule(close) : asElsewhere();
+    }
+
     /// <summary>Whether something is seen from a character's eyes, past the ground and the walls as they are drawn: the upper part, the middle or the lower part of a box round it.</summary>
     /// <param name="eyes">Where the eyes are.</param>
     /// <param name="what">What it is.</param>

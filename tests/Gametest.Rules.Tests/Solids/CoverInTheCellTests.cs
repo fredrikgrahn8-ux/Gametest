@@ -1,3 +1,4 @@
+using System.Numerics;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Places;
@@ -5,6 +6,7 @@ using Gametest.Logic.Things;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
+using Gametest.Rules.Tests.Gui;
 
 namespace Gametest.Rules.Tests.Solids;
 
@@ -336,6 +338,39 @@ public class CoverInTheCellTests
         var (one, two) = (At(fromX, fromZ), At(toX, toZ));
         Assert.Equal((where, isIt), (where, Sees(AtTheCar(one, two, 0).Tick(Start + 1), One, Two)));
         Assert.Equal((where, isIt), (where, IsPointedAt(SolidWorld.Of(false, false, true), Ground.SmallWorld, one, two)));
+    }
+
+    // With the car's things as walls that are drawn, and a camera that sees him over them: in a fight the rule alone decides, at a corner that hides him from the eyes too.
+    // A thing in his place, and he in a world without a fight, are asked about past what is drawn as before.
+    [Theory]
+    [InlineData("at the corner of K1", 1_000, 600, -960, 1_240, true)]
+    [InlineData("and from it", -960, 1_240, 1_000, 600, true)]
+    [InlineData("behind the middle of K1", -500, 2_600, -500, 1_130, false)]
+    public void InAFightTheRuleAloneSaysWhetherAPlayerIsSeen(string where, int fromX, int fromZ, int toX, int toZ, bool isIt)
+    {
+        var walls = PointingTests.Walls([.. Car.Things.Select(t => (
+            new Vector3(t.Solid.On.MinXCm, 0, t.Solid.On.MinZCm) / 100, new Vector3(t.Solid.On.MaxXCm, t.Solid.HeightCm, t.Solid.On.MaxZCm) / 100))]);
+        var (solids, one, two) = (SolidWorld.Of(false, false, true), At(fromX, fromZ), At(toX, toZ));
+        var (own, other) = ((one.XCm, one.ZCm), (two.XCm, two.ZCm));
+        var foot = new Vector3(two.XCm, 0, two.ZCm) / 100;
+        var eyes = (new Vector3(one.XCm, 0, one.ZCm) / 100) + (1.7f * Vector3.UnitY);
+        var camera = foot + (30 * Vector3.UnitY) + Vector3.UnitX;
+        var him = GuiPointed.Standing(Two, foot);
+        var thing = him with { What = new(PointedKind.Thing, Two) };
+
+        Assert.Equal((where, him.What), (where, On(him, _ => true)));
+        Assert.False(Pointing.IsSeenFrom(eyes, him.What, [him], Level, walls), where);
+        Assert.Equal((where, isIt ? him.What : default), (where, On(him, b => Sees(b, Ours.Reach))));
+        Assert.Equal((where, default(Pointed)), (where, On(him, b => Sees(b, null))));
+        Assert.Equal((where, default(Pointed)), (where, On(thing, b => Sees(b, Ours.Reach))));
+
+        float Level(float x, float z) => 0;
+        Pointed On(PointedBox box, Func<PointedBox, bool> sees) => Pointing.At(camera, box.Middle - camera, 0.002f, [box], Level, walls, sees);
+        bool Sees(PointedBox box, CoverReach? reach) => Pointing.CharacterSees(
+            box.What,
+            reach,
+            r => Pointing.IsInSight(solids, Ground.SmallWorld, own, other, r),
+            () => Pointing.IsSeenFrom(eyes, box.What, [box], Level, walls));
     }
 
     // Outside the small world nobody knows the ground, and the cell asks of what is solid alone.
