@@ -1890,7 +1890,11 @@ public partial class Match : Node3D
                 crates.ShowThings(things, OnGround);
                 break;
             case BackpackNow now when welcome is not null:
-                crossing.Take(now);
+                if (crossing.Take(now) is { } from)
+                {
+                    bagSlots.OreGoesFrom(from, now.Ore);
+                }
+
                 ShowBackpack(now);
                 break;
             case BesideNow told when welcome is not null:

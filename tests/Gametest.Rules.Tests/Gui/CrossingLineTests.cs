@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 
@@ -297,45 +298,130 @@ public class CrossingLineTests
         Assert.Equal([Out(ore: asks)], line.Look(Sees(100, then), 200));
     }
 
-    // 560 ore: the first square and the last are clicked, and the first goes. The last 60 then lie in the second square, and are the same 60: a click
-    // there is no other 60 out of the next. What lay in the second lies in the first, where nothing has been clicked.
-    [Fact]
-    public void WhatIsClickedOnIsFollowedWhenTheSquaresCloseUp()
+    // 750 ore, and a click on each square: whenever the answers come between the clicks, each finds its own square as it was, and all of it goes back.
+    [Theory]
+    [InlineData("0a1a2a")]
+    [InlineData("012aaa")]
+    [InlineData("01a2aa")]
+    [InlineData("0a12aa")]
+    [InlineData("2a0a1a")]
+    [InlineData("1a20aa")]
+    [InlineData("0p1p2papapa")]
+    public void ThreeClicksOnThreeSquaresPutAllThreeBack(string course)
     {
-        Clicks(0, 250, Sees(560, 440), 0);
-        Clicks(2, 60, Sees(560, 440), 100);
-        line.Take(Bag(310));
-        Assert.Equal([In(ore: 60)], line.Look(Sees(310, 690), 200));
-        Assert.Empty(line.Presses([In(ore: 60)], Sees(310, 690), 250, from: 1));
-        Clicks(0, 250, Sees(310, 690), 300);
-        line.Take(Bag(250));
-        Assert.Equal([In(ore: 250)], line.Look(Sees(250, 750), 400));
-        line.Take(Bag(0));
-        Assert.Empty(line.Look(Sees(0, 1_000), 500));
+        var bag = new AtTheBag(750, 250);
+        bag.Does(course);
+        Assert.Equal((0, 1_000), (bag.Ore, bag.Inside));
+        Assert.Equal([In(ore: 250), In(ore: 250), In(ore: 250)], bag.Sent);
     }
 
-    // The first two of the same are clicked, and the first goes: what is seen in the second then is the 60, which nobody has clicked on.
-    [Fact]
-    public void WhatSlidesIntoAClickedSquareCanBeClicked()
+    // With 560 each click moves what it was on: 250, then the other 250, then the 60.
+    [Theory]
+    [InlineData("0a1a2a", "250 250 60")]
+    [InlineData("0a2a1a", "250 60 250")]
+    [InlineData("02aa1a", "250 60 250")]
+    [InlineData("201aaa", "60 250 250")]
+    public void EachClickMovesWhatItWasOn(string course, string goes)
     {
-        Clicks(0, 250, Sees(560, 440), 0);
-        Clicks(1, 250, Sees(560, 440), 100);
-        line.Take(Bag(310));
-        Assert.Equal([In(ore: 250)], line.Look(Sees(310, 690), 200));
-        Clicks(1, 60, Sees(310, 690), 250);
-        line.Take(Bag(60));
-        Assert.Equal([In(ore: 60)], line.Look(Sees(60, 940), 300));
+        var bag = new AtTheBag(560, 440);
+        bag.Does(course);
+        Assert.Equal(goes, string.Join(' ', bag.Sent.Select(p => p.Ore)));
+        Assert.Equal(0, bag.Ore);
+    }
 
-        // Three full ones: the last goes, and what lay in it lies where the first did.
-        var full = new CrossingLine();
-        full.Presses([In(ore: 250)], Sees(750, 250), 0, from: 0);
-        full.Presses([In(ore: 250)], Sees(750, 250), 50, from: 2);
-        full.Take(Bag(500));
-        Assert.Equal([In(ore: 250)], full.Look(Sees(500, 500), 100));
-        Assert.Empty(full.Presses([In(ore: 250)], Sees(500, 500), 150, from: 0));
-        full.Presses([In(ore: 250)], Sees(500, 500), 200, from: 1);
-        full.Take(Bag(250));
-        Assert.Equal([In(ore: 250)], full.Look(Sees(250, 750), 250));
+    // Twice on one square is that square once, with the answer between the clicks and without: it is empty then, and the others stand where they stood.
+    [Theory]
+    [InlineData("00a", 750, 0, 250)]
+    [InlineData("0a0a", 750, 0, 250)]
+    [InlineData("1a1a1a", 750, 1, 250)]
+    [InlineData("000aaa", 560, 0, 250)]
+    [InlineData("22a", 560, 2, 60)]
+    [InlineData("2a2a", 560, 2, 60)]
+    [InlineData("0a2a2a0a", 310, 0, 250)]
+    public void TwiceOnOneSquareIsThatSquareOnce(string course, int ore, int square, int goes)
+    {
+        var bag = new AtTheBag(ore, 1_000 - ore);
+        var before = bag.Squares;
+        bag.Does(course);
+        Assert.Equal([In(ore: goes)], bag.Sent);
+        Assert.Equal(before.Where(s => s.Key != square), bag.Squares);
+    }
+
+    // Others are at it meanwhile. A comrade puts ore in or takes some out; and the player's own ore grows or shrinks in another way, which is a free square's
+    // or the last one's: what was clicked on still goes from where it lay.
+    [Fact]
+    public void WhatHappensBetweenTheClicksMovesNoOtherSquare()
+    {
+        var comrade = new AtTheBag(560, 140);
+        comrade.Click(0);
+        comrade.Inside += 250;
+        comrade.Does("a1a");
+        Assert.Equal([In(ore: 250), In(ore: 250)], comrade.Sent);
+        Assert.Equal([new(2, 60)], comrade.Squares);
+        comrade.Inside -= 500;
+        comrade.Does("2a");
+        Assert.Equal((0, In(ore: 60)), (comrade.Ore, comrade.Sent[^1]));
+
+        // 310 are delivered: the last 60, and then all of the square before it.
+        var delivers = new AtTheBag(560, 440);
+        delivers.Has(250);
+        Assert.Equal([new(0, 250)], delivers.Squares);
+        delivers = new AtTheBag(750, 250);
+        delivers.Does("0a");
+        delivers.Has(400);
+        Assert.Equal([new(1, 250), new(2, 150)], delivers.Squares);
+        delivers.Does("2a1a");
+        Assert.Equal([In(ore: 250), In(ore: 150), In(ore: 250)], delivers.Sent);
+
+        // And 200 come: the begun square first, and then the first free one.
+        var gets = new AtTheBag(560, 440);
+        gets.Does("0a");
+        gets.Has(510);
+        Assert.Equal([new(0, 10), new(1, 250), new(2, 250)], gets.Squares);
+    }
+
+    // The silo had room for 100 of the 250: the rest lies where it was clicked. Three squares with 460 are one more than the law has, and so the least of
+    // them, the last 60, comes over to what was left.
+    [Fact]
+    public void WhatTheSiloHadNoRoomForStaysWhereItWasClicked()
+    {
+        var bag = new AtTheBag(250, 900);
+        bag.Does("0a");
+        Assert.Equal([new(0, 150)], bag.Squares);
+
+        bag = new AtTheBag(560, 900);
+        bag.Does("0a");
+        Assert.Equal([new(0, 210), new(1, 250)], bag.Squares);
+    }
+
+    // The 60 wait and are dragged to another square, or change places with those that are on their way: a click there is no second of them.
+    [Fact]
+    public void WhatIsMovedInTheBagIsFollowed()
+    {
+        var bag = new AtTheBag(560, 440);
+        bag.Does("02");
+        bag.Moves(2, 9);
+        bag.Click(9);
+        bag.Moves(0, 1);
+        bag.Click(1);
+        bag.Does("aa");
+        Assert.Equal([In(ore: 250), In(ore: 60)], bag.Sent);
+        Assert.Equal([new(0, 250)], bag.Squares);
+    }
+
+    // The bag with tool and torch has room for 475. The torch goes back, and the ore is clicked on again before any answer: what there was no room for the
+    // first time is asked for the second time.
+    [Fact]
+    public void WhatThereWasNoRoomForCanBeClickedAgain()
+    {
+        var sees = Sees(0, 1_000, Tool, Torch);
+        Assert.Equal([Out()], line.Presses([Out()], sees, 0));
+        Assert.Equal([In(Torch)], line.Presses([In(Torch)], sees, 50));
+        Assert.Empty(line.Presses([Out()], sees, 100));
+        line.Take(new Emptied((byte)EmptiedWhat.Took, 475, OreLeft: 525));
+        line.Take(Bag(475, Tool, Torch));
+        line.Take(Bag(475, Tool));
+        Assert.Equal([Out()], line.Look(Sees(475, 525, Tool), 200));
     }
 
     // Three seconds from the first: that a second thing was sent later keeps nobody waiting for the first.
@@ -366,12 +452,6 @@ public class CrossingLineTests
         Assert.Same(sees, line.AsItLands(sees, Spots.BoxFirst - 1));
     }
 
-    private void Clicks(int from, int ore, ClientSees sees, long nowMs)
-    {
-        Assert.Equal([In(ore: ore)], GuiMatch.ToCross(sees, from));
-        line.Presses(GuiMatch.ToCross(sees, from), sees, nowMs, from);
-    }
-
     private void Took(int has)
     {
         line.Take(new Emptied((byte)EmptiedWhat.Took, 25));
@@ -390,4 +470,97 @@ public class CrossingLineTests
     private static BesidePress Out(int thing = 0, int ore = 0) => new((byte)BesideDo.Out, (byte)BesideKind.Silo, 0, thing, ore);
 
     private static BackpackNow Bag(int ore, params int[] things) => new([.. things.Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(GearThings.TestTool)))], 0, Ore: ore);
+
+    // A bag of ore at the open silo as the match has it: the squares, the line and the picture, and the server's answers when they are asked for.
+    private sealed class AtTheBag
+    {
+        private readonly BagSlots slots = new();
+        private readonly CrossingLine line = new();
+        private int answered;
+        private long nowMs;
+
+        public AtTheBag(int ore, int inside)
+        {
+            (Ore, Inside) = (ore, inside);
+            _ = Squares;
+        }
+
+        public int Ore { get; private set; }
+
+        public int Inside { get; set; }
+
+        public List<BesidePress> Sent { get; } = [];
+
+        public Dictionary<int, int> Squares => slots.Look([], Ore).ToDictionary(s => s.Index, s => s.Ore);
+
+        private ClientSees Now => Sees(Ore, Inside) with { Slots = slots.Look([], Ore) };
+
+        // A number is Shift and a click on that square, p a picture, and a the next answer with its picture.
+        public void Does(string course)
+        {
+            foreach (var step in course)
+            {
+                switch (step)
+                {
+                    case 'p':
+                        Picture();
+                        break;
+                    case 'a':
+                        Answer();
+                        break;
+                    default:
+                        Click(step - '0');
+                        break;
+                }
+            }
+        }
+
+        public void Click(int square)
+        {
+            nowMs += 50;
+            if (StackPress.Of(line.AsItLands(Now, square), square, StackKeys.Shift) == StackDo.Crosses)
+            {
+                Sent.AddRange(line.Presses(GuiMatch.ToCross(Now, square), Now, nowMs, square));
+            }
+        }
+
+        public void Moves(int from, int to)
+        {
+            Assert.True(slots.Move(from, to));
+            line.Moves(from, to);
+        }
+
+        // The bag holds another number, by something else than this.
+        public void Has(int ore)
+        {
+            Ore = ore;
+            Hears();
+        }
+
+        private void Answer()
+        {
+            if (answered < Sent.Count)
+            {
+                var goes = Math.Min(Math.Min(Sent[answered++].Ore, Ore), Silo.Ore - Inside);
+                (Ore, Inside) = (Ore - goes, Inside + goes);
+                Hears();
+            }
+
+            Picture();
+        }
+
+        private void Hears()
+        {
+            if (line.Take(Bag(Ore)) is { } from)
+            {
+                slots.OreGoesFrom(from, Ore);
+            }
+        }
+
+        private void Picture()
+        {
+            nowMs += 50;
+            Sent.AddRange(line.Look(Now, nowMs));
+        }
+    }
 }

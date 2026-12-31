@@ -51,9 +51,9 @@ public sealed class BagHand
     /// <summary>The button goes down on a window. While something is asked nothing is lifted, and Confirm counts only under a pointer that has moved since the question came. A press beside the windows is the world's, and is not told here.</summary>
     /// <param name="slot">The place under the pointer, or null for none of them.</param>
     /// <param name="nowMs">The time.</param>
-    /// <param name="with">What is held on the keyboard then: that counts, whatever is let go before the button.</param>
     /// <param name="hasMoved">Whether the pointer has been moved since what is under it last changed (<see cref="PointerRests.HasMoved"/>).</param>
-    public void Down(int? slot, long nowMs, StackKeys with = StackKeys.None, bool hasMoved = true)
+    /// <param name="with">What is held on the keyboard then: that counts, whatever is let go before the button.</param>
+    public void Down(int? slot, long nowMs, bool hasMoved, StackKeys with = StackKeys.None)
     {
         var isButton = slot is { } at && Spots.IsButton(at);
         var isBehindTheQuestion = Asked is not null && slot == Spots.TakeAll;

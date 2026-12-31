@@ -13,7 +13,7 @@ public class BagHandTests
     [Fact]
     public void DownOnOneAndUpOnAnotherIsAMove()
     {
-        hand.Down(2, 0);
+        hand.Down(2, 0, true);
         Assert.Equal((2, 7), hand.Up(7));
 
         // The button is up: letting go once more moves nothing.
@@ -27,7 +27,7 @@ public class BagHandTests
     [InlineData(null, null)]
     public void AClickAndWhatIsOutsideMoveNothing(int? down, int? up)
     {
-        hand.Down(down, 0);
+        hand.Down(down, 0, true);
         Assert.Null(hand.Up(up));
     }
 
@@ -35,7 +35,7 @@ public class BagHandTests
     [Fact]
     public void APressBeforeItHasMovedLiftsNothing()
     {
-        hand.Down(null, 0);
+        hand.Down(null, 0, true);
         Assert.Null(hand.Held);
         Assert.Equal(7, hand.Chooses(7));
         Assert.Null(hand.Up(Spots.Throw));
@@ -46,11 +46,11 @@ public class BagHandTests
     public void ItSaysWhatItHoldsUntilTheButtonIsUp()
     {
         Assert.Null(hand.Held);
-        hand.Down(2, 0);
+        hand.Down(2, 0, true);
         Assert.Equal(2, hand.Held);
         hand.Up(7);
         Assert.Null(hand.Held);
-        hand.Down(3, 0);
+        hand.Down(3, 0, true);
         hand.LetGo();
         Assert.Null(hand.Held);
     }
@@ -61,7 +61,7 @@ public class BagHandTests
     {
         Assert.Equal(7, hand.Chooses(7));
         Assert.Null(hand.Chooses(null));
-        hand.Down(2, 0);
+        hand.Down(2, 0, true);
         Assert.Equal(2, hand.Chooses(7));
         Assert.Equal(2, hand.Chooses(null));
         hand.Up(7);
@@ -72,27 +72,27 @@ public class BagHandTests
     [Fact]
     public void WhatIsHeldAtThePressCounts()
     {
-        hand.Down(2, 0, StackKeys.Shift);
+        hand.Down(2, 0, true, StackKeys.Shift);
         Assert.Equal((2, StackKeys.Shift), hand.ClickedSquare(2));
 
         // Let go on another it is a drag, whatever was held.
-        hand.Down(2, 0, StackKeys.Shift);
+        hand.Down(2, 0, true, StackKeys.Shift);
         Assert.Null(hand.ClickedSquare(7));
         Assert.Equal((2, 7), hand.Up(7));
 
-        hand.Down(2, 0, StackKeys.Shift);
+        hand.Down(2, 0, true, StackKeys.Shift);
         hand.LetGo();
         Assert.Null(hand.ClickedSquare(2));
 
         // Every release is an Up, also after a click that did something: nothing is held with the button up.
-        hand.Down(2, 0, StackKeys.Shift);
+        hand.Down(2, 0, true, StackKeys.Shift);
         Assert.NotNull(hand.ClickedSquare(2));
         Assert.Null(hand.Up(2));
         Assert.Null(hand.Held);
         Assert.Null(hand.ClickedSquare(2));
 
         // The next press has its own keys.
-        hand.Down(2, 0);
+        hand.Down(2, 0, true);
         Assert.Equal((2, StackKeys.None), hand.ClickedSquare(2));
     }
 
@@ -100,16 +100,16 @@ public class BagHandTests
     [Fact]
     public void AClickOnWhatIsGoneOrBehindAQuestionIsNone()
     {
-        hand.Down(1, 0, StackKeys.Shift);
+        hand.Down(1, 0, true, StackKeys.Shift);
         hand.Look(BagDropTests.AtTheSilo);
         Assert.Equal((1, StackKeys.Shift), hand.ClickedSquare(1));
         hand.Look(BagDropTests.AtTheSilo with { Carried = [BagDropTests.AtTheSilo.Carried[0]], Ore = 0 });
         Assert.Null(hand.ClickedSquare(1));
 
         Asks();
-        hand.Down(2, AskedAtMs + 1_000, StackKeys.Shift);
+        hand.Down(2, AskedAtMs + 1_000, true, StackKeys.Shift);
         Assert.Null(hand.ClickedSquare(2));
-        hand.Down(Spots.Confirm, AskedAtMs + 1_000, StackKeys.Shift);
+        hand.Down(Spots.Confirm, AskedAtMs + 1_000, true, StackKeys.Shift);
         Assert.Null(hand.ClickedSquare(Spots.Confirm));
     }
 
@@ -131,7 +131,7 @@ public class BagHandTests
     [Fact]
     public void AfterItWasLetGoNothingMoves()
     {
-        hand.Down(2, 0);
+        hand.Down(2, 0, true);
         hand.LetGo();
         Assert.Null(hand.Up(7));
     }
@@ -185,14 +185,14 @@ public class BagHandTests
     {
         foreach (var square in new int?[] { 0, 15, Spots.BoxFirst, Spots.BoxLast, Spots.Throw, null })
         {
-            hand.Down(square, 60_000);
+            hand.Down(square, 60_000, true);
             Assert.Null(hand.Clicked(square));
             Assert.Equal(square, hand.Held);
             hand.LetGo();
             Assert.Null(Spots.AnswerOf(square));
 
             Asks();
-            hand.Down(square, AskedAtMs + 1_000);
+            hand.Down(square, AskedAtMs + 1_000, true);
             Assert.Null(hand.Held);
             Assert.Null(hand.Clicked(square));
             Assert.Null(hand.Up(7));
@@ -228,7 +228,7 @@ public class BagHandTests
         {
             if (mouse.Down(MouseSide.Left, onWindow: true, nowMs) == MouseDoes.OnWindow)
             {
-                hand.Down(Spots.Confirm, nowMs);
+                hand.Down(Spots.Confirm, nowMs, true);
             }
 
             var answer = mouse.Does == MouseDoes.OnWindow ? Spots.AnswerOf(hand.Clicked(Spots.Confirm)) : null;
@@ -266,12 +266,12 @@ public class BagHandTests
     {
         Asks();
         hand.Shows(shown);
-        hand.Down(Spots.Confirm, AskedAtMs + 5_000);
+        hand.Down(Spots.Confirm, AskedAtMs + 5_000, true);
         Assert.Null(hand.Clicked(Spots.Confirm));
         Assert.Equal(1, hand.Asked);
 
         hand.Shows(Spots.Confirm);
-        hand.Down(Spots.Confirm, AskedAtMs + 5_100);
+        hand.Down(Spots.Confirm, AskedAtMs + 5_100, true);
         Assert.Equal(BoxAnswer.Confirm, Spots.AnswerOf(hand.Clicked(Spots.Confirm)));
     }
 
@@ -281,11 +281,11 @@ public class BagHandTests
     {
         hand.Shows(Spots.Confirm);
         Asks();
-        hand.Down(Spots.Confirm, AskedAtMs + 5_000);
+        hand.Down(Spots.Confirm, AskedAtMs + 5_000, true);
         Assert.Null(hand.Clicked(Spots.Confirm));
         hand.Shows(Spots.Confirm);
         hand.Changed(AskedAtMs + 6_000);
-        hand.Down(Spots.Confirm, AskedAtMs + 9_000);
+        hand.Down(Spots.Confirm, AskedAtMs + 9_000, true);
         Assert.Null(hand.Clicked(Spots.Confirm));
     }
 
@@ -293,7 +293,7 @@ public class BagHandTests
     [Fact]
     public void ASquareNeedsNoPicture()
     {
-        hand.Down(2, 0);
+        hand.Down(2, 0, true);
         Assert.Equal((2, 7), hand.Up(7));
     }
 
@@ -326,7 +326,7 @@ public class BagHandTests
     private void Press(int? at, long nowMs)
     {
         hand.Shows(at);
-        hand.Down(at, nowMs);
+        hand.Down(at, nowMs, true);
     }
 
     private BoxAnswer? Answer(int? down, int? up, long afterMs)

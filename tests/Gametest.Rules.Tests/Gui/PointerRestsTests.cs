@@ -112,7 +112,7 @@ public class PointerRestsTests
         var (x, y) = pointer.At ?? (12, 34);
         hand.Shows(On());
         pointer.Pressed(x, y, nowMs);
-        hand.Down(On(), nowMs, hasMoved: pointer.HasMoved);
+        hand.Down(On(), nowMs, pointer.HasMoved);
         pointer.Pressed(x, y, nowMs + 50);
         var clicked = hand.Clicked(On());
         hand.Up(On());

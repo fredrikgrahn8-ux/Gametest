@@ -76,13 +76,13 @@ public static partial class GuiMatch
         ArgumentNullException.ThrowIfNull(sees);
         ArgumentNullException.ThrowIfNull(press);
         return OpenBeside(sees) is { } open && (press.Do == (byte)BesideDo.Out
-            ? open.Ore > 0 && Backpack.RoomForOre([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], sees.Ore) > 0
+            ? open.Ore > 0 && RoomForOre(sees) > 0
             : sees.Ore > 0 && open.Ore < Silo.Ore);
     }
 
-    /// <summary>The squares of the bag where ore lies, and how much in each.</summary>
+    /// <summary>How much more ore the bag has room for.</summary>
     /// <param name="sees">What the client knows.</param>
-    internal static Dictionary<int, int> OreSquares(ClientSees sees) => SlotsOf(sees).Where(s => s.Kind is null).ToDictionary(s => s.Index, s => s.Ore);
+    internal static int RoomForOre(ClientSees sees) => Backpack.RoomForOre([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], sees.Ore);
 
     /// <summary>
     /// What is sent when all that fits is taken out of what stands beside the bag: the things first, as out of a backpack that lies there, and

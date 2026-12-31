@@ -456,7 +456,7 @@ public partial class Match
         pointerRests.Pressed(at.X, at.Y, (long)Time.GetTicksMsec());
         if (down)
         {
-            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with, pointerRests.HasMoved);
+            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), pointerRests.HasMoved, with);
             return;
         }
 
@@ -490,6 +490,8 @@ public partial class Match
         switch (BagDrop.Of(crossing.AsItLands(sees, move.From), move.From, move.To).Does)
         {
             case DropDoes.MovesInBag when bagSlots.Move(move.From, move.To):
+                crossing.Moves(move.From, move.To);
+
                 // Still the chosen one, also when the pointer has gone on before the next frame.
                 chosenSlot = move.To;
                 GD.Print($"match: moved in the bag from slot {move.From} to {move.To}");

@@ -750,7 +750,7 @@ public class BagDropTests
         public void Press(int? at, StackKeys with = StackKeys.None)
         {
             Hand.Shows(at);
-            Hand.Down(at, Sees.NowMs, with);
+            Hand.Down(at, Sees.NowMs, true, with);
             Point(at);
         }
 

@@ -609,7 +609,7 @@ public partial class ClientWiringTests
     public void TheButtonInTheOpenBagDoesWhatTheRulesSayOfADrag()
     {
         var hand = Body("private void HandInBag(");
-        Assert.Contains("bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with, pointerRests.HasMoved);", hand, StringComparison.Ordinal);
+        Assert.Contains("bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), pointerRests.HasMoved, with);", hand, StringComparison.Ordinal);
         Assert.Contains("var dragged = bagHand.Up(SlotUnderPointer);\n", hand, StringComparison.Ordinal);
         Assert.Contains("if (dragged is not { } move)", hand, StringComparison.Ordinal);
         Assert.Contains("switch (BagDrop.Of(crossing.AsItLands(sees, move.From), move.From, move.To).Does)", hand, StringComparison.Ordinal);
@@ -619,7 +619,7 @@ public partial class ClientWiringTests
         Assert.DoesNotMatch(@"\bDo\(", hand);
 
         // What was moved is still the chosen one, wherever the pointer has gone before the next frame.
-        Assert.Matches(@"case DropDoes\.MovesInBag when bagSlots\.Move\(move\.From, move\.To\):\s+//[^\n]*\s+chosenSlot = move\.To;", hand);
+        Assert.Matches(@"case DropDoes\.MovesInBag when bagSlots\.Move\(move\.From, move\.To\):\s+crossing\.Moves\(move\.From, move\.To\);\s+//[^\n]*\s+chosenSlot = move\.To;", hand);
         // What is held stays the chosen one, whatever the pointer goes over.
         Assert.Contains("Choose(bagHand.Chooses(under));", Body("private void LookAtScreen(ulong now)"), StringComparison.Ordinal);
         Assert.Contains("GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt))", Body("private void PointInBag(Vector2 at)"), StringComparison.Ordinal);
@@ -664,7 +664,7 @@ public partial class ClientWiringTests
 
         // The answers are heard before the picture that is made of them.
         InOrder(Match.ReplaceLineEndings("\n"), ["public override void _Process(double delta)", "connection?.Poll();", "LookAtScreen(now);"]);
-        Assert.Contains("case BackpackNow now when welcome is not null:\n                crossing.Take(now);\n                ShowBackpack(now);\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("case BackpackNow now when welcome is not null:\n                if (crossing.Take(now) is { } from)\n                {\n                    bagSlots.OreGoesFrom(from, now.Ore);\n                }\n\n                ShowBackpack(now);\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("if (message is Emptied came)\n                {\n                    crossing.Take(came);\n                }\n", Match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 

@@ -22,11 +22,7 @@ public sealed class CrossingLine
 
     // The ore on its way, and that which waits, in its order.
     private OreOnItsWay? ore;
-    private List<OreClicked> waits = [];
-
-    // The bag's squares of ore as they were last seen, and the one that ore has gone in from since then.
-    private Dictionary<int, int> squares = [];
-    private int? left;
+    private readonly List<OreClicked> waits = [];
 
     /// <summary>Whether something is on its way or waits.</summary>
     public bool IsBusy => IsAnyOnItsWay || waits.Count > 0;
@@ -49,7 +45,7 @@ public sealed class CrossingLine
     {
         ArgumentNullException.ThrowIfNull(presses);
         ArgumentNullException.ThrowIfNull(sees);
-        LooksOn(sees, nowMs);
+        EndTheSilent(nowMs);
         var there = sees.Beside is { } beside ? GuiMatch.ThingsBeside(beside) : [];
         List<BesidePress> goes = [];
         foreach (var press in presses)
@@ -88,7 +84,7 @@ public sealed class CrossingLine
     public IReadOnlyList<BesidePress> Look(ClientSees sees, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        LooksOn(sees, nowMs);
+        EndTheSilent(nowMs);
         if (!GuiMatch.IsBesideOpen(sees))
         {
             LetGo();
@@ -145,7 +141,8 @@ public sealed class CrossingLine
 
     /// <summary>What the bag holds now: a thing that has come or gone is there, and so is ore. A refusal does not say of what it is, and nothing is waited for after it.</summary>
     /// <param name="now">What the server tells.</param>
-    public void Take(BackpackNow now)
+    /// <returns>The bag's square that ore has now gone in from, which <see cref="BagSlots.OreGoesFrom"/> is told of; null when that is not what it says.</returns>
+    public int? Take(BackpackNow now)
     {
         ArgumentNullException.ThrowIfNull(now);
         if (now.Refusal != 0)
@@ -153,7 +150,7 @@ public sealed class CrossingLine
             things.Clear();
             ore = null;
             LetGo();
-            return;
+            return null;
         }
 
         var carried = (now.Carried ?? []).Select(c => c.Id).ToHashSet();
@@ -164,8 +161,23 @@ public sealed class CrossingLine
 
         if (ore is { } way && (way.Clicked.IsOut ? way.IsTold : now.Ore < way.Had))
         {
-            left = way.Clicked.From;
             ore = null;
+            return way.Clicked.From;
+        }
+
+        return null;
+    }
+
+    /// <summary>Two squares of the bag have changed places (<see cref="BagSlots.Move"/>): what was clicked on in either is followed.</summary>
+    /// <param name="from">The one.</param>
+    /// <param name="to">The other.</param>
+    public void Moves(int from, int to)
+    {
+        OreClicked Follows(OreClicked clicked) => clicked.From == from ? clicked with { From = to } : clicked.From == to ? clicked with { From = from } : clicked;
+        ore = ore is { } way ? way with { Clicked = Follows(way.Clicked) } : null;
+        for (var i = 0; i < waits.Count; i++)
+        {
+            waits[i] = Follows(waits[i]);
         }
     }
 
@@ -176,23 +188,24 @@ public sealed class CrossingLine
     private OreClicked Counts(BesidePress press, bool isOut, ClientSees sees, int? from)
     {
         var square = isOut ? null : from;
-        var holds = isOut ? OreBeside(sees) : from is { } spot ? squares.GetValueOrDefault(spot) : sees.Ore;
+        var holds = isOut ? OreBeside(sees) : from is not { } spot ? sees.Ore : GuiMatch.LiesAt(sees, spot) is { Kind: null } lies ? lies.Ore : 0;
         var before = (ore is { } way ? waits.Prepend(way.Clicked) : waits).Where(w => w.IsOut == isOut && w.From == square).Sum(w => w.Most);
         var asks = isOut && press.Ore < 1 ? holds : press.Ore;
         return new(press, isOut, square, Math.Min(asks, holds - before));
     }
 
     // What was clicked on, or what that side holds now when it is less. A press for all of it asks for 0 as before, but not when more has come to lie
-    // there than was clicked on.
+    // there than was clicked on. Out of the silo no more is on its way than the bag has room for, and what stays there can be clicked on again; a square of
+    // the bag has gone, whatever the silo had room for of it.
     private BesidePress Sends(OreClicked clicked, ClientSees sees, long nowMs)
     {
         var holds = clicked.IsOut ? OreBeside(sees) : sees.Ore;
         var most = Math.Min(clicked.Most, holds);
-        ore = new(clicked with { Most = most }, sees.Ore, false, nowMs);
+        ore = new(clicked with { Most = clicked.IsOut ? Math.Min(most, GuiMatch.RoomForOre(sees)) : most }, sees.Ore, false, nowMs);
         return clicked.Press.Ore < 1 && holds <= clicked.Most ? clicked.Press : clicked.Press with { Ore = most };
     }
 
-    private void LooksOn(ClientSees sees, long nowMs)
+    private void EndTheSilent(long nowMs)
     {
         var silent = things.Where(t => nowMs - t.Value.SentAtMs >= SilentMs).Select(t => t.Key).ToArray();
         var isOreSilent = ore is { } way && nowMs - way.SentAtMs >= SilentMs;
@@ -206,26 +219,6 @@ public sealed class CrossingLine
             ore = isOreSilent ? null : ore;
             LetGo();
         }
-
-        Follow(GuiMatch.OreSquares(sees));
-    }
-
-    // The bag's ore closes up when a square of it has gone over: the last square goes, and all are full but the last of those that are left. What was
-    // clicked on is followed to where it lies then: what lay in the last lies in the new last, and what lay there where ore has gone from; or
-    // straight there, when the last was full.
-    private void Follow(Dictionary<int, int> now)
-    {
-        if (left is { } from && (now.Count != squares.Count || now.Any(s => squares.GetValueOrDefault(s.Key) != s.Value)))
-        {
-            left = null;
-            if (squares.Keys.Where(s => !now.ContainsKey(s)).Cast<int?>().FirstOrDefault() is { } gone)
-            {
-                var last = now.Where(s => squares.TryGetValue(s.Key, out var had) && s.Value < had).Select(s => (int?)s.Key).FirstOrDefault() ?? from;
-                waits = waits.ConvertAll(w => w.From == gone ? w with { From = last } : w.From == last ? w with { From = from } : w);
-            }
-        }
-
-        squares = now;
     }
 
     private static int OreBeside(ClientSees sees) => sees.Beside?.Ore ?? 0;
