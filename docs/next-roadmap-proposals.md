@@ -92,6 +92,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | Closing the second window makes the first say "Something went wrong" | found while building |
 | In a test world without the call for help, one who is down for good does not wake in town. Should they? | found while building |
 | Small flaws in the combat suits' drawing: an arm goes straight for a moment as the weapon comes up, a stock can sit a few millimetres too deep, a wedge behind one ear; a third and fourth player's weapon goes into the suit | #168 |
+| Whoever stops from a jog to the right while aiming, in a combat suit, has the stock in the chest plate for a moment: seen with the medium man and the standard weapon, 8.7 mm at the plate's edge where 5 is allowed. It was 7.3 mm before the barrel was made to keep to the mark. No check asks it | combat part 5a |
 | After a server has stood still for a moment, a shot counts as fired earlier than it was | #174 (combat part 4) |
 | After a server falls in a fight, a few shots some seconds old are shown as new. To mend before combat part 7 | #175 (combat part 4) |
 | One who wakes after calling for help might be held in place; reasoned out, never seen | combat part 3 (#172) |

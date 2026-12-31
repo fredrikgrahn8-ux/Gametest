@@ -199,7 +199,7 @@ E9 to E13. The measure stays the owner's: a second person understands what to do
 | E13 | What I own is mine, and no rule says how much I may bring (after this E5's two are gone) | I take every tool I have, and feel it in how much ore I can carry and how far I am heard | 3.4, 7.3 | — |
 | E14 | The money goes round: ore and an order each new day, and a ship that buys every seventh | the second evening there is ore, an order and pay again, and on the seventh day the ship has bought what the buyer had taken in | 8.3, 8.4 | — |
 | E15 | A trader with a shelf: tools bought, worn, mended and sold back | the evening's cells buy the tool I did not have; when it is worn I have it mended, or sell it back | 8.3, 8.7 | — |
-| E8 | The economy bot: bots with a trade play a week of expeditions in an hour | the ledger's sum holds, and I read where the cells went | 16.14 | — |
+| E8 | The economy bot: bots with a trade play a week of expeditions in an hour | the ledger's sum holds, and I read where the cells went | 16.14 | partly: part one, one evening of two bots, played 30 December 2026, #166, sentences/economy-bots.feature; the week in an hour is left |
 
 **Before F, and beside it.** Every row down to E6 is played before the first fight, and so is A11. The rows after it may
 be built beside F's first part, and are played before F28, for a way home is tense only with something to lose.

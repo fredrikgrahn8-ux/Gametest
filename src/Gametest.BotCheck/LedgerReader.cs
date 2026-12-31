@@ -1,5 +1,6 @@
 using System.Data;
 using Gametest.Rules.BotCheck;
+using Gametest.Rules.BotCheck.Money;
 using Npgsql;
 
 namespace Gametest.BotCheck;
@@ -19,35 +20,7 @@ internal static class LedgerReader
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
-        var transfers = new List<LedgerTransferRow>();
-        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount, asset FROM ledger_transfers UNION ALL SELECT transfer_key, from_account, to_account, amount, asset FROM ledger_legs", connection, transaction))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                transfers.Add(new LedgerTransferRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3), reader.GetString(4)));
-            }
-        }
-
-        var balances = new List<LedgerBalanceRow>();
-        await using (var command = new NpgsqlCommand("SELECT account, balance, asset FROM ledger_balances", connection, transaction))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                balances.Add(new LedgerBalanceRow(reader.GetString(0), reader.GetInt64(1), reader.GetString(2)));
-            }
-        }
-
-        var entries = new List<LedgerEntryRow>();
-        await using (var command = new NpgsqlCommand("SELECT transfer_key, account, amount, asset FROM ledger_entries ORDER BY id", connection, transaction))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
-        {
-            while (await reader.ReadAsync(cancellationToken))
-            {
-                entries.Add(new LedgerEntryRow(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetString(3)));
-            }
-        }
+        var (entries, transfers, balances) = await TablesAsync(connection, transaction, cancellationToken);
 
         long duplicates;
         long refused;
@@ -75,6 +48,31 @@ internal static class LedgerReader
         return LedgerCounts.Count(entries, transfers, balances, duplicates, refused) with { DealsRefused = dealsRefused };
     }
 
+    /// <summary>The ledger's rows as they are, with each booking's reason and time, in one read-only <c>REPEATABLE READ</c> transaction.</summary>
+    public static async Task<LedgerRows> RowsAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        await using var dataSource = new NpgsqlDataSourceBuilder(connectionString).Build();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await using (var command = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        var (entries, transfers, balances) = await TablesAsync(connection, transaction, cancellationToken);
+        var booked = await ReadAllAsync(
+            "SELECT key, COALESCE(reason, ''), booked_at FROM ledger_transfers",
+            r => (Key: r.GetString(0), Reason: r.GetString(1), At: r.GetFieldValue<DateTimeOffset>(2)),
+            connection, transaction, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new LedgerRows(
+            entries,
+            transfers,
+            balances,
+            booked.ToDictionary(b => b.Key, b => b.Reason, StringComparer.Ordinal),
+            booked.ToDictionary(b => b.Key, b => b.At, StringComparer.Ordinal));
+    }
+
     /// <summary>
     /// The bookings and refusals a cell server sent with its fencing number (<c>server</c> above 0): from
     /// <c>ledger_transfers</c> (<c>booked_at</c>) and <c>ledger_rejected</c> (<c>at</c>), in one <c>REPEATABLE READ</c>
@@ -94,15 +92,35 @@ internal static class LedgerReader
         return (booked, refused);
     }
 
-    private static async Task<List<FencedRow>> FencedRowsAsync(
-        string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken)
+    private static async Task<(List<LedgerEntryRow> Entries, List<LedgerTransferRow> Transfers, List<LedgerBalanceRow> Balances)> TablesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken) =>
+    (
+        await ReadAllAsync(
+            "SELECT transfer_key, account, amount, asset FROM ledger_entries ORDER BY id",
+            r => new LedgerEntryRow(r.GetString(0), r.GetString(1), r.GetInt64(2), r.GetString(3)),
+            connection, transaction, cancellationToken),
+        await ReadAllAsync(
+            "SELECT key, from_account, to_account, amount, asset FROM ledger_transfers UNION ALL SELECT transfer_key, from_account, to_account, amount, asset FROM ledger_legs",
+            r => new LedgerTransferRow(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt64(3), r.GetString(4)),
+            connection, transaction, cancellationToken),
+        await ReadAllAsync(
+            "SELECT account, balance, asset FROM ledger_balances",
+            r => new LedgerBalanceRow(r.GetString(0), r.GetInt64(1), r.GetString(2)),
+            connection, transaction, cancellationToken));
+
+    private static Task<List<FencedRow>> FencedRowsAsync(
+        string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken) =>
+        ReadAllAsync(sql, r => new FencedRow(r.GetInt32(0), r.GetInt64(1), r.GetFieldValue<DateTimeOffset>(2)), connection, transaction, cancellationToken);
+
+    private static async Task<List<T>> ReadAllAsync<T>(
+        string sql, Func<NpgsqlDataReader, T> read, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken)
     {
-        var rows = new List<FencedRow>();
+        var rows = new List<T>();
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            rows.Add(new FencedRow(reader.GetInt32(0), reader.GetInt64(1), reader.GetFieldValue<DateTimeOffset>(2)));
+            rows.Add(read(reader));
         }
 
         return rows;
