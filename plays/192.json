@@ -1,0 +1,464 @@
+{
+  "title": {
+    "sv": "Silon står öppen, och ni tar för er",
+    "en": "The silo stands open, and you help yourselves"
+  },
+  "intro": "När lyftet är klart flyttas inget av sig självt längre. Silon står öppen med all sin malm, och den som står vid den tar det hen vill: dra, {Take all} eller [Shift] + klick. En ruta i ryggsäcken rymmer nu 250 malm, så 750 är tre rutor. Det är 6 meningar i en enda start, ungefär åtta minuter. En person räcker: du styr båda fönstren.",
+  "unlocks": "Därefter kan den här delen mergas (#$PR). Efter den kommer att dela en stapel med [Ctrl] + klick, och sedan bytet mellan två spelare.",
+  "english": "*The open silo gives nothing by itself, and whoever stands at it takes what they want.* One start. One person plays both windows.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the silo that stands open (#$PR)",
+  "sentenceFiles": [
+    "sentences/inventory-slots.feature",
+    "sentences/silo-together.feature"
+  ],
+  "feel": "a whether it is clear that the silo is open / b whether the presses do what your hand expects, also when you are quick / c whether you see that the bag is full, by its weight / d whether it is right that one can take from the other; 1 to 5 each, or some words",
+  "newLooks": [
+    {
+      "what": "the button Take all in the heading of the silo's box, and why the rest stays where the button stood",
+      "askedAgainAt": "E9"
+    },
+    {
+      "what": "the card at the open silo, which says how much ore lies in it",
+      "askedAgainAt": "E9"
+    }
+  ],
+  "untried": [
+    {
+      "id": "shift",
+      "what": {
+        "sv": "att klicka med [Shift] nedtryckt",
+        "en": "clicking with [Shift] held"
+      }
+    }
+  ],
+  "holdsOn": [
+    {
+      "key": "E",
+      "rule": "src/Gametest.Rules/WorkHold.cs"
+    }
+  ],
+  "before": {
+    "minutes": 2,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. *Flytta alltid med pilen till det fönster du ska styra*: musen gäller det fönster pilen är över, och det första klicket i ett nytt fönster byter bara fönster. *Klicka* betyder tryck och släpp direkt, utan att röra musen. *Dra* betyder håll knappen nere och flytta musen. Gå med [W] [A] [S] [D]. Kortet är rutan nere till höger om din person. Använd musen och inte en handkontroll. Tryck inte på [Shift] flera gånger i rad: fem tryck får Windows att fråga om tröga tangenter. Vill du klicka flera gånger, håll [Shift] nedtryckt mellan klicken.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* PowerShell-fönster från startmenyn, och kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "ifStuck": "Kom {Log out} när du inte ville det: tryck [Esc] igen. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Frågar Windows om tröga tangenter: svara nej. Händer inget när du klickar på krysset: klicka en gång i fönstret och tryck [Alt]+[F4].",
+  "starts": [
+    {
+      "title": {
+        "sv": "silon med bara lyftet kvar",
+        "en": "the silo with only the lift left"
+      },
+      "minutes": 8,
+      "preset": "silo-freed",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-31",
+          "by": "AI, with a script that pressed the keys and moved the mouse"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Lyftet, 2 min",
+          "first": "tar upp båda verktygen och går fram",
+          "second": "lyfter med",
+          "you": "[E], [W], och håll [E] i båda"
+        },
+        {
+          "what": "Flytta över och tillbaka, 2 min",
+          "first": "står stilla",
+          "second": "tar 750 och lägger 250 tillbaka",
+          "you": "[E], och [Shift] + klick"
+        },
+        {
+          "what": "Ta allt som får plats, 2 min",
+          "first": "tar allt, lägger ett verktyg i silon och hämtar resten",
+          "second": "står stilla",
+          "you": "{Take all}, dra, [E]"
+        },
+        {
+          "what": "Det sista, 30 s",
+          "first": "står stilla",
+          "second": "tar verktyget",
+          "you": "{Take all}"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Står det {Wait for CI to pass}: säg till mig i chatten.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills du ser silon i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "first",
+          "do": "klicka *en gång* på marken i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska stå överst i @Höger, och inget annat ska hända. Står den kvar i @Vänster: klicka en gång till.",
+          "click": true,
+          "relies": [
+            "window-click"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång.",
+          "until": "Det som stod på kortet, {Pick up the cutting torch} eller {Pick up the breaching tool}, är borta från marken.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång till.",
+          "until": "Båda verktygen är borta från marken. Står det {Pick up} kvar: tryck [E] igen.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [W] en knapp sekund, rakt mot silon, och släpp.",
+          "until": "Det ska stå {Lift aboard together} på kortet, och {hold} framför [E]. Står det {step closer}: gå lite till.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "rulla mushjulet *uppåt* ett hack.",
+          "until": "På kortet ska det stå {fast}. Står det något annat: rulla ett hack till, tills det gör det.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [E].",
+          "until": "Det ska stå {waits for your comrade}. Gör det inte det: släpp, gå lite närmare silon och håll [E] igen.",
+          "holds": [
+            "E"
+          ],
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "first",
+          "do": "lämna över. Håll kvar [E], tryck kort på [F1], släpp sedan [E]. Flytta pilen in i @Höger. Nu styr du @Höger.",
+          "until": "I @Vänster ska det stå {goes on for you}. Gör det inte det: tryck [F1] och gör om från steget där du håller [E].",
+          "holds": [
+            "E"
+          ],
+          "to": "second",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "second",
+          "do": "rulla mushjulet *uppåt* ett hack, till {fast}.",
+          "until": "På kortet ska det stå {fast}. Ändras inget: kontrollera att pilen är i @Höger, och rulla igen.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "second",
+          "do": "håll [E] tills lyftet är klart, ungefär tjugo sekunder, och släpp.",
+          "until": "I båda fönstren ska kortet säga {Open the silo} och {1000 ore}. Ingen ryggsäck har någon malm: inget {You took} kommer. Släppte du [E] för tidigt: håll den igen, lyftet börjar där det stod.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            1
+          ],
+          "looksWrong": "silons ruta öppnas inte av sig själv på skärmen. Silon står öppen tills någon trycker [E] vid den."
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "second",
+          "do": "tryck [E] en gång.",
+          "until": "Silon och din ryggsäck öppnas. Till höger i silons rubrik står {Take all}. Öppnades bara ryggsäcken står du för långt bort: tryck [B], gå närmare och tryck [E].",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "in": "second",
+          "do": "håll [Shift], klicka en gång på malmen i silon, och släpp [Shift].",
+          "until": "Överst står {You took 750 ore} och {250 ore left}, och din ryggsäck har tre rutor malm. Hände inget: klicka igen med [Shift] nedtryckt, utan att flytta musen mellan ner och upp.",
+          "up": [
+            "Shift"
+          ],
+          "shows": [
+            2
+          ],
+          "relies": [
+            "shift"
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "second",
+          "do": "håll [Shift], klicka en gång på *en* av de tre rutorna med malm i ryggsäcken, och släpp [Shift].",
+          "until": "Silon har 500 malm, och din ryggsäck har två rutor med 250 var. Den ruta du klickade på är den som blev tom.",
+          "up": [
+            "Shift"
+          ],
+          "shows": [
+            3
+          ],
+          "relies": [
+            "shift"
+          ]
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "second",
+          "do": "tryck [B].",
+          "until": "Silon och ryggsäcken stängs."
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Flytta pilen in i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång.",
+          "until": "Silon och din ryggsäck öppnas. I ryggsäcken ligger de två verktygen, och i silon 500 malm. Öppnades bara ryggsäcken står du för långt bort: tryck [B], gå närmare och tryck [E].",
+          "shows": [
+            4
+          ]
+        },
+        {
+          "in": "first",
+          "do": "klicka på {Take all}.",
+          "until": "Överst står {You took 475 ore} och {25 ore left}. Där {Take all} stod står det nu varför resten ligger kvar: {too heavy}.",
+          "shows": [
+            4
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "first",
+          "do": "för pilen till skärbrännaren i ryggsäcken. Tryck ner vänster musknapp, dra till en tom ruta i *silon*, och släpp. Vänta sedan tills den ligger där.",
+          "until": "Skärbrännaren ska ligga i silon. Släppte du utanför allt händer ingenting: dra den en gång till.",
+          "shows": [
+            5
+          ]
+        },
+        {
+          "in": "first",
+          "do": "för pilen till malmen i silon, och tryck [E] en gång.",
+          "until": "Överst ska det stå {You took 25 ore} och {1 thing left}, och malmen är borta ur silon.",
+          "shows": [
+            5
+          ],
+          "looksWrong": "trycker du [E] innan skärbrännaren hunnit fram händer ingenting. Vänta en sekund och tryck igen."
+        },
+        {
+          "ask": 5
+        },
+        {
+          "in": "first",
+          "do": "tryck [B].",
+          "until": "Silon och ryggsäcken stängs."
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Flytta pilen in i @Höger. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "tryck [E] en gång, och klicka på {Take all}.",
+          "until": "Skärbrännaren ligger nu i din ryggsäck, och silon är tom.",
+          "shows": [
+            6
+          ]
+        },
+        {
+          "ask": 6
+        },
+        {
+          "use": "cross"
+        },
+        {
+          "in": "page",
+          "do": "skriv fyra korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: är det tydligt att silon står öppen? *b*: gör trycken det din hand väntar sig, också när du är snabb? *c*: ser du att ryggsäcken är full, av vikten? *d*: är det rätt att den ene kan ta från den andre?",
+          "until": "Skriv till exempel: a 4, b 3, c 5, d ja."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Den öppna silon ger inget av sig själv",
+        "en": "The open silo gives nothing by itself"
+      },
+      "given": {
+        "sv": "startläget {silo-freed}",
+        "en": "the preset {silo-freed}"
+      },
+      "when": {
+        "sv": "vi har lyft tillsammans",
+        "en": "we have lifted together"
+      },
+      "then": {
+        "sv": "det står {Open the silo} och {1000 ore} i båda fönstren, och ingen ryggsäck har malm",
+        "en": "it says {Open the silo} and {1000 ore} in both windows, and neither backpack has any ore"
+      }
+    },
+    {
+      "title": {
+        "sv": "Shift och ett klick flyttar över",
+        "en": "Shift and a click moves it over"
+      },
+      "given": {
+        "sv": "1000 malm i den öppna silon, och en tom ryggsäck",
+        "en": "1000 ore in the open silo, and an empty backpack"
+      },
+      "when": {
+        "sv": "jag öppnar silon med [E], håller [Shift] och klickar på malmen",
+        "en": "I open the silo with [E], hold [Shift] and click the ore"
+      },
+      "then": {
+        "sv": "det står {You took 750 ore} och {250 ore left}",
+        "en": "it says {You took 750 ore} and {250 ore left}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Och tillbaka igen",
+        "en": "And back again"
+      },
+      "given": {
+        "sv": "750 malm i min ryggsäck, och silon öppen",
+        "en": "750 ore in my backpack, and the silo open"
+      },
+      "when": {
+        "sv": "jag håller [Shift] och klickar på en av mina rutor med malm",
+        "en": "I hold [Shift] and click one of my squares of ore"
+      },
+      "then": {
+        "sv": "silon har 500 malm, och det har jag också",
+        "en": "the silo holds 500 ore, and so do I"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag tar allt som får plats",
+        "en": "I take all that fits"
+      },
+      "given": {
+        "sv": "500 malm i den öppna silon, och båda verktygen i min ryggsäck",
+        "en": "500 ore in the open silo, and both tools in my backpack"
+      },
+      "when": {
+        "sv": "jag öppnar silon med [E] och klickar på {Take all}",
+        "en": "I open the silo with [E] and click {Take all}"
+      },
+      "then": {
+        "sv": "det står {You took 475 ore} och {25 ore left}",
+        "en": "it says {You took 475 ore} and {25 ore left}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag hämtar resten",
+        "en": "I fetch the rest"
+      },
+      "given": {
+        "sv": "25 malm i den öppna silon, och ingen plats för den",
+        "en": "25 ore in the open silo, and no room for it"
+      },
+      "when": {
+        "sv": "jag öppnar silon med [E], drar ett verktyg till den och trycker [E] på malmen",
+        "en": "I open the silo with [E], drag a tool into it and press [E] on the ore"
+      },
+      "then": {
+        "sv": "det står {You took 25 ore} och {1 thing left}",
+        "en": "it says {You took 25 ore} and {1 thing left}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Ta allt tar också saker",
+        "en": "Take all takes things too"
+      },
+      "given": {
+        "sv": "ett verktyg och ingen malm i den öppna silon, och plats för det i min ryggsäck",
+        "en": "a tool and no ore in the open silo, and room for it in my backpack"
+      },
+      "when": {
+        "sv": "jag öppnar silon med [E] och klickar på {Take all}",
+        "en": "I open the silo with [E] and click {Take all}"
+      },
+      "then": {
+        "sv": "verktyget ligger i min ryggsäck, och silon är tom",
+        "en": "the tool lies in my backpack, and the silo is empty"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och ger dig de två meningsfilerna, och säger till när det går att merga."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, så tittar jag på det."
+    }
+  ]
+}
