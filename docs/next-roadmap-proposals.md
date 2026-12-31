@@ -72,6 +72,14 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| The land stops no shot: one behind a rise is told that aim is taken at them, and is hit, and sees nobody where it comes from. Belongs with cover, combat part 10 | combat part 5b, not merged yet |
+| All being made whole, ten seconds after a fall, ends an aim that is under way, and the shooter is told nothing: they press the long burst, and no burst comes | combat part 5b, not merged yet |
+| One whose weapon turns away to the back just as the long burst goes (they put their hands to the silo) still has the last flashes and lines beside them for about 0.3 s, where the weapon no longer is | combat part 5b, not merged yet |
+| While one takes aim, the key of the long burst does not count: it says how long the wait after the burst would be, and not how far the aim has come | combat part 5b, not merged yet |
+| After a change of target the first one, who is no longer aimed at, goes on hearing the tone if they see the shooter; and when two aim at one and the second stops, nothing says that the first still aims | combat part 5b, not merged yet |
+| With a lock under half, the shooter can be gone from the target's window for up to 0.4 s just as the long burst goes | combat part 5b, not merged yet |
+| The sentences call one who has fallen "downed"; the screen says "You are down" and never the word itself | combat part 5b, not merged yet |
+| Two windows and the key N: the window that is heard is at full loudness also with a third program in front; what has begun to sound plays out in the window that was just made silent; there is no single key that makes both silent; and the plain line "the other window has the keys" beside a weapon's card is no longer among the checked pictures | combat part 5b, not merged yet |
 | Fog should break a lock, and the helmet's "notices you" line ignores night and weather | #72 (batch 16); still left (`docs/steps.md`, F2) |
 | Traces are kept by each cell server for itself, so a border or a taken-over server breaks a trail | #73 (batch 17) |
 | The crate's label shows through the ground within 30 m | #77 (batch 20) |
@@ -99,6 +107,12 @@ Listed so that they are not lost. Each is a question for the owner when the next
 
 | What it means in the game | Where it was found |
 |---|---|
+| The heat of a fighter's turn is one number with two meanings (`HeatAdded`: what is to be added, and afterwards what was changed), and the long burst's 1.3 is multiplied on a number already rounded, so that the same hit can differ by a tenth of a point between one server and a border | combat part 5b, not merged yet |
+| Two abilities that both slow, with different rests after it, are not reckoned with: today only the long burst slows | combat part 5b, not merged yet |
+| After a stall of the server, what one has moved is counted over the whole stall: whoever stopped and pressed the long burst during it can have the aim refused or broken. If it stalls for more than five turns, a window can call an aim over that is not | combat part 5b, not merged yet |
+| Whoever presses the long burst just as they are put back to an earlier place waits longer for the aim to begin | combat part 5b, not merged yet |
+| On the worst line that is reckoned with, one who is slowed comes near the limit where the server puts them back. Not seen in play | combat part 5b, not merged yet |
+| A logout that the server takes no notice of (it has just handed the player over) ends the aim in the own window only | combat part 5b, not merged yet |
 | A player outside the world's edge makes their cell server throw | #71 (batch 15) |
 | There are two known ways for a changed client to gain, noted privately. To mend before play against strangers | found while building |
 | In a rare case a saved place is lost for one who has logged out; if the database is away and the same player leaves twice, only the first is kept | #170 (logging out) |

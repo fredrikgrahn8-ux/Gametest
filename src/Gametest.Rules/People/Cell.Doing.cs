@@ -62,7 +62,8 @@ public sealed partial class Cell
 
     // Whether the other takes aim for a heavy shot at the receiver, and the shot gets there: it asks what the shot asks (FightGround), and
     // that is of what is solid and not of the land. The receiver is told of it, and from where, also when it does not see the other. Such a
-    // shot reaches farther than one who stands still is seen, and goes over a rise, and is never fired without a warning.
+    // shot reaches farther than one who stands still is seen, and goes over a rise. Behind what is solid the receiver is told of nothing, and
+    // whoever steps out just before the shot is hit with hardly any warning.
     private bool IsAimedAt(Member receiver, Other shown) =>
         shown.AimsAtYou && !Behind(shown.State, receiver.State.XCm, receiver.State.ZCm);
 }
