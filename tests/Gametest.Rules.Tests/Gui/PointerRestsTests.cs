@@ -15,7 +15,7 @@ public class PointerRestsTests
     public void BeforeItMovesItIsOnNothing()
     {
         Assert.Null(pointer.At);
-        pointer.Shifted();
+        pointer.Shifted(1_000);
         Assert.Null(pointer.At);
     }
 
@@ -35,10 +35,34 @@ public class PointerRestsTests
         var (left, top, _, _) = Squares.Of(1);
         pointer.Moved(left + 5, top + 5);
         Assert.Equal(1, Under());
-        pointer.Shifted();
+        pointer.Shifted(1_000);
         Assert.Null(Under());
         pointer.Moved(left + 6, top + 5);
         Assert.Equal(1, Under());
+    }
+
+    // Half a second is enough to see what lies there: a click counts then, where the button went down. Before that it is on nothing, however often it is
+    // pressed; and a move counts at once.
+    [Fact]
+    public void APressCountsWhenTheSquaresHaveStoodStill()
+    {
+        pointer.Moved(1, 2);
+        pointer.Shifted(1_000);
+        pointer.Pressed(12, 34, 1_000);
+        pointer.Pressed(12, 34, 1_000 + EKey.AfterChoiceMs - 1);
+        Assert.Null(pointer.At);
+        pointer.Pressed(12, 34, 1_000 + EKey.AfterChoiceMs);
+        Assert.Equal((12f, 34f), pointer.At);
+
+        // Shifted again it is counted from then, and one who has moved it since is on what is there.
+        pointer.Shifted(2_000);
+        pointer.Shifted(2_400);
+        pointer.Pressed(12, 34, 2_500);
+        Assert.Null(pointer.At);
+        pointer.Moved(5, 6);
+        Assert.Equal((5f, 6f), pointer.At);
+        pointer.Pressed(7, 8, 2_510);
+        Assert.Equal((7f, 8f), pointer.At);
     }
 
     // A comrade gives a thing, or puts one in the silo, and it takes the first free square: just where the pointer rests. What was chosen

@@ -71,7 +71,7 @@ public partial class Match
                 GD.Print("match: Esc lets go");
                 break;
             case EscDoes.Declines:
-                pointerRests.Shifted();
+                pointerRests.Shifted(now);
                 GD.Print("match: Esc declines");
                 break;
             case EscDoes.ShutsBeside when besideOpen.Shuts() is { } press:

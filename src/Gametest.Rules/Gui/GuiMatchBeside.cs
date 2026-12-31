@@ -68,6 +68,22 @@ public static partial class GuiMatch
             : [.. lies.Ids.Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
     }
 
+    /// <summary>Whether a press for ore still moves anything: ore lies on the side it comes from, and the other has room for some.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="press">The press.</param>
+    public static bool StillMoves(ClientSees sees, BesidePress press)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        ArgumentNullException.ThrowIfNull(press);
+        return OpenBeside(sees) is { } open && (press.Do == (byte)BesideDo.Out
+            ? open.Ore > 0 && Backpack.RoomForOre([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], sees.Ore) > 0
+            : sees.Ore > 0 && open.Ore < Silo.Ore);
+    }
+
+    /// <summary>The squares of the bag where ore lies, and how much in each.</summary>
+    /// <param name="sees">What the client knows.</param>
+    internal static Dictionary<int, int> OreSquares(ClientSees sees) => SlotsOf(sees).Where(s => s.Kind is null).ToDictionary(s => s.Index, s => s.Ore);
+
     /// <summary>
     /// What is sent when all that fits is taken out of what stands beside the bag: the things first, as out of a backpack that lies there, and
     /// then ore up to the brim. The ore's press goes before theirs, with a number that leaves them their room: a player with a thing on its way

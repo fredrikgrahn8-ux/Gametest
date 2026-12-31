@@ -953,7 +953,7 @@ public class CellBesideTests
         Assert.Equal(TookToTheBrim(room), Assert.Single(world.ToldTo<Emptied>(1)));
     }
 
-    // A second thing lies there that the bag has no room for and nobody asks for: that one is left, and the one on its way is not.
+    // A second thing lies there that nobody asks for: that one is left, and the one on its way is not.
     [Fact]
     public void OnlyWhatIsOnItsWayIsNotSaidToBeLeft()
     {

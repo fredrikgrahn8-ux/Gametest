@@ -110,7 +110,7 @@ public partial class Match
         if (gamepadPlays)
         {
             // The pointer was hidden, and nobody saw what it was on.
-            pointerRests.Shifted();
+            pointerRests.Shifted(now);
         }
 
         gamepadPlays = false;
@@ -409,6 +409,7 @@ public partial class Match
     {
         mouseHand.LetGo();
         bagHand.LetGo();
+        crossing.LetGo();
         gamepadPlays = false;
         FreePointer(putBack);
     }
