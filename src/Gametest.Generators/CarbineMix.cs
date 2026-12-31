@@ -16,7 +16,7 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
 
     /// <summary>The example that it is, or null when it is a mix of one's own.</summary>
     public CarbineExample? Example =>
-        CarbineLibrary.Examples.FirstOrDefault(e => e.Frame == Frame && e.Finish == Finish && e.Parts.All.SequenceEqual(Parts.All));
+        CarbineLibrary.KnownExamples.FirstOrDefault(e => e.Frame == Frame && e.Finish == Finish && e.Parts.All.SequenceEqual(Parts.All));
 
     /// <summary>What the example is made of.</summary>
     public static CarbineMix Of(CarbineExample example)
@@ -25,11 +25,11 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
         return new(example.Parts, example.Finish) { Frame = example.Frame };
     }
 
-    /// <summary>What a weapon is shown as at first: its first example, or, before it has any, the standard's parts on its frame.</summary>
+    /// <summary>What a weapon is shown as at first: its first example, or, before it has any, the parts that its frame has at first.</summary>
     public static CarbineMix FirstOf(WeaponFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        return CarbineLibrary.ExamplesOf(frame) is [var first, ..] ? Of(first) : new(CarbineLibrary.Standard, CarbineLibrary.Finishes[0]) { Frame = frame };
+        return CarbineLibrary.ExamplesOf(frame) is [var first, ..] ? Of(first) : new(CarbineParts.FirstOf(frame), CarbineLibrary.Finishes[0]) { Frame = frame };
     }
 
     /// <summary>Why it cannot be in these measures, in words such as a player reads, or null when it can: see <see cref="CarbineFit"/>.</summary>
@@ -39,7 +39,7 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
     /// <param name="pick">Draws one of so many, from 0.</param>
     /// <param name="frame">The frame.</param>
     /// <param name="recipe">The measures.</param>
-    public static CarbineMix Random(Func<int, int> pick, WeaponFrame frame, CarbineRecipe recipe) => Random(pick, frame, recipe, CarbineLibrary.In);
+    public static CarbineMix Random(Func<int, int> pick, WeaponFrame frame, CarbineRecipe recipe) => Random(pick, frame, recipe, slot => CarbineLibrary.In(frame, slot));
 
     /// <summary>The same of other parts than the library's.</summary>
     internal static CarbineMix Random(Func<int, int> pick, WeaponFrame frame, CarbineRecipe recipe, Func<CarbineSlot, IReadOnlyList<CarbinePart>> offered)
@@ -49,8 +49,8 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
         var fit = new CarbineFit(frame, frame.Range.As(recipe));
         T One<T>(IReadOnlyList<T> of) => of[pick(of.Count)];
         // Slot by slot, of those that go with what has been drawn; the feed and the grip that a slot has at first go with everything.
-        var parts = Enum.GetValues<CarbineSlot>().Aggregate(
-            CarbineParts.Stored(), (drawn, slot) => drawn.With(One([.. offered(slot).Where(p => fit.WhyNot(drawn.With(p)) is null)])));
+        var parts = frame.Slots.Aggregate(
+            CarbineParts.FirstOf(frame), (drawn, slot) => drawn.With(One([.. offered(slot).Where(p => fit.WhyNot(drawn.With(p)) is null)])));
         return new(parts, One(CarbineLibrary.Finishes)) { Frame = frame };
     }
 }
@@ -89,7 +89,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     /// <summary>
     /// Reads a line. After the name the words may come in any order, and a finish may be told by its name too, as lines once were
     /// written. An example's name is that example, and what follows changes it. Without an example the parts that are not
-    /// told are the library's default, but at least one must be told, or the frame, and all of them after a name that is not known, but for the feed and the grip: older
+    /// told are what the frame has at first, but at least one must be told, or the frame, and all of them after a name that is not known, but for the feed and the grip: older
     /// lines have neither.
     /// </summary>
     /// <exception cref="FormatException">It does not say which carbine it is, something in it cannot be understood, or its parts cannot be together.</exception>
@@ -100,7 +100,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         var read = new Words(line);
         if (name == FamilyName)
         {
-            foreach (var word in words.Where(word => Named(word) is null))
+            foreach (var word in words.Where(word => CarbineLibrary.Examples.All(e => e.Name != word)))
             {
                 read.TakeUse(word);
             }
@@ -134,12 +134,13 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         return words is [var first, ..] && (first == FamilyName || Named(first) is not null) ? (first, words[1..]) : ("", words);
     }
 
-    /// <summary>What a line's words come to: the example that it names, changed by what it tells, or the library's own first parts.</summary>
+    /// <summary>What a line's words come to: the example that it names, changed by what it tells, or the frame's own first parts.</summary>
     private static CarbineMix MixOf(string line, string name, Words read)
     {
         var example = Named(name);
+        var frame = read.Frame ?? example?.Frame ?? CarbineTarget.Frame;
         // A line from before there was a choice of feed and grip has neither, and tells all there was to tell.
-        var tellsAll = Enum.GetValues<CarbineSlot>().All(slot => slot is CarbineSlot.Feed or CarbineSlot.Grip || read.Parts.Any(p => p.Slot == slot));
+        var tellsAll = frame.Slots.All(slot => slot is CarbineSlot.Feed or CarbineSlot.Grip || read.Parts.Any(p => p.Slot == slot));
         if (example is null && name.Length > 0 && !tellsAll)
         {
             throw new FormatException($"'{name}' is no example, and '{line}' does not tell all its parts");
@@ -150,16 +151,22 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
             throw new FormatException($"'{line}' names no example and no part");
         }
 
-        // The example's own parts, but for those that are told; without one, the default ones. The examples have got feeds and grips since, but an older line that told all there was still means what it did.
-        var isOlder = tellsAll && !read.Parts.Any(p => p.Slot is CarbineSlot.Feed or CarbineSlot.Grip);
-        var first = isOlder || example is null ? CarbineParts.Stored() : example.Parts;
+        // The example's own parts, but for those that are told; without one, the default ones. The examples have got feeds and grips since, but an older line that told all there was still means what it did. There is none of what
+        // has no stock: it came later.
+        var isOlder = tellsAll && frame.Slots.Contains(CarbineSlot.Stock) && !read.Parts.Any(p => p.Slot is CarbineSlot.Feed or CarbineSlot.Grip);
+        var first = isOlder || example is null ? CarbineParts.FirstOf(frame) : example.Parts;
+        if (read.Parts.FirstOrDefault(p => !first.Has(p.Slot)) is { } nowhere)
+        {
+            throw new FormatException($"'{line}' cannot be made: {first.HasNo(nowhere.Slot)}");
+        }
+
         return new CarbineMix(read.Parts.Aggregate(first, (all, part) => all.With(part)), read.Finish ?? example?.Finish ?? CarbineLibrary.Finishes[0])
         {
-            Frame = read.Frame ?? example?.Frame ?? CarbineTarget.Frame,
+            Frame = frame,
         };
     }
 
-    private static CarbineExample? Named(string name) => CarbineLibrary.Examples.FirstOrDefault(e => e.Name == name);
+    private static CarbineExample? Named(string name) => CarbineLibrary.KnownExamples.FirstOrDefault(e => e.Name == name);
 
     /// <summary>What the words of a line have told so far, each thing once.</summary>
     private sealed class Words(string line)
@@ -179,12 +186,12 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         /// <summary>A part, a frame, a finish, or what <see cref="TakeUse"/> takes.</summary>
         public void Take(string word)
         {
-            if (CarbineLibrary.All.FirstOrDefault(p => p.Key == word) is { } part)
+            if (CarbineLibrary.KnownParts.FirstOrDefault(p => p.Key == word) is { } part)
             {
                 Once(Parts.All(p => p.Slot != part.Slot), word);
                 Parts.Add(part);
             }
-            else if (CarbineLibrary.AllFrames.FirstOrDefault(f => f.Key == word) is { } frame)
+            else if (CarbineLibrary.KnownFrames.FirstOrDefault(f => f.Key == word) is { } frame)
             {
                 Once(Frame is null, word);
                 Frame = frame;

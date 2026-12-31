@@ -53,6 +53,31 @@ internal sealed class SolidForm
         return other.Holds(corners[0]) || Holds(other.corners[0]);
     }
 
+    /// <summary>How far it reaches from a point along a way of length 1.</summary>
+    public float Reach(Vector3 from, Vector3 way) => corners.Max(p => Vector3.Dot(p - from, way));
+
+    /// <summary>Whether all of another form is inside this one that is so far from a point along a way: between nought and that length. It is asked of points close together on the other's edges.</summary>
+    public bool Sheathes(SolidForm inner, Vector3 from, Vector3 way, float length)
+    {
+        const float stride = 0.005f;
+        for (var i = 0; i < inner.corners.Length; i++)
+        {
+            var (a, b) = (inner.corners[i], inner.corners[i % 3 == 2 ? i - 2 : i + 1]);
+            var count = (int)MathF.Ceiling(Vector3.Distance(a, b) / stride);
+            // The last point is the next edge's first.
+            for (var k = 0; k < count; k++)
+            {
+                var point = Vector3.Lerp(a, b, (float)k / count);
+                if (Vector3.Dot(point - from, way) is var far && far >= 0 && far <= length && !Holds(point))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>The first corners of the triangles whose box is in a box.</summary>
     private List<int> Near(Vector3 low, Vector3 high)
     {

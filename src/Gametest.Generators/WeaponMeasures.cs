@@ -38,7 +38,7 @@ public sealed record WeaponMeasures
     /// <summary>The rear end of the sight: how far forward it is.</summary>
     public required double SightRear { get; init; }
 
-    /// <summary>The lower and the upper end of what lies against the shoulder, over the bore.</summary>
+    /// <summary>The lower and the upper end of what lies against the shoulder, over the bore; without a stock those of the receiver's rear.</summary>
     public required (double Low, double High) ButtEnds { get; init; }
 
     /// <summary>The middle of the hand that takes the feed out, where the feed sits.</summary>
@@ -89,7 +89,8 @@ public sealed record WeaponMeasures
             Handling = held with { GripLower = held.GripLower + ((float)grip.HeldLower / 1000) },
             EyeRelief = mix.Parts[CarbineSlot.Sight].EyeRelief,
             SightRear = Mm(points.Where(p => p.Y > line.Y - beside).Select(p => p.X).DefaultIfEmpty(line.X).Min()),
-            ButtEnds = (Mm(butt.Min()), Mm(butt.Max())),
+            // The grip and the sight may go as far back as the receiver, and are no butt.
+            ButtEnds = mix.Parts.Has(CarbineSlot.Stock) ? (Mm(butt.Min()), Mm(butt.Max())) : (-layout.Top, layout.Top),
             FeedHand = mix.Parts.Feeding.Removal(layout).Hand,
             Box = new(Mm(least.X), Mm(most.X), Mm(least.Y), Mm(most.Y), Mm(least.Z), Mm(most.Z)),
             SurfaceCm2 = bodies.Sum(b => ShapeChecks.Surface(b.Mesh)) * 1e4,

@@ -200,16 +200,22 @@ public sealed record CarbinePart
             HeldLower = heldLower,
             Shares = joinsStock ? [CarbineSlot.Stock] : [],
             TurnsHand = turnsHand,
-            Refuses = (_, parts) => joinsStock && !parts[CarbineSlot.Stock].JoinsGrip ? $"the {name} is one piece with the stock, and the {parts[CarbineSlot.Stock].Name} has nothing for it to run into" : null,
+            Refuses = (_, parts) => !joinsStock ? null
+                : !parts.Has(CarbineSlot.Stock) ? $"the {name} is one piece with the stock, and {parts.HasNo(CarbineSlot.Stock)}"
+                : !parts[CarbineSlot.Stock].JoinsGrip ? $"the {name} is one piece with the stock, and the {parts[CarbineSlot.Stock].Name} has nothing for it to run into"
+                : null,
         };
 }
 
-/// <summary>A choice of one part for each slot. It is stored as its keys.</summary>
+/// <summary>A choice of one part for each slot that the weapon's frame has. It is stored as its keys.</summary>
 public sealed class CarbineParts
 {
     private readonly CarbinePart[] chosen;
 
-    private CarbineParts(CarbinePart[] chosen) => this.chosen = chosen;
+    // Of what frame they are, for the words that refuse what it has no slot for; those of all six are nobody's.
+    private readonly WeaponFrame? frame;
+
+    private CarbineParts(CarbinePart[] chosen, WeaponFrame? frame) => (this.chosen, this.frame) = (chosen, frame);
 
     /// <summary>The parts, slot by slot.</summary>
     public IReadOnlyList<CarbinePart> All => chosen;
@@ -217,8 +223,15 @@ public sealed class CarbineParts
     /// <summary>The parts' keys, slot by slot: what is stored.</summary>
     public IReadOnlyList<string> Keys => [.. chosen.Select(p => p.Key)];
 
+    /// <summary>Whether there is a part for the slot: not where the frame has no such slot.</summary>
+    public bool Has(CarbineSlot slot) => chosen.Any(p => p.Slot == slot);
+
     /// <summary>The part in a slot.</summary>
-    public CarbinePart this[CarbineSlot slot] => chosen[(int)slot];
+    /// <exception cref="ArgumentException">There is no such slot; the message says so of the frame.</exception>
+    public CarbinePart this[CarbineSlot slot] => Array.Find(chosen, p => p.Slot == slot) ?? throw new ArgumentException(HasNo(slot), nameof(slot));
+
+    /// <summary>That there is no such slot, in words such as a player reads.</summary>
+    internal string HasNo(CarbineSlot slot) => WeaponFrame.HasNo(frame?.Name ?? "weapon", slot);
 
     /// <summary>What the feed tells of itself, which the frame gives way for.</summary>
     public CarbineFeed Feeding => this[CarbineSlot.Feed].Feeding!;
@@ -226,15 +239,30 @@ public sealed class CarbineParts
     /// <summary>Whether one of them asks for the right hand to be turned: see <see cref="WeaponHandling.Turned"/>.</summary>
     public bool TurnsHand => chosen.Any(p => p.TurnsHand);
 
-    /// <summary>The choice of these parts, in any order.</summary>
+    /// <summary>What a frame has when nothing is said of its parts: <see cref="WeaponFrame.First"/>.</summary>
+    public static CarbineParts FirstOf(WeaponFrame frame) => StoredOn(frame, []);
+
+    /// <summary>The choice of these parts for a weapon with all six slots, in any order.</summary>
     /// <exception cref="ArgumentException">There is not just one part for each slot.</exception>
     public static CarbineParts Of(params IEnumerable<CarbinePart> parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
         CarbinePart[] chosen = [.. parts.OrderBy(p => p.Slot)];
         return chosen.Select(p => p.Slot).SequenceEqual(Enum.GetValues<CarbineSlot>())
-            ? new CarbineParts(chosen)
+            ? new CarbineParts(chosen, null)
             : throw new ArgumentException($"A carbine has one part for each slot, not {string.Join(", ", chosen.Select(p => p.Name))}.", nameof(parts));
+    }
+
+    /// <summary>The choice of these parts for a frame, in any order.</summary>
+    /// <exception cref="ArgumentException">There is not just one part for each slot that the frame has.</exception>
+    public static CarbineParts On(WeaponFrame frame, params IEnumerable<CarbinePart> parts)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(parts);
+        var choice = new CarbineParts([.. parts.OrderBy(p => p.Slot)], frame);
+        return choice.All.Select(p => p.Slot).SequenceEqual(frame.Slots)
+            ? choice
+            : throw new ArgumentException(frame.WhyNotFor(choice) ?? $"the {frame.Name} has one part for each slot, not {choice}", nameof(parts));
     }
 
     /// <summary>
@@ -249,11 +277,22 @@ public sealed class CarbineParts
         return Of(known.Concat(Enum.GetValues<CarbineSlot>().Where(slot => known.All(p => p.Slot != slot)).Select(CarbineLibrary.Default)));
     }
 
+    /// <summary>The same for a frame: a slot that has none of them gets the part that the frame has there at first.</summary>
+    /// <exception cref="ArgumentException">No part has one of the keys, two of them are for one slot, or one is for a slot that the frame does not have.</exception>
+    public static CarbineParts StoredOn(WeaponFrame frame, params IEnumerable<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(keys);
+        CarbinePart[] known = [.. keys.Select(CarbineLibrary.Find)];
+        return On(frame, known.Concat(frame.Slots.Where(slot => known.All(p => p.Slot != slot)).Select(slot => CarbineLibrary.Find(frame.First[slot]))));
+    }
+
     /// <summary>The same choice but for one slot: the one that this part fits.</summary>
+    /// <exception cref="ArgumentException">There is no such slot; the message says so of the frame.</exception>
     public CarbineParts With(CarbinePart part)
     {
         ArgumentNullException.ThrowIfNull(part);
-        return Of(chosen.Select(p => p.Slot == part.Slot ? part : p));
+        return Has(part.Slot) ? new CarbineParts([.. chosen.Select(p => p.Slot == part.Slot ? part : p)], frame) : throw new ArgumentException(HasNo(part.Slot), nameof(part));
     }
 
     /// <summary>The parts' names, slot by slot.</summary>
