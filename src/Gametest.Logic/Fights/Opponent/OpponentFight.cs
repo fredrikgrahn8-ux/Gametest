@@ -11,6 +11,18 @@ namespace Gametest.Logic.Fights.Opponent;
 /// </summary>
 public static class OpponentFight
 {
+    /// <summary>
+    /// The lock on somebody at which the weapon is seen to go up, in percent, or more: that one's helmet warns then
+    /// (<see cref="Helmet.WarnsAt"/>, the simple one), and the client draws the weapon raised when it does.
+    /// </summary>
+    public const int WeaponUpLockPercent = 50;
+
+    /// <summary>
+    /// How much of the time since he was last asked counts as warning, at most, in turns: a second. When the turns have stood still nobody
+    /// has had the time to answer to it.
+    /// </summary>
+    public const int WarnsAtOnceTurns = 10;
+
     /// <summary>The lock he fires the quick shot at, in percent, or more.</summary>
     public const int QuickLockPercent = 50;
 
@@ -42,17 +54,20 @@ public static class OpponentFight
     // outside, or has begun again, since one of the two fell.
     internal static OpponentMoment Remembering(OpponentMoment now)
     {
-        var memory = now.Memory;
         return now with
         {
             Memory = Warning(now) with
             {
                 AskedIn = now.Turn,
-                HeavyIn = memory.Pressed is { Ability: FightAbility.CoveringFire, Turn: var aimed } && Math.Max(now.Self.AimsUntil, now.Self.HeavyFrom) > aimed ? aimed : memory.HeavyIn,
-                Quiet = [.. memory.Quiet.Where(id => id != now.Sees.HitBy && !now.Others.Any(o => o.Id == id && (Threatens(o) || (now.IsInView(o) && !now.IsInside(o)))))],
+                HeavyIn = HeavyIn(now),
+                Quiet = [.. now.Memory.Quiet.Where(id => id != now.Sees.HitBy && !now.Others.Any(o => o.Id == id && (Threatens(o) || (now.IsInView(o) && !now.IsInside(o)))))],
             },
         };
     }
+
+    // The turn of his last heavy shot. A press is one when the rules have begun its aim, and that he sees in the turn after it.
+    internal static uint? HeavyIn(OpponentMoment now) =>
+        now.Memory.Pressed is { Ability: FightAbility.CoveringFire, Turn: var aimed } && Math.Max(now.Self.AimsUntil, now.Self.HeavyFrom) > aimed ? aimed : now.Memory.HeavyIn;
 
     internal static (OpponentDoes, OpponentMemory)? Next(OpponentMoment now)
     {
@@ -67,7 +82,8 @@ public static class OpponentFight
 
     private static bool Threatens(OpponentOther other) => other.LocksHim || other.TakesAimAtHim;
 
-    // The weapon goes up in the turn that he asks for the mark in, and he sees it in the next.
+    // The weapon is seen to go up when his lock is half and not when he marks: from there the one he warns can know of it. The lock he is told
+    // of is that of the turn he was last asked in. Once up it stays so for as long as he has that one marked, also when the lock sinks.
     private static OpponentMemory Warning(OpponentMoment now)
     {
         var memory = now.Memory;
@@ -76,9 +92,20 @@ public static class OpponentFight
             return memory with { WeaponUpSince = null, WarnedTurns = 0 };
         }
 
+        var isUp = memory.WeaponUpSince is not null || now.Self.LockPercent >= WeaponUpLockPercent;
+        if (!isUp)
+        {
+            return memory;
+        }
+
+        var passed = now.Turn > memory.AskedIn ? now.Turn - memory.AskedIn : 0;
+        var counts = Math.Min(passed, WarnsAtOnceTurns);
         var isWarned = now.Others.Any(o => o.Id == memory.Marks && now.IsInView(o) && now.IsInside(o) && !o.GoesFromHim);
-        var passed = now.Turn > memory.AskedIn ? (int)Math.Min(now.Turn - memory.AskedIn, FightFigures.MostTurns) : 0;
-        return memory with { WeaponUpSince = memory.WeaponUpSince ?? memory.AskedIn, WarnedTurns = memory.WarnedTurns + (isWarned ? passed : 0) };
+        return memory with
+        {
+            WeaponUpSince = (memory.WeaponUpSince ?? memory.AskedIn) + (passed - counts),
+            WarnedTurns = memory.WarnedTurns + (isWarned ? (int)counts : 0),
+        };
     }
 
     // Rows 7 and 8. Hit by one he is told of, he fights that one, whomever he was warning; one who has been warned he fights when the warning is over.
@@ -126,9 +153,9 @@ public static class OpponentFight
         return new(now with { Memory = now.Memory with { Marks = fight.Id, TowardsCentiDegrees = towards, LooksSince = null } }, fight, other, isSeen);
     }
 
-    // Row 11. It begins when one goes, and lasts until that one fires or has come nearer than the farthest place it had gone to. Both are measured
-    // from where he is now, so his own steps are neither.
-    private static (int XCm, int ZCm)? HoldsFireAt(OpponentMoment now, OpponentFighting fight, OpponentOther other, bool isSeen)
+    // Row 11. It begins when one goes, and lasts until that one fires or has come nearer. How much nearer is what the steps of that one have done,
+    // each measured from where he is now, so his own steps never end it; what it has come nearer is taken back when it goes on.
+    private static (int XCm, int ZCm, int NearerCm)? HoldsFireAt(OpponentMoment now, OpponentFighting fight, OpponentOther other, bool isSeen)
     {
         if (fight.FiredIn is { } fired && !now.IsPast(fired, LeavesTurns))
         {
@@ -140,22 +167,13 @@ public static class OpponentFight
             return fight.HoldsFireAt;
         }
 
-        var away = now.AwaySquared(other);
-        if (fight.HoldsFireAt is { } farthest)
+        if (fight.HoldsFireAt is { } was)
         {
-            var was = now.AwaySquared(farthest);
-            return away > was ? fight.SeenAt : IsNearer(away, was) ? null : farthest;
+            var nearer = Math.Max(0, was.NearerCm + now.AwayCm((was.XCm, was.ZCm)) - now.AwayCm((other.XCm, other.ZCm)));
+            return nearer < ComesNearerCm ? (other.XCm, other.ZCm, nearer) : null;
         }
 
-        return fight.AwaySince is { } since && now.IsPast(since, LeavesTurns) && away > (long)LeavesBeyondCm * LeavesBeyondCm ? fight.SeenAt : null;
-
-        // d + c <= w asked of the squares, in whole numbers: d² + 2cd + c² <= w².
-        static bool IsNearer(long awaySquared, long wasSquared)
-        {
-            const long C = ComesNearerCm;
-            var left = wasSquared - awaySquared - (C * C);
-            return left >= 0 && (Int128)left * left >= (Int128)(4 * C * C) * awaySquared;
-        }
+        return fight.AwaySince is { } since && now.IsPast(since, LeavesTurns) && !now.IsWithin(other, LeavesBeyondCm) ? (other.XCm, other.ZCm, 0) : null;
     }
 
     // Rows 9 and 15.

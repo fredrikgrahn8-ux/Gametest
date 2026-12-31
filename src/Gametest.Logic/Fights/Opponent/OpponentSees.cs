@@ -9,7 +9,10 @@ namespace Gametest.Logic.Fights.Opponent;
 /// <param name="LockPercent">His lock on the one he has marked, 0 to 100.</param>
 /// <param name="Marked">Whom he has marked by the rules, 0 for nobody. It may be another than the one he wants marked (<see cref="OpponentDoes.Marks"/>).</param>
 /// <param name="AimsUntil">The last turn of the aim that he takes, the turn its shot goes in; 0 for no aim.</param>
-/// <param name="ActsFrom">The turn from which he may press again, by the pause that all have; 0 for now.</param>
+/// <param name="ActsFrom">
+/// The turn from which he may press again, by the pause that all have. It is handed in as it was also when it has passed, for he counts his own
+/// waiting from it; 0 only for one who has never pressed.
+/// </param>
 /// <param name="HeavyFrom">The turn from which his heavy shot is ready; 0 for now.</param>
 public readonly record struct OpponentSelf(
     int XCm, int ZCm, int HeadingCentiDegrees, bool IsDown, bool OnlyWalks, int LockPercent, int Marked, uint AimsUntil = 0, uint ActsFrom = 0, uint HeavyFrom = 0);

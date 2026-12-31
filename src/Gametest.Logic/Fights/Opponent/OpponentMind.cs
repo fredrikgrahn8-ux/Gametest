@@ -37,11 +37,12 @@ public static class OpponentMind
             OpponentFight.Next(now) ?? KeepsTheMark(now) ?? LetsGo(now) ?? MarksOneInside(now) ?? Looks(now) ?? WalksTheRound(now);
     }
 
-    // Row 1. When he gets up he begins anew, but for whom he fought when he fell (row 15).
+    // Row 1. When he gets up he begins anew, but for whom he fought when he fell (row 15) and for when he fired the heavy shot (row 12).
     private static (OpponentDoes, OpponentMemory)? LiesDown(OpponentMoment now) => now.Self.IsDown
         ? (Stands(now.Self.HeadingCentiDegrees), OpponentMemory.Begins(now.Turn) with
         {
             Spot = now.Memory.Spot,
+            HeavyIn = OpponentFight.HeavyIn(now),
             Quiet = now.Memory.Fight is { } fight ? [.. now.Memory.Quiet, fight.Id] : now.Memory.Quiet,
         })
         : null;

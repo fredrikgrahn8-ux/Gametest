@@ -93,6 +93,92 @@ public class OpponentFightTests
         Assert.Equal(18, watch.Go(40, _ => [watch.Off(-1_400)]).FindIndex(d => d.Presses is not null));
     }
 
+    // Nor before anybody can see it: one is warned at half a lock, and is shown the weapon raised then. Marked in turn 0, his lock is that after so
+    // many turns, fast or slowly, and he is asked before the lock of the turn has grown.
+    [Theory]
+    [InlineData(75, 7)]
+    [InlineData(30, 17)]
+    public void TheWarningBeginsWhenTheWeaponIsSeenToGoUp(int tenthsATurn, int isUpAfter)
+    {
+        foreach (var (awayCm, warns) in new[] { (1_400, 18), (1_600, 30) })
+        {
+            var watch = new Fought();
+            var goes = watch.Go(80, i =>
+            {
+                watch.Lock = Math.Clamp((i - 1) * tenthsATurn / 10, 0, 100);
+                return [watch.Off(-awayCm)];
+            });
+            Assert.Equal(isUpAfter + warns, goes.FindIndex(d => d.Presses is not null));
+        }
+    }
+
+    [Fact]
+    public void HeKnowsAtWhichLockOneIsWarned() => Assert.Equal(OpponentFight.WeaponUpLockPercent * 10, Helmet.WarnsAt(HelmetKind.Simple));
+
+    // One who hits him takes from his lock: the warning goes on all the same, for as long as he has that one marked.
+    [Theory]
+    [InlineData(1_400, 18)]
+    [InlineData(1_600, 30)]
+    public void ALockThatSinksTakesNothingBack(int awayCm, int warns)
+    {
+        var watch = new Fought();
+        Assert.Equal(warns, watch.Go(40, i =>
+        {
+            watch.Lock = i is >= 4 and < 12 ? 20 : 100;
+            return [watch.Off(-awayCm)];
+        }).FindIndex(d => d.Presses is not null));
+    }
+
+    // By the figures of the plan, and with eyes as late as his: he is at the west post, and one jogs straight in from its start. It turns a second
+    // after the weapon has gone up and jogs out again, or it stays.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhoTurnsRoundASecondAfterTheWeaponWentUpIsNotShotAt(bool turns)
+    {
+        const int Late = 12;
+        var planned = Ours with
+        {
+            SeesDegrees = 200, RaisesWithinCm = 4_000, LowersBeyondCm = 4_200, KeepsWithinCm = 3_600, WarnsTurns = 50, WarnsAtLeastTurns = 30, WarnsUntilCm = 1_000,
+            WaitsTurns = 24, StandsBeforeAimTurns = 8, HeavyEveryTurns = 160, LooksForTurns = 30, GivesUpTurns = 140,
+        };
+        var watch = new Fought(planned with { StandsTurns = 1_000 }, new(4, 0), headingCentiDegrees: -9_000) { Lock = 0 };
+        List<int> way = [0]; // how far it has come, a turn at a time
+        var (@lock, isUpIn) = (0, int.MaxValue);
+        var goes = watch.Go(300, i =>
+        {
+            @lock = watch.Self.Marked == He ? Math.Min(1_000, @lock + (watch.HasBeenMarkedFor > 1 ? 75 : 0)) : 0;
+            watch.Lock = @lock / 10;
+            isUpIn = Math.Min(isUpIn, @lock >= 500 ? i - 1 : int.MaxValue);
+            way.Add(Math.Max(0, way[^1] + (i > isUpIn + 10L ? (turns ? -50 : 0) : 50)));
+            var (at, was) = (On(way[Math.Max(0, i - Late)]), On(way[Math.Max(0, i - Late - 10)]));
+            return [at with { GoesFromHim = Away(at) - Away(was) >= 50 }];
+        });
+
+        Assert.NotEqual(int.MaxValue, isUpIn);
+        Assert.Equal(turns, goes.All(d => d.Presses is null));
+        Assert.Equal(turns, goes[^1].Marks == 0);
+
+        // From (-4 800, 1 400) towards him.
+        OpponentOther On(int cm) => Other(-4_800 + (cm * 33 / 36), 1_400 - (cm * 14 / 36), Pace.Walk);
+
+        double Away(OpponentOther it) => Math.Sqrt(Math.Pow(it.XCm - watch.Self.XCm, 2) + Math.Pow(it.ZCm - watch.Self.ZCm, 2));
+    }
+
+    // The server stands still for five seconds just after the weapon went up. One was shown nothing in that time, so a second of it is all that counts.
+    [Theory]
+    [InlineData(1_400, 18)]
+    [InlineData(1_600, 30)]
+    public void AStallIsNoWarning(int awayCm, int warns)
+    {
+        var watch = new Fought();
+        Assert.All(watch.Go(3, _ => [watch.Off(-awayCm)]), d => Assert.Null(d.Presses));
+        watch.Stalls(50);
+
+        // Two turns have been counted, and ten for all of the gap.
+        Assert.Equal(warns - 12, watch.Go(60, _ => [watch.Off(-awayCm)]).FindIndex(d => d.Presses is not null));
+    }
+
     [Fact]
     public void WhoHasALockOnHimAlreadyGetsNoWarning()
     {
@@ -107,7 +193,9 @@ public class OpponentFightTests
                 return [watch.Off(-1_400) with { LocksHim = locks }];
             });
             Assert.All(goes, d => Assert.Equal(He, d.Marks));
-            Assert.Equal(locks ? 6 : 18, goes.FindIndex(d => d.Presses is not null));
+
+            // Else it is half a lock after five turns, and the shortest warning from there.
+            Assert.Equal(locks ? 6 : 5 + 18, goes.FindIndex(d => d.Presses is not null));
         }
     }
 
@@ -373,14 +461,14 @@ public class OpponentFightTests
         goes = watch.Go(100, _ => [watch.Off(-1_400)]);
         Assert.Equal((18, Quick), (goes.FindIndex(d => d.Presses is not null), goes[18].Presses));
 
-        // Also when he could not press before he had gone for long enough.
+        // Also when he could not press before he had gone for long enough: his lock sinks as soon as the weapon is up.
         watch = InAFight(@lock: 100);
         watch.Go(20, _ => [watch.Off(-1_400)]);
         watch.Go(200, _ => []);
         watch.StandAt(OnTheWay);
         goes = watch.Go(100, i =>
         {
-            watch.Lock = i < 40 ? 0 : 100;
+            watch.Lock = i is < 3 or >= 40 ? 100 : 0;
             return [watch.Off(-1_400)];
         });
         Assert.Equal((40, Quick), (goes.FindIndex(d => d.Presses is not null), goes[40].Presses));
@@ -423,6 +511,25 @@ public class OpponentFightTests
         watch = InAFight(@lock: 100, figures: AllRound with { HeavyEveryTurns = 0 });
         heavies = Presses(watch.Go(300, _ => [watch.Off(-1_400)]), Heavy);
         Assert.All(heavies.Zip(heavies.Skip(1)), h => Assert.InRange(h.Second - h.First, 70 + 6, 90));
+    }
+
+    // Nor for a fall: he gets up whole, is hit at once, and all that makes him wait is his own time. He falls a while after the shot, or right after
+    // the press.
+    [Theory]
+    [InlineData(20)]
+    [InlineData(0)]
+    public void TheHeavyDoesNotComeSoonerAfterAFall(int fallsAfter)
+    {
+        var watch = InAFight(@lock: 100);
+        Assert.Equal(Heavy, watch.Go(39, _ => [watch.Off(-1_400)])[38].Presses);
+        watch.Go(fallsAfter, _ => [watch.Off(-1_400)]);
+        watch.Self = watch.Self with { IsDown = true };
+        watch.Go(20, _ => []);
+        watch.StandAt(OnTheWay);
+        watch.Self = watch.Self with { IsDown = false, ActsFrom = 0, HeavyFrom = 0 };
+        watch.Next(new Told(HitBy: He), watch.Off(-1_400));
+        var next = Presses(watch.Go(200, _ => [watch.Off(-1_400)]), Heavy)[0] + fallsAfter + 22;
+        Assert.InRange(next, 120, 120 + 40);
     }
 
     // What he waited for is gone while he stands: he goes on, and fires the quick one.
@@ -491,6 +598,32 @@ public class OpponentFightTests
         Assert.Null(watch.Next(there with { XCm = there.XCm - 200 }).Presses);
         Assert.Null(watch.Next(there with { XCm = there.XCm - 155 }).Presses);
         Assert.Equal(Quick, watch.Next(there with { XCm = there.XCm - 145 }).Presses);
+
+        // His own steps are no coming nearer. It goes ten metres sideways, by steps that bring it no nearer to him or twenty centimetres nearer in
+        // all, and stands there while he walks towards that side: where it was is then much farther off than where it is.
+        foreach (var nearerCm in new[] { 0, 20 })
+        {
+            watch = AfterGoing(20, 2_100);
+            there = watch.Off(-2_100);
+            goes = watch.Go(42, i =>
+            {
+                if (i is > 0 and <= 20)
+                {
+                    double dx = there.XCm - watch.Self.XCm, dz = there.ZCm - watch.Self.ZCm;
+                    var away = Math.Sqrt((dx * dx) + (dz * dz));
+                    var (angle, left) = (Math.Atan2(dz, dx) - (50 / away), away - (nearerCm / 20));
+                    there = watch.Off((int)Math.Round(left * Math.Cos(angle)), (int)Math.Round(left * Math.Sin(angle)));
+                }
+
+                return [there];
+            });
+            Assert.All(goes, d => Assert.Equal((OpponentGoes.Strolls, false, null), (d.Goes, d.Back, d.Presses)));
+        }
+
+        // At the calm walk straight towards him it is half a metre nearer in the third turn.
+        watch = AfterGoing(20, 2_100);
+        there = watch.Off(-2_100);
+        Assert.Equal(3, watch.Go(8, i => [there with { XCm = there.XCm + (17 * i) }]).FindIndex(d => d.Presses is not null));
 
         // Being hit by it is as good as its firing, and one who goes is not aimed at with the long one either.
         watch = AfterGoing(20, 2_100);
@@ -834,6 +967,9 @@ public class OpponentFightTests
 
         public List<RoundSpot> Went { get; } = [];
 
+        // In how many turns that have been asked the rules have had his mark, without a break.
+        public int HasBeenMarkedFor { get; private set; }
+
         public RoundSpot Spot => RoundWalk.Nearest(Round, Self.XCm, Self.ZCm);
 
         public int WayTo(OpponentOther it) => Way(it.XCm - Self.XCm, it.ZCm - Self.ZCm);
@@ -905,12 +1041,16 @@ public class OpponentFightTests
             return does;
         }
 
+        // So many turns do not come.
+        public void Stalls(int turns) => Turn += (uint)turns;
+
         public List<OpponentDoes> Go(int turns, Func<int, OpponentOther[]> others) => [.. Enumerable.Range(0, turns).Select(i => Next(others(i)))];
 
         // What the cell makes of it.
         private void Happens(OpponentDoes does)
         {
             Self = Self with { HeadingCentiDegrees = does.HeadingCentiDegrees, Marked = RefusesMarks ? 0 : does.Marks };
+            HasBeenMarkedFor = Self.Marked == 0 ? 0 : HasBeenMarkedFor + 1;
             if (Self.AimsUntil != 0 && Turn >= Self.AimsUntil)
             {
                 Self = Self with { AimsUntil = 0 };

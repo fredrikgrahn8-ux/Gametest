@@ -27,9 +27,10 @@ internal sealed record OpponentMoment(OpponentSees Sees, OpponentMemory Memory, 
 
     public bool Notices(OpponentOther other) => IsInView(other) || Hears(other);
 
-    public long AwaySquared(OpponentOther other) => AwaySquared((other.XCm, other.ZCm));
+    public long AwaySquared(OpponentOther other) => Squared((other.XCm, other.ZCm), Self.XCm, Self.ZCm);
 
-    public long AwaySquared((int XCm, int ZCm) place) => Squared(place, Self.XCm, Self.ZCm);
+    // How far off a place is from where he is, to the nearest whole centimetre.
+    public int AwayCm((int XCm, int ZCm) place) => (int)Math.Round(Math.Sqrt(Squared(place, Self.XCm, Self.ZCm)), MidpointRounding.AwayFromZero);
 
     public bool IsWithin(OpponentOther other, int cm) => AwaySquared(other) <= (long)cm * cm;
 
