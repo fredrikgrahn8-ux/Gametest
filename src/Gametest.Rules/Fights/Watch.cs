@@ -49,6 +49,12 @@ public enum WatchDid
 
     /// <summary>That one is no longer marked: he let go, or the rules did.</summary>
     Lowers,
+
+    /// <summary>He has come to a post of his round.</summary>
+    AtPost,
+
+    /// <summary>What he sent of where he goes was refused, and he stands where he stood. It is said once until something of his is taken again.</summary>
+    Refused,
 }
 
 /// <summary>One thing that the one who keeps watch has done.</summary>

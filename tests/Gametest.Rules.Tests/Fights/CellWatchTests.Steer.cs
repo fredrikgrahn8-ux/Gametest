@@ -48,29 +48,48 @@ public partial class CellWatchTests
             return FromTheMiddle(outCm, 500);
         });
 
-        var (rounds, still, was) = (0, 0, watch.Him);
-        while (rounds < 3)
+        var (posts, was) = (0, watch.Him);
+        while (posts < 12)
         {
             watch.Run(1);
             var him = watch.Him;
             var hasGone = (him.XCm, him.ZCm) != (was.XCm, was.ZCm);
-            rounds += hasGone && IsAt(him, 0) ? 1 : 0;
-
-            // Where he neither goes nor turns, he stands at a post, looks at somebody, or has somebody marked. A state that is refused is
-            // none of these.
-            if (!hasGone && him.HeadingCentiDegrees == was.HeadingCentiDegrees && !IsAtAPost(him) && !watch.Looks(Ours) && watch.Cell.FighterOf(Watch.Id)!.Marked is null)
-            {
-                still++;
-            }
-
+            Assert.Equal(hasGone && IsAtAPost(him), watch.Did(WatchDid.AtPost));
+            posts += watch.Did(WatchDid.AtPost) ? 1 : 0;
             Assert.True(!hasGone || him.HeadingCentiDegrees == was.HeadingCentiDegrees, "He goes and turns at once.");
             Assert.InRange(Cell.DistanceCm(was, him), 0, 24);
             was = him;
             Assert.True(watch.Turn < Start + 10_000, "He never comes round.");
         }
 
-        Assert.Equal(0, still);
+        Assert.True(IsAt(watch.Him, 0));
+        Assert.DoesNotContain(watch.Said, s => s.Did == WatchDid.Refused);
         Assert.Equal((3, 3), (watch.Said.Count(s => s.Did == WatchDid.Raises), watch.Said.Count(s => s.Did == WatchDid.Lowers)));
+    }
+
+    // A round that goes straight through a crate. He comes up to it, where a longer step is refused and a shorter one after it is still taken, and
+    // from then on he is refused in every turn. It is said when it begins, and not again while it goes on; and where the next post is just inside, he has
+    // not come to it.
+    [Theory]
+    [InlineData(700)]
+    [InlineData(1_305)]
+    public void AStepThatIsRefusedIsSaid(int nextPostCm)
+    {
+        var corners = new[] { (1_700, 0), (1_400, 0), (nextPostCm, 0), (1_400, 400) }.Select(c => FromTheMiddle(c.Item1, c.Item2)).Select(at => (at.XCm, at.ZCm));
+        var watch = new Steered(Ours, new(new WatchRound(TheCar.Watch.MiddleXCm, TheCar.Watch.MiddleZCm, [.. corners])));
+        var isAtTheCrate = FromTheMiddle(1_340, 0).XCm;
+        var (was, stood) = (watch.Him, false);
+        watch.Run(200, () =>
+        {
+            var stands = watch.Him == was && watch.Him.XCm <= isAtTheCrate;
+            Assert.Equal((watch.Turn, stands && !stood), (watch.Turn, watch.Did(WatchDid.Refused)));
+            (was, stood) = (watch.Him, stands);
+        });
+
+        Assert.True(stood);
+        Assert.InRange(watch.Him.XCm, FromTheMiddle(1_310, 0).XCm, isAtTheCrate);
+        Assert.InRange(watch.Said.Count(s => s.Did == WatchDid.Refused), 1, 2);
+        Assert.All(watch.Said, s => Assert.True(s.Did is WatchDid.Born or WatchDid.Refused && s.Whom == 0));
     }
 
     [Fact]
@@ -88,9 +107,15 @@ public partial class CellWatchTests
 
             // The step that comes to a post is only as long as it needs to be.
             var comesToAPost = way > 0 && IsAtAPost(him);
-            if (!comesToAPost)
+            var movement = watch.Cell.MovementOf(Watch.Id);
+            if (comesToAPost)
             {
-                Assert.Equal((i, way == 0 ? Movement.Still : Movement.Walking), (i, watch.Cell.MovementOf(Watch.Id)));
+                Assert.True(movement is Movement.Still or Movement.Walking);
+                Assert.InRange(way, 1, 24);
+            }
+            else
+            {
+                Assert.Equal((i, way == 0 ? Movement.Still : Movement.Walking), (i, movement));
                 Assert.True(way == 0 || way is >= 10 and <= 24);
             }
 
@@ -100,7 +125,7 @@ public partial class CellWatchTests
             if (watch.Turn % Buoy.DecideEveryTurns == 0)
             {
                 paces.Add(pace);
-                Assert.True(pace == (way == 0 ? Pace.Still : Pace.Stroll) || comesToAPost, $"turn {i}: {way} cm and {pace}");
+                Assert.True(comesToAPost ? pace is Pace.Still or Pace.Stroll : pace == (way == 0 ? Pace.Still : Pace.Stroll), $"turn {i}: {way} cm and {pace}");
             }
             else if (paces.Count > 0)
             {
@@ -243,7 +268,7 @@ public partial class CellWatchTests
 
         // He looks at one who stands out there before that, and never at the one who creeps.
         Assert.Contains(watch.Said, s => s.Did == WatchDid.Looks);
-        Assert.DoesNotContain(watch.Said, s => s.Turn >= creepsFrom);
+        Assert.All(watch.Said.Where(s => s.Turn >= creepsFrom), s => Assert.Equal(WatchDid.AtPost, s.Did));
 
         bool Creeps((double X, double Z) to)
         {
@@ -285,7 +310,7 @@ public partial class CellWatchTests
         var watch = new Steered(AsPlanned);
         watch.Joins(1, _ => AtTheStart);
         watch.Run(4_400);
-        Assert.All(watch.Said, s => Assert.True(s.Did is WatchDid.Born or WatchDid.Looks));
+        Assert.All(watch.Said, s => Assert.True(s.Did is WatchDid.Born or WatchDid.Looks or WatchDid.AtPost));
         Assert.InRange(watch.Said.Count(s => s.Did == WatchDid.Looks), 3, 9);
         Assert.Equal(0, OthersOf(watch.States, 1).Where(o => o.PlayerId == Watch.Id).Sum(o => o.WarnPercent));
     }
@@ -313,8 +338,8 @@ public partial class CellWatchTests
         Assert.Equal(0, locks.Single(l => l.Turn == lowers.Turn).Lock);
     }
 
-    // He is felled on his way by one who stands outside what he keeps. He looks at nobody while he lies there, also when one jogs by, and up again he stands at his first
-    // post for as long as he stands at any, and goes the first leg.
+    // He is felled on his way by one who stands outside what he keeps. He looks at nobody while he lies there, also when one jogs by, and up again he
+    // begins at his first post, and goes the first leg.
     [Fact]
     public void HeIsBackAtHisPostAfterAFall()
     {
@@ -334,31 +359,68 @@ public partial class CellWatchTests
         Assert.False(IsAtAPost(lies));
         var said = watch.Said.Count;
         watch.Joins(2, turn => FromTheMiddle(-4_500, Math.Abs(((int)turn * 50 % 3_000) - 1_500)));
-        watch.Run((int)UpAfter - 11, () => Assert.Equal(lies, watch.Him));
-
-        // Gone so long before he gets up that it is no longer what he sees then.
-        watch.Leaves(2);
-        watch.Run(10, () => Assert.Equal(lies, watch.Him));
+        watch.Run((int)UpAfter - 1, () => Assert.Equal(lies, watch.Him));
         Assert.Equal(said, watch.Said.Count);
         watch.Run(1);
         Assert.Equal(Post, watch.Him);
         Assert.False(HimIn(watch.Cell).IsDown);
+        var rose = watch.Turn;
 
         // His first state from there was taken, or he would be waited for still, and told to go back.
         watch.Run(1);
         Assert.DoesNotContain(watch.Cell.RisenToTell(), r => r.PlayerId == Watch.Id);
-        var turn = 1;
         while (IsAt(watch.Him, 0))
         {
             watch.Run(1);
-            turn++;
         }
 
-        // He has a look at the other meanwhile, which is within that time, and turns before he goes.
-        Assert.InRange(turn, 50, 56);
+        // What he sees begins anew, as late as ever: at the one before him, and then at the one who jogs, whom he has turned his back to. That is longer
+        // than he stands at a post, and he turns before he goes.
+        Assert.Equal([(rose + 9, WatchDid.Looks, 1), (rose + 39, WatchDid.Looks, 2)], watch.Said[said..]);
+        Assert.InRange(watch.Turn, rose + 70, rose + 76);
         watch.Run(20);
         Assert.InRange(RoundWalk.Nearest(TheCar.Watch, watch.Him.XCm, watch.Him.ZCm).CmAlong, 300, 400);
         Assert.Equal(0, RoundWalk.Nearest(TheCar.Watch, watch.Him.XCm, watch.Him.ZCm).Leg);
+    }
+
+    // He is felled where he sees behind the first half, and there somebody jogs on as he gets up. From his post the half is between them, so he sees
+    // nobody: he hears that one, when he has heard for a second, and raises the weapon at nobody.
+    [Fact]
+    public void WhatHeSawWhereHeLayDoesNotGoAlong()
+    {
+        var watch = new Steered(AsPlanned);
+        watch.Joins(1, _ => FromTheMiddle(5_000, 1_000));
+        Assert.Equal(Watch.Id, watch.Cell.Mark(1, watch.Turn + 1, Watch.Id) ?? MarksWhenHeIsBorn(watch));
+        while (!HimIn(watch.Cell).IsDown)
+        {
+            if (watch.Turn >= Start + 70)
+            {
+                watch.Cell.Press(1, Burst, 1, watch.Turn + 1);
+            }
+
+            watch.Run(1);
+            Assert.True(watch.Turn < Start + 600);
+        }
+
+        // On the second leg, or just before it.
+        Assert.True(watch.Him.ZCm - TheCar.Watch.MiddleZCm > 1_650, $"He lies at {watch.Him}.");
+        var (rises, said) = (watch.Turn + UpAfter, watch.Said.Count);
+        watch.Leaves(1);
+        watch.Joins(2, turn => OnTheLineFromHisPost(2_900 + (50 * Math.Clamp((int)(turn - rises) + 14, 0, 45))));
+        watch.Run((int)UpAfter - 1, () => Assert.True(Assert.Single(watch.Cell.WatchSees!.Others) is { PlayerId: 2, Hands: (byte)HandsHold.Carbine }));
+        watch.Run(1);
+        Assert.Equal((rises, Post), (watch.Turn, watch.Him));
+        watch.Run(60, () => Assert.All(watch.Cell.WatchSees!.Others, o => Assert.Equal((2, (byte)HandsHold.NotTold), (o.PlayerId, o.Hands))));
+        Assert.Equal([(rises + 22, WatchDid.Looks, 2)], watch.Said[said..]);
+
+        // So far from the post, straight through the half.
+        static State OnTheLineFromHisPost(int cm) => FromTheMiddle(1_450 - (cm * 832 / 1_000), 100 + (cm * 555 / 1_000));
+
+        static int? MarksWhenHeIsBorn(Steered watch)
+        {
+            watch.Run(1);
+            return watch.Cell.Mark(1, watch.Turn, Watch.Id);
+        }
     }
 
     // His eyes are late, so he asks for the mark on one who has fallen until he sees it. It is refused each time, and nothing comes of it.
@@ -489,14 +551,14 @@ public partial class CellWatchTests
     // The cell's turns, with him in it and players whose windows send where they are said to be, as a host runs them.
     private sealed class Steered
     {
-        public Steered(FightFigures figures, ulong seed = 0x9E37_79B9_7F4A_7C15)
+        public Steered(FightFigures figures, WatchWorld? round = null, ulong seed = 0x9E37_79B9_7F4A_7C15)
         {
             Cell = new Cell(Ground.SmallWorld)
             {
                 Car = true,
                 Fight = new(figures, seed, "{}"),
-                Trial = new(new TrialRules(UpAfter, WholeAfter), place => place == Watch.Place - 1 ? Round.FirstPost : AtTheStart),
-                Watch = Round,
+                Trial = new(new TrialRules(UpAfter, WholeAfter), place => place == Watch.Place - 1 ? (round ?? Round).FirstPost : AtTheStart),
+                Watch = round ?? Round,
             };
             Cell.Tick(Start);
         }
@@ -540,9 +602,8 @@ public partial class CellWatchTests
         // Whom the weapon is up at, by what has been said.
         public int Raised => Said.LastOrDefault(s => s.Did is WatchDid.Raises or WatchDid.Lowers) is { Did: WatchDid.Raises, Whom: var whom } ? whom : 0;
 
-        // Whether he may be looking at somebody.
-        public bool Looks(FightFigures figures) =>
-            Said.Any(s => s.Did is WatchDid.Looks or WatchDid.Lowers && Turn < s.Turn + (uint)figures.Opponent!.LooksTurns);
+        // Whether he has done this in the turn that was run last.
+        public bool Did(WatchDid what) => Said.Any(s => s.Turn == Turn && s.Did == what);
 
         public void Run(int turns, Action? each = null)
         {

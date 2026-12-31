@@ -127,14 +127,20 @@ public sealed partial class Cell
 
     /// <summary>
     /// What the one who keeps watch has done in the turn that he was last steered in, in the order he did it, and before it that he was born or
-    /// let go since the turn before (<see cref="KeepWatch"/>). It is for the log. A mark that is refused is not in it.
+    /// let go since the turn before (<see cref="KeepWatch"/>). It is for the log. A step that is refused is in it, and a mark
+    /// that is refused is not.
     /// </summary>
     /// <returns>Each thing once, until the next <see cref="Steer(uint)"/>.</returns>
     public IReadOnlyList<WatchSaid> WatchToLog() => watchSaid;
 
     private void Steer(uint turn, Steering he, Member member)
     {
-        if (WatchSees is { } told)
+        // What he saw where he fell and lay does not go along to his post: he gets up with new eyes, and no message from before that waits in them.
+        if (member.Condition.Body == BodyState.Downed)
+        {
+            he.Eyes = new(Fight!.Figures.Opponent!.SeesLateTurns);
+        }
+        else if (WatchSees is { } told)
         {
             he.Eyes.Take(told);
         }
@@ -154,13 +160,29 @@ public sealed partial class Cell
         // He turns first, and goes when he faces the way that he is to go.
         var heading = TurnedTowards(member.State.HeadingCentiDegrees, does.HeadingCentiDegrees);
         var at = member.State with { HeadingCentiDegrees = heading };
+        var comesToAPost = false;
         if (does.Goes == OpponentGoes.Strolls && heading == member.State.HeadingCentiDegrees)
         {
-            var (xCm, zCm) = RoundWalk.At(Watch.Round, RoundWalk.Step(Watch.Round, memory.Spot, gone, does.Back, stopsAtPosts: true));
+            var spot = RoundWalk.Step(Watch.Round, memory.Spot, gone, does.Back, stopsAtPosts: true);
+            comesToAPost = RoundWalk.IsAtPost(Watch.Round, spot);
+            var (xCm, zCm) = RoundWalk.At(Watch.Round, spot);
             at = new(xCm, zCm, heading);
         }
 
-        Update(Fights.Watch.Id, PlayerState.Of(he.ClientTurn, at, lamp: false, working: false, way: 0, strolls: true));
+        var came = Update(Fights.Watch.Id, PlayerState.Of(he.ClientTurn, at, lamp: false, working: false, way: 0, strolls: true));
+        if (came == UpdateResult.Refused)
+        {
+            if (!he.IsRefused)
+            {
+                watchSaid.Add(new(WatchDid.Refused, 0));
+            }
+        }
+        else if (comesToAPost)
+        {
+            watchSaid.Add(new(WatchDid.AtPost, 0));
+        }
+
+        he.IsRefused = came == UpdateResult.Refused;
     }
 
     // A mark that is refused is asked for again in the next turn, as his mind says, and costs nothing. What is said is what has come of it: also
@@ -243,7 +265,7 @@ public sealed partial class Cell
 
         private uint halves = 2;
 
-        public WatchEyes Eyes { get; } = new(lateTurns);
+        public WatchEyes Eyes { get; set; } = new(lateTurns);
 
         public OpponentMemory Memory { get; set; } = OpponentMemory.Begins(turn);
 
@@ -252,6 +274,9 @@ public sealed partial class Cell
 
         // Whom he had marked when that was last said, 0 for nobody.
         public int WeaponIsUpAt { get; set; }
+
+        // Whether his last state was refused.
+        public bool IsRefused { get; set; }
 
         public uint ClientTurn => halves / 2;
 

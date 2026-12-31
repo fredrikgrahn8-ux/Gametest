@@ -60,7 +60,7 @@ public class WatchEyesTests
         Assert.Single(eyes.Now(Start + Late, Him()).Others);
     }
 
-    // One who only is heard, at 40 m and at 20 m the same way from him. He is told of more than he may use: how far off, that one lies there.
+    // One who only is heard is the same to him at 40 m and at 20 m, the same way from him.
     [Fact]
     public void OfOneHeHearsHeHasTheDirectionAlone()
     {

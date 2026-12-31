@@ -9,7 +9,7 @@ namespace Gametest.Rules.Fights;
 /// The eyes and ears of the one who keeps watch: from the messages that the cell makes for his number, as it makes one for every window,
 /// to what his mind is handed. They hold nothing else, and what they say is as old as they are late.
 /// <para>
-/// They say less than the message does. Of one whom he only hears there is the direction and the pace, though the message has the place;
+/// They say no more than his mind may know. Of one whom he only hears there is the direction and the pace;
 /// how one goes is read over a second and not between two messages, since a client's states come unevenly; and nothing is said of a suit,
 /// of what somebody has in the hands or does.
 /// </para>
@@ -79,12 +79,7 @@ public sealed class WatchEyes(int lateTurns)
         foreach (var other in told.Others.Where(o => !LiesThere(o)))
         {
             var way = before.GetValueOrDefault(other.PlayerId) ?? [];
-            way.Add((other.State, told.Turn));
-            while (way.Count > 1 && told.Turn - way[1].Turn >= PaceOverTurns)
-            {
-                way.RemoveAt(0);
-            }
-
+            Cell.AddToWay(way, other.State, told.Turn, PaceOverTurns);
             ways[other.PlayerId] = way;
         }
     }
