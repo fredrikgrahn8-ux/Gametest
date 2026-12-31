@@ -29,17 +29,63 @@ public sealed class StackHand
     // What lay in the square when it was first seen after the question; null until then.
     private BagSlot? was;
 
+    // Whether the mouse button was down already when OK was said, with Enter: that it comes up is no click then.
+    private bool isDownFromBefore;
+
     /// <summary>What is asked, or null. Never while something hangs.</summary>
     public StackAsk? Asks { get; private set; }
 
     /// <summary>The square that what hangs at the pointer is of, and how much of it hangs; or null. Never while something is asked.</summary>
     public (int Spot, int Count)? Hangs { get; private set; }
 
+    /// <summary>The square of what is asked or hangs, or null for neither.</summary>
+    public int? Spot => Asks?.Spot ?? Hangs?.Spot;
+
+    /// <summary>Whether the slider is held, and follows the pointer wherever that goes.</summary>
+    public bool IsSliding { get; private set; }
+
+    /// <summary>It is asked how many of what lies in a square, which is read here. Nothing is asked where nothing may go over.</summary>
+    /// <param name="sees">What the client knows, less what of that square is on its way (<see cref="CrossingLine.AsItLands"/>).</param>
+    /// <param name="spot">The stack's square, by <see cref="Spots"/>.</param>
+    public void Opens(ClientSees sees, int spot)
+    {
+        LetGo();
+        var state = GuiMatch.StateOf(sees);
+        if (GuiNow.LiesAt(state, spot) is { } lies && GuiNow.MostOver(state, lies) is > 0 and var most)
+        {
+            Opens(spot, lies.Count, most);
+            Look(sees);
+        }
+    }
+
     /// <summary>It is asked how many. The number begins at half of the stack, or at what may go over when that is less.</summary>
     /// <param name="spot">The stack's square, by <see cref="Spots"/>.</param>
     /// <param name="there">How many lie there.</param>
     /// <param name="most">How many of them may go over (<see cref="GuiNow.MostOver"/>).</param>
-    public void Opens(int spot, int there, int most) => (Asks, Hangs, was, isUntyped) = (new(spot, most, Text(Math.Min(Silo.HalfOf(there), most))), null, null, true);
+    public void Opens(int spot, int there, int most)
+    {
+        LetGo();
+        (Asks, isUntyped) = (new(spot, most, Text(Math.Min(Silo.HalfOf(there), most))), true);
+    }
+
+    /// <summary>The digit of a key that was pressed. With Ctrl down, which may be so since the click, a key gives no character, and is told by its name.</summary>
+    /// <param name="character">The character that the key gave, 0 or a control character for none.</param>
+    /// <param name="key">The key's name by what stands on it: "Key5", or "Kp5" on the number pad.</param>
+    /// <param name="physicalKey">Its name by where it sits.</param>
+    /// <returns>The digit, or null for a key that is none.</returns>
+    public static char? DigitOf(long character, string key, string physicalKey)
+    {
+        return character >= ' ' ? (character is >= '0' and <= '9' ? (char)character : null) : Named(key) ?? Named(physicalKey);
+
+        static char? Named(string name) => (name is ['K', 'e', 'y', _] or ['K', 'p', _]) && char.IsAsciiDigit(name[^1]) ? name[^1] : null;
+    }
+
+    /// <summary>The mouse button goes down. Only on the slider does it hold that.</summary>
+    /// <param name="on">The place under the pointer, by <see cref="Spots"/>, or null for none.</param>
+    public void Presses(int? on) => IsSliding = Asks is not null && on == Spots.Slider;
+
+    /// <summary>The mouse button is up: the slider is let go. What hangs is asked first (<see cref="Lays"/>).</summary>
+    public void Releases() => (IsSliding, isDownFromBefore) = (false, false);
 
     /// <summary>A key with a character. Only the digits do anything: the first takes the place of what stood there, and more than may go over becomes what may.</summary>
     /// <param name="digit">The character.</param>
@@ -72,15 +118,16 @@ public sealed class StackHand
     }
 
     /// <summary>OK: the number hangs at the pointer, and nothing is asked any more.</summary>
+    /// <param name="isButtonDown">Whether the mouse button is down, as it can be when Enter says it: it lays nothing down when it comes up.</param>
     /// <returns>Whether it does; false when no number that can go over stands there, and then nothing has changed.</returns>
-    public bool Accepts()
+    public bool Accepts(bool isButtonDown = false)
     {
         if (Asks is not { IsNumber: true } asks)
         {
             return false;
         }
 
-        (Asks, Hangs) = (null, (asks.Spot, asks.Count));
+        (Asks, Hangs, IsSliding, isDownFromBefore) = (null, (asks.Spot, asks.Count), false, isButtonDown);
         return true;
     }
 
@@ -89,6 +136,12 @@ public sealed class StackHand
     /// <returns>What is to go over (<see cref="GuiMatch.ToCross"/>), or null.</returns>
     public (int Spot, int Count)? Lays(int? upOn)
     {
+        if (isDownFromBefore)
+        {
+            isDownFromBefore = false;
+            return null;
+        }
+
         if (Hangs is not { } hangs || upOn is not { } on || !(Spots.IsInBag(on) || Spots.IsBeside(on)))
         {
             return null;
@@ -105,7 +158,7 @@ public sealed class StackHand
     /// <param name="sees">What the client knows.</param>
     public void Look(ClientSees sees)
     {
-        if ((Asks?.Spot ?? Hangs?.Spot) is not { } spot)
+        if (Spot is not { } spot)
         {
             return;
         }
@@ -129,7 +182,7 @@ public sealed class StackHand
     }
 
     /// <summary>Nothing is asked and nothing hangs any more: it lies where it lay. Nothing was moved.</summary>
-    public void LetGo() => (Asks, Hangs, was) = (null, null, null);
+    public void LetGo() => (Asks, Hangs, was, IsSliding, isDownFromBefore) = (null, null, null, false, false);
 
     private void Says(StackAsk asks, string typed, bool untyped) => (Asks, isUntyped) = (asks with { Typed = typed }, untyped);
 

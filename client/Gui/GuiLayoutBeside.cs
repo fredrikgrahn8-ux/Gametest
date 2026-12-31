@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client.Gui;
 
 /// <summary>
-/// The open bag's squares, what stands open beside it, the line that throws away, and the question before that is done. Where each is <see cref="BagPlaces"/> says, so that
+/// The open bag's squares, what stands open beside it, the line that throws away, the question before that is done, and the window that asks how many of a stack. Where each is <see cref="BagPlaces"/> says, so that
 /// the pointer is on what is seen.
 /// </summary>
 internal sealed partial class GuiLayout
@@ -19,7 +19,8 @@ internal sealed partial class GuiLayout
     {
         var filled = bag.Where(t => t.Slot is { } slot && slot != Spots.Throw && !Spots.IsButton(slot)).ToList();
         var asks = bag.Find(t => t.Does == GuiDo.ThrowAway);
-        var (box, line) = (bag.Find(t => t is { IsBeside: true, Slot: null }), bag.Skip(1).FirstOrDefault(t => t is { IsBeside: false, Slot: null } && t != asks));
+        var howMany = bag.Find(t => t.Does == GuiDo.HowMany);
+        var (box, line) = (bag.Find(t => t is { IsBeside: true, Slot: null }), bag.Skip(1).FirstOrDefault(t => t is { IsBeside: false, Slot: null } && t != asks && t != howMany));
         var throws = bag.Find(t => t.Slot == Spots.Throw);
         var last = filled.Where(t => !t.IsBeside).Select(t => t.Slot!.Value).DefaultIfEmpty(0).Max();
         var boxLast = filled.Where(t => t.IsBeside).Select(t => Spots.BoxFirst - t.Slot!.Value).DefaultIfEmpty(0).Max();
@@ -28,6 +29,7 @@ internal sealed partial class GuiLayout
         var takesAll = bag.Find(t => t.Slot == Spots.TakeAll);
         all = takesAll is null ? all : all.WithTakeAll(KeyWidth(takesAll.Title, GuiText.Key), sizes.KeyHeight(GuiText.Key));
         all = asks is null ? all : Asking(all, room, bag, asks);
+        all = howMany is null ? all : Splitting(all, room, bag);
         places = all;
 
         Heading(bag[0], new Vector2(at.X, all.BagHead), all.Bag.Width);
@@ -79,7 +81,7 @@ internal sealed partial class GuiLayout
         }
 
         // The question stands elsewhere, and what is under the row does not move for it.
-        under += line is null && asks is null ? 0 : RowHigh;
+        under += line is null && asks is null && howMany is null ? 0 : RowHigh;
 
         CardGivesWay(under, at.X + width);
 
@@ -95,6 +97,11 @@ internal sealed partial class GuiLayout
         if (asks is not null)
         {
             Question(asks, bag, all.Asks!);
+        }
+
+        if (howMany is not null)
+        {
+            HowMany(howMany, bag, all.Splits!);
         }
     }
 
@@ -112,7 +119,49 @@ internal sealed partial class GuiLayout
     private void Question(GuiItem asks, List<GuiItem> bag, BagAsks at)
     {
         var before = marks.Count;
-        var box = BoxOf(at.Box);
+        OverTheSquares(asks, bag, at.Box, (Spots.Confirm, at.Confirm), (Spots.Decline, at.Decline));
+        ToTheTop(before);
+    }
+
+    // As wide as its slider wants, or as what else is in it does with the longest words and numbers there are: what is typed moves nothing under the pointer.
+    private BagPlaces Splitting(BagPlaces all, BagRoom room, List<GuiItem> bag)
+    {
+        float WidthOf(int button) => KeyWidth(bag.Find(t => t.Slot == button)!.Title, GuiText.Key);
+        var buttons = new BagButtons(WidthOf(Spots.Ok), WidthOf(Spots.Cancel), sizes.KeyHeight(GuiText.Key));
+        var widest = new[] { sizes.SplitWidth, Width(GuiWords.HowManyAsks, GuiText.Title), Width(GuiWords.WithoutThis(88_800), GuiText.Small), buttons.Confirm + sizes.ThingGap + buttons.Decline }.Max();
+        var number = "0123456789".Max(d => Width(new string(d, GuiStyle.MostDigits), GuiText.Key)) + (2 * sizes.PartGap);
+        var high = sizes.LineOf(GuiText.Title) + sizes.LineOf(GuiText.Small) + sizes.KeyGap + sizes.ThingGap + (2 * (buttons.High + sizes.ThingGap));
+        return all.Splitting(room, Math.Min(widest + (2 * sizes.ThingGap), all.Right - room.Left - room.Line), high, sizes.ThingGap, buttons, number, sizes.ThingGap);
+    }
+
+    // How many, what the bag weighs then, the slider with its number, and the two buttons, on the question's ground.
+    private void HowMany(GuiItem asks, List<GuiItem> bag, BagSplit at)
+    {
+        var before = marks.Count;
+        OverTheSquares(asks, bag, at.Box, (Spots.Ok, at.Ok), (Spots.Cancel, at.Cancel));
+
+        // One bar that fills, as wide as the pointer has it and lower than the hand does.
+        var says = bag.Find(t => t.Slot == Spots.Slider)!;
+        var slider = BoxOf(at.Slider);
+        var bar = new Rect2(slider.Position.X, MathF.Round(slider.GetCenter().Y - (sizes.BlockGap / 2)), slider.Size.X, sizes.BlockGap);
+        var filled = says.Title.Length == 0 ? 0 : MathF.Round(Math.Max(sizes.Hairline, (says.Progress ?? 0) * bar.Size.X));
+        marks.Add(new LineMark(GuiPart.Bag, "slider", bar with { Size = new Vector2(filled, bar.Size.Y) }, GuiTone.White));
+        marks.Add(new LineMark(GuiPart.Bag, "slider left", new Rect2(bar.Position.X + filled, bar.Position.Y, bar.Size.X - filled, bar.Size.Y), GuiTone.Unreached));
+
+        // The number in its frame, with a line under its last digit, or where the first will stand: here one types.
+        var number = BoxOf(at.Number);
+        Frame("number ", number);
+        var (wide, last) = (Width(says.Title, GuiText.Key), Width(says.Title.Length == 0 ? "0" : $"{says.Title[^1]}", GuiText.Key));
+        var ends = number.GetCenter().X + ((says.Title.Length == 0 ? last : wide) / 2);
+        Words(GuiPart.Bag, "number", says.Title, number.GetCenter().X - (wide / 2), number.GetCenter().Y, GuiText.Key);
+        marks.Add(new LineMark(GuiPart.Bag, "number line", new Rect2(MathF.Round(ends - last), number.End.Y - (2 * sizes.Hairline) - sizes.KeyLine, last, sizes.KeyLine), GuiTone.White));
+        ToTheTop(before);
+    }
+
+    // What the question and the window that asks how many have alike: a ground of their own over the squares, what is asked with the fact under it, and two buttons.
+    private void OverTheSquares(GuiItem asks, List<GuiItem> bag, BagLine at, params (int Spot, BagLine Line)[] buttons)
+    {
+        var box = BoxOf(at);
         marks.Add(new VeilMark(GuiPart.Bag, "asks ground", box));
         Frame("asks ", box);
 
@@ -120,13 +169,17 @@ internal sealed partial class GuiLayout
         Words(GuiPart.Bag, "asks", asks.Title, middle - (Width(asks.Title, GuiText.Title) / 2), y, GuiText.Title);
         y += (sizes.LineOf(GuiText.Title) + sizes.LineOf(GuiText.Small)) / 2;
         Facts(GuiPart.Bag, asks.Facts, middle - (FactsWidth(asks.Facts, GuiText.Small) / 2), y, "asks ", GuiText.Small, GuiTone.White);
-        foreach (var (spot, line) in new[] { (Spots.Confirm, at.Confirm), (Spots.Decline, at.Decline) })
+        foreach (var (spot, line) in buttons)
         {
+            // One that does nothing now is weak, and does not answer the pointer.
             var button = bag.Find(t => t.Slot == spot)!;
-            Button(GuiPart.Bag, "button " + button.Title, button.Title, BoxOf(line).Position, pointsAt == spot);
+            Button(GuiPart.Bag, "button " + button.Title, button.Title, BoxOf(line).Position, pointsAt == spot && !button.Dim, button.Dim ? GuiTone.Dimmed : GuiTone.White);
         }
+    }
 
-        for (var i = before; i < marks.Count; i++)
+    private void ToTheTop(int from)
+    {
+        for (var i = from; i < marks.Count; i++)
         {
             marks[i] = marks[i] with { OnTop = true };
         }
@@ -223,7 +276,7 @@ internal sealed partial class GuiLayout
         }
     }
 
-    private static bool IsUnder(BagPlaces all, Rect2 box) => all.Asks is { } asks && BoxOf(asks.Box).Intersects(box);
+    private static bool IsUnder(BagPlaces all, Rect2 box) => (all.Asks?.Box ?? all.Splits?.Box) is { } over && BoxOf(over).Intersects(box);
 
     private static Rect2 BoxOf(BagLine line) => new(line.Left, line.Top, line.Width, line.High);
 

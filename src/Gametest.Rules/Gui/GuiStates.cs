@@ -113,7 +113,17 @@ public static partial class GuiStates
         new("the silo open, and nothing in it", BesideTheSilo with { Beside = new(BesideKind.Silo, []), ChosenSlot = 0 }) { Still = 10 },
         new("a thing held", BesideTheSilo with { ChosenSlot = 1, HeldSlot = 1 }) { Still = 10 },
         new("asks, with Confirm and Decline", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
+        new("how many", APart with { Asks = new(Spots.BoxFirst, 225, "175") }) { Still = 10 },
+        new("how many, and nothing typed", APart with { Asks = new(Spots.BoxFirst, 225, string.Empty) }) { Still = 10 },
+        new("25 ore at the pointer", APart with { Hangs = (Spots.BoxFirst, 25) }) { Still = 10 },
     ];
+
+    // With much ore in the silo, of which the bag has room for some; while a part is asked for or hangs the button that takes all is away.
+    private static GuiState APart => BesideTheSilo with
+    {
+        Silo = Two(4, 0b1111, 0) with { Holds = 100, Ore = 550, Inside = 4 },
+        Beside = BesideTheSilo.Beside! with { Slots = [new(Spots.BoxFirst, null, 550, 0), .. BesideTheSilo.Beside!.Slots.Skip(1)], TakesAll = false },
+    };
 
     // After the lift: 25 ore left, a torch that somebody put there, and a pile of cell packs.
     private static GuiState BesideTheSilo => new()

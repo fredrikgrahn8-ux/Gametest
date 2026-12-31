@@ -5,6 +5,7 @@ using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
@@ -43,6 +44,9 @@ public partial class Match
 
     // What goes over between the two, one press after the other: every press goes through it.
     private readonly CrossingLine crossing = new();
+
+    // A part of a stack: how many is asked for, and then hangs at the pointer.
+    private readonly StackHand stackHand = new();
     private int chosenSlot;
     private bool faulty;
     private ulong screenAtMs;
@@ -119,6 +123,7 @@ public partial class Match
         if (!bagOpen || LiesThere)
         {
             crossing.LetGo();
+            stackHand.LetGo();
         }
 
         says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs)), Covered: start?.IsSeen == false, XCm: (int)Math.Round(x * 100f), ZCm: (int)Math.Round(z * 100f)) { WasIn = WasIn }, (long)now);
@@ -147,6 +152,11 @@ public partial class Match
 
             thingMark.Look(sees, (long)now);
             bagHand.Look(sees);
+            if (stackHand.Spot is { } of)
+            {
+                stackHand.Look(crossing.AsItLands(sees, of));
+            }
+
             if (besideOpen.HasTurned(sees))
             {
                 chosenSlot = GuiMatch.FirstBeside(sees) ?? chosenSlot;
@@ -167,12 +177,12 @@ public partial class Match
                 pointerRests.Shifted((long)now);
             }
 
-            sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked, Marked = thingMark.Held };
+            sees = sees with { HeldSpot = bagHand.Held, AskedSpot = bagHand.Asked, Asks = stackHand.Asks, Hangs = stackHand.Hangs, Marked = thingMark.Held };
             screenState = GuiMatch.StateOf(sees);
             var more = hasControls && keys.IsDown("words");
             screen.Show(oldScreen ? GuiMatch.WithoutOldLines(screenState) : screenState, more, TargetAt(), figureSide.Look(FigureAt()), (long)now, MarkedAt());
             screen.Point(bagHand.PointsAt(SlotUnderPointer));
-            GuiPointer.Held(bagHand.Held is { } held && held == chosenSlot);
+            GuiPointer.Held((bagHand.Held is { } held && held == chosenSlot) || stackHand.Hangs is not null);
             ShowNames();
         }
 
@@ -290,10 +300,10 @@ public partial class Match
         }
     }
 
-    // All that lies in a square, over to the other side of what is open beside the bag: at once, or when its turn comes.
-    private void Cross(int spot)
+    // All that lies in a square, or so much of it, over to the other side of what is open beside the bag: at once, or when its turn comes. What of it is on its way already is not there.
+    private void Cross(int spot, int count = 0)
     {
-        if (GuiMatch.ToCross(sees, spot) is not { Count: > 0 } presses)
+        if (GuiMatch.ToCross(crossing.AsItLands(sees, spot), spot, count) is not { Count: > 0 } presses)
         {
             return;
         }
@@ -441,6 +451,12 @@ public partial class Match
         }
 
         pointerRests.Moved(at.X, at.Y);
+        if (stackHand.IsSliding)
+        {
+            stackHand.Slides(screen.ShareAt(at));
+            screenAtMs = 0;
+        }
+
         screen.Point(bagHand.PointsAt(SlotUnderPointer));
         if (GuiMatch.Choose(sees, bagHand.Chooses(SlotPointedAt)) != chosenSlot)
         {
@@ -448,17 +464,89 @@ public partial class Match
         }
     }
 
+    // While it is asked how many the keyboard is that window's: its digits, Backspace, and Enter for OK, which moves nothing and is no yes to anything that is for good. Esc and F1 have been
+    // heard before this. What goes down here is known as down before the window is away, also in the same picture, and so does nothing until it has been let go.
+    private bool TypesNumber(InputEvent @event)
+    {
+        if (stackHand.Asks is null || @event is not (InputEventKey or InputEventJoypadButton))
+        {
+            return false;
+        }
+
+        keys.Look(true);
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return true;
+        }
+
+        screenAtMs = 0;
+        if (StackHand.DigitOf(key.Unicode, key.Keycode.ToString(), key.PhysicalKeycode.ToString()) is { } digit)
+        {
+            stackHand.Types(digit);
+            return true;
+        }
+
+        switch (key.Keycode == Key.None ? key.PhysicalKeycode : key.Keycode)
+        {
+            case Key.Backspace:
+                stackHand.Erases();
+                break;
+            case Key.Enter or Key.KpEnter:
+                AcceptNumber(isButtonDown: mouseHand.Does == MouseDoes.OnWindow);
+                break;
+        }
+
+        return true;
+    }
+
+    // OK, by a click or by Enter: from here on it hangs at the pointer. Nothing is sent.
+    private void AcceptNumber(bool isButtonDown = false)
+    {
+        if (stackHand.Accepts(isButtonDown) && stackHand.Hangs is { } hangs)
+        {
+            GD.Print($"match: {hangs.Count} of slot {hangs.Spot} at the pointer");
+        }
+    }
+
     // The button down on one square and up on another moves what lies there, sends it over to the other side, or asks whether it is to be
-    // thrown away; down and up on a button of the question answers it, on Take all takes all, and on a square with Shift sends it over. Where things lie in the bag is the player's own, so nobody is told.
+    // thrown away; down and up on a button of the question answers it, on Take all takes all, and on a square with Shift sends it over, and with Ctrl asks how many. What hangs at the pointer is laid down by
+    // it, and then it does nothing else. Where things lie in the bag is the player's own, so nobody is told.
     private void HandInBag(bool down, Vector2 at, StackKeys with = StackKeys.None)
     {
         screenAtMs = 0;
         pointerRests.Pressed(at.X, at.Y, (long)Time.GetTicksMsec());
         if (down)
         {
-            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), pointerRests.HasMoved, with);
+            stackHand.Presses(SlotUnderPointer);
+            if (stackHand.IsSliding)
+            {
+                stackHand.Slides(screen?.ShareAt(at) ?? 0);
+            }
+
+            if (stackHand.Hangs is null)
+            {
+                bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), pointerRests.HasMoved, with);
+            }
+
             return;
         }
+
+        if (stackHand.Hangs is not null)
+        {
+            var laid = stackHand.Lays(SlotUnderPointer);
+            stackHand.Releases();
+            bagHand.Up(SlotUnderPointer);
+            if (laid is { } part)
+            {
+                // It may land under a pointer that stands still.
+                Cross(part.Spot, part.Count);
+                pointerRests.Shifted((long)Time.GetTicksMsec());
+            }
+
+            return;
+        }
+
+        stackHand.Releases();
 
         // All three are asked at every release, so that nothing is held with the button up.
         var clicked = bagHand.Clicked(SlotUnderPointer);
@@ -476,9 +564,29 @@ public partial class Match
             return;
         }
 
+        if (clicked == Spots.Ok)
+        {
+            AcceptNumber();
+            return;
+        }
+
+        if (clicked == Spots.Cancel)
+        {
+            stackHand.LetGo();
+            GD.Print("match: the window that asks how many is shut");
+            return;
+        }
+
         if (square is { } on && StackPress.Of(crossing.AsItLands(sees, on.Spot), on.Spot, on.With) == StackDo.Crosses)
         {
             Cross(on.Spot);
+            return;
+        }
+
+        if (square is { } from && StackPress.Of(crossing.AsItLands(sees, from.Spot), from.Spot, from.With) == StackDo.Splits)
+        {
+            stackHand.Opens(crossing.AsItLands(sees, from.Spot), from.Spot);
+            GD.Print($"match: asks how many of slot {from.Spot}");
             return;
         }
 
@@ -487,7 +595,7 @@ public partial class Match
             return;
         }
 
-        switch (BagDrop.Of(crossing.AsItLands(sees, move.From), move.From, move.To).Does)
+        switch (BagDrop.Of(crossing.AsItLands(sees, move.From, move.To), move.From, move.To).Does)
         {
             case DropDoes.MovesInBag when bagSlots.Move(move.From, move.To):
                 crossing.Moves(move.From, move.To);
@@ -583,8 +691,8 @@ public partial class Match
         var (one, two, three) = isOneAlone ? (true, false, false) : (Tapped("fire"), Tapped("ability_1"), Tapped("ability_2"));
         if (Plays && !outpost.RowsOpen && !LiesInTrial)
         {
-            // A question stands until it is answered, and by a click: nothing else is done beneath it.
-            var pressed = bagHand.Asked is not null ? default : numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now, screenState.OneIsBurst);
+            // A question stands until it is answered, and by a click: nothing else is done beneath it, nor while something hangs at the pointer.
+            var pressed = bagHand.Asked is not null || stackHand.Hangs is not null ? default : numberKeys.Look(one, two, three, toolInHand != 0, Items, (long)now, screenState.OneIsBurst);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
             if (slotPressed != 0)
             {

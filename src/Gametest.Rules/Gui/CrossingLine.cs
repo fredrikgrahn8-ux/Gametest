@@ -95,7 +95,7 @@ public sealed class CrossingLine
         IReadOnlyList<ThrowAway> stillThere = [.. away.Where(a => a.Thing == 0 ? !isOreGoing : !things.ContainsKey(a.Thing))];
         if (stillThere.Sum(a => a.Ore) is > 0 and var goes)
         {
-            ore.Add(new(new(false, from, goes), sees.Ore, nowMs));
+            ore.Add(new(new(false, from, goes), sees.Ore, null, nowMs));
         }
 
         return stillThere;
@@ -130,26 +130,85 @@ public sealed class CrossingLine
     }
 
     /// <summary>
-    /// What a press on a square is asked of (<see cref="StackPress"/>, <see cref="BagDrop"/>). Ore out of the silo waits for the things that are on their
-    /// way out of the bag, and has their room when its turn comes: for it they are gone already. For all else it is what the client knows.
+    /// What a press on a square is asked of (<see cref="StackPress"/>, <see cref="BagDrop"/>), and what the window that asks how many of it has to say
+    /// (<see cref="StackHand"/>). What of that square is on its way over or waits is not there any more, and has its room on the other side already: so nothing is offered
+    /// twice, and the rest of a square goes. Ore out of the silo waits for the things that are on their way out of the bag, and has their room when its turn comes: for it
+    /// they are gone too. Within its own side a square is what is seen.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="spot">The square that is pressed, by <see cref="Spots"/>.</param>
-    public ClientSees AsItLands(ClientSees sees, int spot)
+    /// <param name="to">Where it is to go, by <see cref="Spots"/>; without it to the other side.</param>
+    public ClientSees AsItLands(ClientSees sees, int spot, int? to = null)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        if (spot != Spots.BoxFirst || things.Values.All(t => t.IsOut))
+        var isAcross = to is not { } at || (Spots.IsInBag(spot) ? Spots.IsBeside(at) : Spots.IsInBag(at));
+        return !isAcross || sees.Beside is not { } beside ? sees
+            : Spots.IsInBag(spot) ? WithoutOfTheBag(sees, beside, spot)
+            : WithoutOfTheSilo(sees, beside, spot);
+    }
+
+    // Of a square of the bag. What is thrown away out of it is gone too, but comes to lie nowhere.
+    private ClientSees WithoutOfTheBag(ClientSees sees, BesideNow beside, int spot)
+    {
+        var goes = things.Where(t => !t.Value.IsOut).Select(t => t.Key).Intersect(GuiMatch.LiesAt(sees, spot)?.Ids ?? []).ToHashSet();
+        var ofSquare = OreGoing(isOut: false, o => o.From == spot);
+        var intoTheSilo = OreGoing(isOut: false, _ => true) - ore.Where(o => !o.Of.IsOut).Sum(o => o.HadBeside is { } had ? Math.Clamp(beside.Ore - had, 0, o.Of.Most) : o.Of.Most);
+        if (goes.Count == 0 && ofSquare == 0 && intoTheSilo == 0)
         {
             return sees;
         }
 
-        bool IsLeft(int id) => !things.TryGetValue(id, out var thing) || thing.IsOut;
+        var slots = GuiMatch.SlotsOf(sees);
+        var isLess = Math.Min(ofSquare, slots.FirstOrDefault(s => s.Index == spot)?.Ore ?? 0);
         return sees with
         {
-            Carried = [.. sees.Carried.Where(c => IsLeft(c.Id))],
-            Slots = [.. sees.Slots.Select(s => s with { Ids = [.. s.Ids.Where(IsLeft)] }).Where(s => s.Kind is null || s.Ids.Count > 0)],
+            Carried = [.. sees.Carried.Where(c => !goes.Contains(c.Id))],
+            Slots = [.. slots.Select(s => s.Index == spot ? s with { Ids = [.. s.Ids.Where(id => !goes.Contains(id))], Ore = s.Ore - isLess } : s).Where(s => s.Kind is null ? s.Ore > 0 : s.Ids.Count > 0)],
+            Ore = sees.Ore - isLess,
+            Beside = beside with { Ore = beside.Ore + intoTheSilo },
         };
     }
+
+    // Of a square of the silo. The server tells of the silo before it tells of the bag: what has left the one is not in the other for that while.
+    private ClientSees WithoutOfTheSilo(ClientSees sees, BesideNow beside, int spot)
+    {
+        var intoTheBag = OreGoing(isOut: true, _ => true);
+        if (spot == Spots.BoxFirst)
+        {
+            var hasLeft = ore.Where(o => o.Of.IsOut).Sum(o => Math.Clamp((o.HadBeside ?? 0) - beside.Ore, 0, o.Of.Most));
+            if (intoTheBag == 0 && things.Values.All(t => t.IsOut))
+            {
+                return sees;
+            }
+
+            bool IsLeft(int id) => !things.TryGetValue(id, out var thing) || thing.IsOut;
+            return sees with
+            {
+                Carried = [.. sees.Carried.Where(c => IsLeft(c.Id))],
+                Slots = [.. sees.Slots.Select(s => s with { Ids = [.. s.Ids.Where(IsLeft)] }).Where(s => s.Kind is null || s.Ids.Count > 0)],
+                Ore = sees.Ore + intoTheBag,
+                Beside = beside with { Ore = Math.Max(0, beside.Ore - intoTheBag + hasLeft) },
+            };
+        }
+
+        var goes = things.Where(t => t.Value.IsOut).Select(t => t.Key).Intersect(beside.Things.Select(t => t.Id)).ToHashSet();
+        if (goes.Count == 0)
+        {
+            return intoTheBag == 0 ? sees : sees with { Ore = sees.Ore + intoTheBag };
+        }
+
+        var stays = beside.Things.Select((t, i) => (Thing: t, Wh: beside.ChargesWh.ElementAtOrDefault(i))).Where(t => !goes.Contains(t.Thing.Id)).ToArray();
+        return sees with
+        {
+            // The squares are those that are seen, also where nobody has given them any yet.
+            BesideSlots = sees.BesideSlots.Count > 0 ? sees.BesideSlots : new BagSlots().Look(GuiMatch.ThingsBeside(beside), 0),
+            Beside = beside with { Things = [.. stays.Select(t => t.Thing)], ChargesWh = [.. stays.Select(t => t.Wh)] },
+            Ore = sees.Ore + intoTheBag,
+        };
+    }
+
+    // How much ore of one way is on its way or waits.
+    private int OreGoing(bool isOut, Func<OreOfSquare, bool> which) => ore.Select(o => o.Of).Concat(waits.Select(w => w.Of)).Where(o => o.IsOut == isOut && which(o)).Sum(o => o.Most);
 
     /// <summary>
     /// What came of ore: when it was taken the bag with it comes behind. Else that ore is not on its way, and nothing more is asked for. "One at a
@@ -239,7 +298,7 @@ public sealed class CrossingLine
     {
         var square = isOut ? null : from;
         var holds = isOut ? OreBeside(sees) : from is not { } spot ? sees.Ore : GuiMatch.LiesAt(sees, spot) is { Kind: null } lies ? lies.Ore : 0;
-        var before = ore.Select(o => o.Of).Concat(waits.Select(w => w.Of)).Where(o => o.IsOut == isOut && o.From == square).Sum(o => o.Most);
+        var before = OreGoing(isOut, o => o.From == square);
         var asks = isOut && press.Ore < 1 ? holds : press.Ore;
         return new(press, new(isOut, square, Math.Min(asks, holds - before)));
     }
@@ -252,7 +311,7 @@ public sealed class CrossingLine
         var of = clicked.Of;
         var holds = of.IsOut ? OreBeside(sees) : sees.Ore;
         var most = Math.Min(of.Most, holds);
-        ore.Add(new(of with { Most = of.IsOut ? Math.Min(most, GuiMatch.RoomForOre(sees)) : most }, sees.Ore, nowMs));
+        ore.Add(new(of with { Most = of.IsOut ? Math.Min(most, GuiMatch.RoomForOre(sees)) : most }, sees.Ore, OreBeside(sees), nowMs));
         return clicked.Press.Ore < 1 && holds <= of.Most ? clicked.Press : clicked.Press with { Ore = most };
     }
 
@@ -281,9 +340,9 @@ public sealed class CrossingLine
     // A press for ore as it was clicked.
     private sealed record OreClicked(BesidePress Press, OreOfSquare Of);
 
-    // The bag's ore before it, which the answer is read against; whether the word of it has come, which has the bag behind it; and whether it keeps
+    // The bag's ore before it, which the answer is read against; the silo's, which says how much of it has come there or left it, and none for what is thrown away; whether the word of it has come, which has the bag behind it; and whether it keeps
     // others waiting: when a thing has been refused it does not, but it is still known which square it is of.
-    private sealed record OreOnItsWay(OreOfSquare Of, int Had, long SentAtMs, bool IsTold = false, bool IsWaitedFor = true);
+    private sealed record OreOnItsWay(OreOfSquare Of, int Had, int? HadBeside, long SentAtMs, bool IsTold = false, bool IsWaitedFor = true);
 
     private sealed record ThingOnItsWay(bool IsOut, CrateRecipe? Recipe, long SentAtMs);
 }

@@ -30,6 +30,9 @@ public partial class MatchSound(Func<double, SoundSeen?> sees, Func<double> faci
         && System.Environment.GetEnvironmentVariable("CI") is null or ""
         && !args.Contains(OffOption);
 
+    /// <summary>Whether something else has the keyboard now, as while a number is typed: then no key is this one's.</summary>
+    public Func<bool> KeysAreTaken { get; init; } = () => false;
+
     public override void _Ready() => AddChild(player);
 
     public override void _Process(double delta)
@@ -57,7 +60,7 @@ public partial class MatchSound(Func<double, SoundSeen?> sees, Func<double> faci
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { PhysicalKeycode: Key.M, Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false })
+        if (@event is not InputEventKey { PhysicalKeycode: Key.M, Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false } || KeysAreTaken())
         {
             return;
         }

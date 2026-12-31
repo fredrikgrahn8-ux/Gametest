@@ -173,6 +173,12 @@ public sealed record ClientSees
     /// <summary>The square that is asked about, whether it is to be thrown away (<see cref="BagHand.Asked"/>), or null.</summary>
     public int? AskedSpot { get; init; }
 
+    /// <summary>What is asked of a square, how many of it are to go over (<see cref="StackHand.Asks"/>), or null.</summary>
+    public StackAsk? Asks { get; init; }
+
+    /// <summary>What hangs at the pointer, of which square and how much (<see cref="StackHand.Hangs"/>), or null.</summary>
+    public (int Spot, int Count)? Hangs { get; init; }
+
     /// <summary>The square chosen in the bag or beside it, by <see cref="Spots"/>; one where nothing lies is as the first where something does.</summary>
     public int ChosenSlot { get; init; }
 

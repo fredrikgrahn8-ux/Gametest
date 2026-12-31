@@ -265,4 +265,92 @@ public class StackHandTests
         Assert.Equal((Pile, 2), hand.Hangs);
         Assert.Equal((Pile, 2), hand.Lays(0));
     }
+
+    // What lies there and what fits is asked of what the client knows, and what lay there is read then: something else that has come to lie there before the
+    // next picture is not what was asked about.
+    [Fact]
+    public void WhatLiesThereIsReadAsItOpens()
+    {
+        var hand = new StackHand();
+        hand.Opens(BagDropTests.AtTheSilo, 3);
+        Assert.Equal(new StackAsk(3, 60, "30"), hand.Asks);
+        Assert.Equal(3, hand.Spot);
+        hand.Look(BagDropTests.AtTheSilo with { Slots = [new(3, ThingKind.Pack, [11, 12], 0), new(4, null, [], 60)] });
+        Assert.Equal((null, null), (hand.Asks, hand.Spot));
+
+        // A pile of which three have room, and what nothing lies in.
+        hand.Opens(BagDropTests.AtTheSilo with { Beside = BagDropTests.Told(0, [.. Enumerable.Range(31, 5).Select(id => (id, CellThings.Pack, 500))]) }, Pile);
+        Assert.Equal(new StackAsk(Pile, 5, "3"), hand.Asks);
+        hand.Opens(BagDropTests.AtTheSilo, 9);
+        Assert.Null(hand.Asks);
+    }
+
+    // The button went down before the number was there, and Enter was pressed with it down: that it comes up lays nothing. The next click does.
+    [Fact]
+    public void AButtonThatWasDownBeforeItHungLaysNothing()
+    {
+        var hand = Asked();
+        Assert.True(hand.Accepts(isButtonDown: true));
+        Assert.Null(hand.Lays(7));
+        Assert.Equal((Spots.BoxFirst, 500), hand.Hangs);
+        Assert.Equal((Spots.BoxFirst, 500), hand.Lays(7));
+
+        // It came up over the world, and is forgotten with what it hung on.
+        hand.Opens(Spots.BoxFirst, 1_000, 750);
+        hand.Accepts(isButtonDown: true);
+        hand.LetGo();
+        hand.Opens(Spots.BoxFirst, 1_000, 750);
+        hand.Accepts();
+        Assert.NotNull(hand.Lays(7));
+    }
+
+    // Pressed on the slider it is held until the button is up, wherever the pointer goes meanwhile; pressed beside it, it is not.
+    [Fact]
+    public void TheSliderIsHeldUntilTheButtonIsUp()
+    {
+        var hand = Asked();
+        foreach (var beside in new int?[] { null, Spots.Ok, 3 })
+        {
+            hand.Presses(beside);
+            Assert.False(hand.IsSliding);
+        }
+
+        hand.Presses(Spots.Slider);
+        Assert.True(hand.IsSliding);
+        hand.Slides(0.25f);
+        Assert.True(hand.IsSliding);
+        hand.Releases();
+        Assert.False(hand.IsSliding);
+
+        foreach (var ends in new Action[] { () => hand.Accepts(), hand.LetGo })
+        {
+            hand.Opens(Spots.BoxFirst, 1_000, 750);
+            hand.Presses(Spots.Slider);
+            ends();
+            Assert.False(hand.IsSliding);
+        }
+
+        hand.LetGo();
+        hand.Presses(Spots.Slider);
+        Assert.False(hand.IsSliding);
+    }
+
+    // The key's own character, or with Ctrl still down, which gives none, the key itself, and those of the number pad. A letter is none, also where it stands on a
+    // key that has a digit elsewhere.
+    [Theory]
+    [InlineData('5', "Key5", "Key5", '5')]
+    [InlineData('5', "Percent", "Key5", '5')]
+    [InlineData(0, "Key7", "Key7", '7')]
+    [InlineData(0, "Ampersand", "Key1", '1')]
+    [InlineData(0, "Kp0", "Kp0", '0')]
+    [InlineData(0, "Home", "Kp7", '7')]
+    [InlineData(29, "Key5", "Key5", '5')]
+    [InlineData('&', "Ampersand", "Key1", null)]
+    [InlineData('w', "W", "W", null)]
+    [InlineData(0, "W", "W", null)]
+    [InlineData(0, "F7", "F7", null)]
+    [InlineData(0, "KpEnter", "KpEnter", null)]
+    [InlineData(0x0665, "Key5", "Key5", null)]
+    public void ADigitIsReadOfTheCharacterOrOfTheKey(long character, string key, string physicalKey, char? digit) =>
+        Assert.Equal(digit, StackHand.DigitOf(character, key, physicalKey));
 }

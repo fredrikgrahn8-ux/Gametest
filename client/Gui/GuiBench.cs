@@ -41,6 +41,9 @@ public partial class GuiBench : Control
     {
         switch (@event)
         {
+            case InputEventMouseMotion:
+                view.ShowHangs(GuiNow.AtThePointer(Moments[moments.Selected].State), GetLocalMousePosition());
+                break;
             case InputEventKey { Keycode: Key.Alt } alt:
                 altIsDown = alt.Pressed;
                 ShowMoment();
@@ -109,5 +112,6 @@ public partial class GuiBench : Control
             GuiNow.Of(scene.State, known.ButtonPressed ? GuiNow.LearnedOf(scene.State) : Learned.Nothing, scene.More || altIsDown || holdAlt.ButtonPressed),
             backdrop.TargetAt,
             backdrop.MarkedAt);
+        view.ShowHangs(GuiNow.AtThePointer(scene.State), GetLocalMousePosition());
     }
 }

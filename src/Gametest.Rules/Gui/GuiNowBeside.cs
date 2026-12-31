@@ -9,8 +9,8 @@ public static partial class GuiNow
     /// <summary>What lies in a square of the bag or beside it, or null.</summary>
     /// <param name="state">What the client knows.</param>
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
-    internal static BagSlotHere? LiesAt(GuiState state, int spot) =>
-        state.BagOpen ? SlotsOf(state).Concat(state.Beside?.Slots ?? []).FirstOrDefault(s => s.Index == spot) : null;
+    public static BagSlotHere? LiesAt(GuiState state, int spot) =>
+        (state ?? throw new ArgumentNullException(nameof(state))).BagOpen ? SlotsOf(state).Concat(state.Beside?.Slots ?? []).FirstOrDefault(s => s.Index == spot) : null;
 
     /// <summary>Whether a square goes over to the other side now, as a whole or in part.</summary>
     /// <param name="state">What the client knows.</param>
@@ -61,15 +61,58 @@ public static partial class GuiNow
         new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.Decline, [], null, null) { Slot = Spots.Decline },
     ];
 
+    // The window that asks how many: what the bag weighs then, the slider and its number as one, and the two buttons. The number can be none, which weighs nothing
+    // and makes OK dim. It names no key: that Enter says OK too is the keyboard's, and Confirm is not here.
+    private static (IEnumerable<GuiItem> Items, long? ThenG) OfAsking(StackAsk asks, BagSlotHere slot, long weighsG)
+    {
+        var (weight, then) = WeighsThen(slot, asks.IsNumber ? asks.Count : 0, weighsG);
+        GuiItem Of(string title, params string?[] facts) => new(GuiKind.Bag, GuiPlace.Bag, string.Empty, title, Said(facts), null, null);
+        return (
+        [
+            Of(GuiWords.HowManyAsks, weight) with { Does = GuiDo.HowMany },
+            Of(asks.Typed) with { Slot = Spots.Slider, Progress = asks.Most > 1 ? Math.Clamp((asks.Count - 1f) / (asks.Most - 1), 0f, 1f) : 0f },
+            Of(GuiWords.Ok) with { Slot = Spots.Ok, Dim = !asks.IsNumber },
+            Of(GuiWords.Cancel) with { Slot = Spots.Cancel },
+        ],
+        then);
+    }
+
+    // What hangs has the line of what is chosen, with the words that the pointer has: how much, where it is laid, and what the bag weighs then. No key lays it.
+    private static (GuiItem Item, long? ThenG) OfHanging(BagSlotHere slot, int count, long weighsG)
+    {
+        var (weight, then) = WeighsThen(slot, count, weighsG);
+        var where = Spots.IsInBag(slot.Index) ? GuiWords.LayInSilo : GuiWords.LayInBag;
+        return (new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.AtThePointer(slot, count), Said(where, weight), null, null) { Does = GuiDo.Hangs }, then);
+    }
+
+    /// <summary>What stands at the pointer while a part of a stack hangs there: "25 ore"; null for nothing.</summary>
+    /// <param name="state">What the client knows.</param>
+    public static string? AtThePointer(GuiState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Hangs is { } hangs && LiesAt(state, hangs.Spot) is { } slot ? GuiWords.AtThePointer(slot, hangs.Count) : null;
+    }
+
+    // What the bag weighs with that much more of a square, or less, and the words for it; neither for nothing.
+    private static (string? Fact, long? ThenG) WeighsThen(BagSlotHere slot, int count, long weighsG)
+    {
+        if (count < 1)
+        {
+            return (null, null);
+        }
+
+        var isOut = Spots.IsInBag(slot.Index);
+        var then = weighsG + (isOut ? -WeighsG(slot, count) : WeighsG(slot, count));
+        return (isOut ? GuiWords.WithoutThis(then) : GuiWords.WithThis(then), then);
+    }
+
     // With something beside the bag E carries over, and puts nothing in the hand or on. A pile and a square of ore go whole. The
     // charge stands with the name, so that there are two facts and no more. What the bag weighs then is said of what goes, and not of
     // what stays.
     private static (GuiItem Item, long? ThenG) OfCrossing(GuiState state, BesideHere beside, BagSlotHere slot, long weighsG)
     {
         var (goes, fact) = CrossingOf(state, beside, slot);
-        var isOut = Spots.IsInBag(slot.Index);
-        var then = goes < 1 ? (long?)null : weighsG + (isOut ? -WeighsG(slot, goes) : WeighsG(slot, goes));
-        var weight = then is not { } grams ? null : isOut ? GuiWords.WithoutThis(grams) : GuiWords.WithThis(grams);
+        var (weight, then) = WeighsThen(slot, goes, weighsG);
         return (new(GuiKind.Bag, GuiPlace.Bag, goes < 1 ? string.Empty : DoKey, GuiWords.AllWithCharge(slot), Said(fact, weight), null, null) { Does = goes < 1 ? GuiDo.None : GuiDo.Cross }, then);
     }
 

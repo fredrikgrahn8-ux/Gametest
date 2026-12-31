@@ -53,7 +53,7 @@ public static partial class GuiMatch
     /// <param name="sees">What the client knows.</param>
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
     /// <param name="count">How much of it: that much ore, or the first so many of a pile; 0 for all.</param>
-    /// <returns>The presses; none for a square where nothing lies, and when nothing is open beside the bag.</returns>
+    /// <returns>The presses; none for a square where nothing lies, also when a number was asked for, and when nothing is open beside the bag.</returns>
     public static IReadOnlyList<BesidePress> ToCross(ClientSees sees, int spot, int count = 0)
     {
         ArgumentNullException.ThrowIfNull(sees);
@@ -65,7 +65,7 @@ public static partial class GuiMatch
         // Out of the silo a press for no number is for all the ore there is, which is what 0 asks for: how much of it fits the server settles.
         var way = (byte)(Spots.IsInBag(spot) ? BesideDo.In : BesideDo.Out);
         return lies.Kind is null
-            ? [new(way, open.Kind, open.Holder, Ore: count > 0 ? Math.Min(count, lies.Ore) : Spots.IsInBag(spot) ? lies.Ore : 0)]
+            ? count > 0 && lies.Ore < 1 ? [] : [new(way, open.Kind, open.Holder, Ore: count > 0 ? Math.Min(count, lies.Ore) : Spots.IsInBag(spot) ? lies.Ore : 0)]
             : [.. lies.Ids.Take(count > 0 ? count : lies.Ids.Count).Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
     }
 
@@ -141,7 +141,7 @@ public static partial class GuiMatch
     /// <summary>What lies in a square of the bag or beside it, or null.</summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
-    internal static BagSlot? LiesAt(ClientSees sees, int spot) => SlotsOf(sees).Concat(BoxOf(sees)).FirstOrDefault(s => s.Index == spot);
+    public static BagSlot? LiesAt(ClientSees sees, int spot) => SlotsOf(sees ?? throw new ArgumentNullException(nameof(sees))).Concat(BoxOf(sees)).FirstOrDefault(s => s.Index == spot);
 
     /// <summary>
     /// Whether something has come to lie in the square under a pointer that rests there, and is not the chosen thing: a comrade has given it,
@@ -180,7 +180,8 @@ public static partial class GuiMatch
         var box = BoxOf(sees);
         return new((BesideKind)open.Kind, [.. BagSlotHere.Of(box, ThingsBeside(open)).Zip(box, (here, lies) => here with { GoAlong = lies.Kind is null ? null : GoAlong(lies.Ids) })])
         {
-            TakesAll = takesAll,
+            // What is asked or hangs is of what lies here, and the button beside it would take that too.
+            TakesAll = takesAll && sees.Asks is null && sees.Hangs is null,
             Stays = takesAll || sees.IsCrossing ? RestStays.None : WhatFitsOf(sees, open).Stays,
         };
 

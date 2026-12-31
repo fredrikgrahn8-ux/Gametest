@@ -768,6 +768,7 @@ public partial class Match : Node3D
     {
         hasControls = value;
         bagHand.LetGo();
+        stackHand.LetGo();
 
         // Where it has gone meanwhile was not heard here.
         pointerAt = null;
@@ -811,7 +812,7 @@ public partial class Match : Node3D
 
         AskOtherToTake(Time.GetTicksMsec());
         WatchChild();
-        keys.Look(land?.IsCovered == true);
+        keys.Look(land?.IsCovered == true || stackHand.Asks is not null);
         if (finished)
         {
             return;
@@ -1473,7 +1474,7 @@ public partial class Match : Node3D
         // A gamepad button, or a stick beyond the dead zone, takes the controls. Only the focused
         // window hears the gamepad (project.godot), and only the window holding the controls gets this far.
         var fromGamepad = GamepadTakes(@event);
-        if (land?.IsCovered != true)
+        if (land?.IsCovered != true && stackHand.Asks is null)
         {
             TakeTaps(@event);
         }
@@ -1498,6 +1499,8 @@ public partial class Match : Node3D
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.
+                break;
+            case not null when TypesNumber(@event):
                 break;
             case not null when Mouse(@event):
                 break;

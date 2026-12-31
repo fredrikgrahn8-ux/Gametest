@@ -21,9 +21,22 @@ public sealed record BagLine(float Left, float Top, float Width, float High)
 /// <param name="Decline">The button that says no.</param>
 public sealed record BagAsks(BagLine Box, BagLine Confirm, BagLine Decline);
 
+/// <summary>The window in the middle of the bag's windows that asks how many of a stack, and what is in it.</summary>
+/// <param name="Box">All of it.</param>
+/// <param name="Slider">The slider, as high as a hand needs and not as its line.</param>
+/// <param name="Number">The number at its end, which is typed and not pointed at.</param>
+/// <param name="Ok">The button that says the number.</param>
+/// <param name="Cancel">The button that shuts the window.</param>
+public sealed record BagSplit(BagLine Box, BagLine Slider, BagLine Number, BagLine Ok, BagLine Cancel)
+{
+    /// <summary>How far along the slider a place is, from 0 at its first pixel to 1 at its last; beyond the ends it is the end.</summary>
+    /// <param name="x">From the left.</param>
+    public float ShareAt(float x) => Math.Clamp((x - Slider.Left) / Math.Max(1f, Slider.Width - 1), 0f, 1f);
+}
+
 /// <summary>How large the two buttons are, each as wide as its word needs.</summary>
-/// <param name="Confirm">How wide the one that says yes is.</param>
-/// <param name="Decline">How wide the one that says no is.</param>
+/// <param name="Confirm">How wide the first is: the one that says yes, or OK.</param>
+/// <param name="Decline">How wide the one that says no is, or Cancel.</param>
 /// <param name="High">How high both are.</param>
 public readonly record struct BagButtons(float Confirm, float Decline, float High);
 
@@ -154,26 +167,53 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     /// <param name="between">The air between the two.</param>
     public BagPlaces Asking(BagRoom room, float wide, float high, float edge, BagButtons buttons, float between)
     {
-        ArgumentNullException.ThrowIfNull(room);
-        var middle = MathF.Round((Bag.Left + Right - room.Line - wide) / 2);
-        var squares = Under - room.Line - Bag.Top;
-        var top = Bag.Top + MathF.Round(Math.Max(0, Math.Min((squares - high) / 2, UnderEnds - Bag.Top - high)));
-        var both = buttons.Confirm + between + buttons.Decline;
-        var (left, under) = (middle + MathF.Round((wide - both) / 2), top + high - edge - buttons.High);
-        return this with
-        {
-            Asks = new(
-                new(middle, top, wide, high),
-                new(left, under, buttons.Confirm, buttons.High),
-                new(left + buttons.Confirm + between, under, buttons.Decline, buttons.High)),
-        };
+        var box = OverTheMiddle(room, wide, high);
+        var (first, second) = AtTheBottom(box, edge, buttons, between);
+        return this with { Asks = new(box, first, second) };
     }
 
-    /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at. While something is asked that is its two buttons and nothing else.</summary>
+    /// <summary>The window that stands over the squares and asks how many, or null when it does not.</summary>
+    public BagSplit? Splits { get; init; }
+
+    /// <summary>The same with the window that asks how many, where a question stands: its buttons at its bottom, and over them the slider with the number at its end.</summary>
+    /// <param name="room">What there is of the window.</param>
+    /// <param name="wide">How wide it is.</param>
+    /// <param name="high">How high it is.</param>
+    /// <param name="edge">The air inside its sides, and between the slider and the buttons.</param>
+    /// <param name="buttons">The size of its buttons; the slider is as high as they are.</param>
+    /// <param name="number">How wide the number is.</param>
+    /// <param name="between">The air between the two buttons, and before the number.</param>
+    public BagPlaces Splitting(BagRoom room, float wide, float high, float edge, BagButtons buttons, float number, float between)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        var box = OverTheMiddle(room, wide, high);
+        var (first, second) = AtTheBottom(box, edge, buttons, between);
+        var over = first.Top - edge - buttons.High;
+        var ends = box.Left + wide - edge;
+        var slider = new BagLine(box.Left + edge, over, ends - number - between - box.Left - edge, buttons.High);
+        return this with { Splits = new(box, slider, new(ends - number, over, number, buttons.High), first, second) };
+    }
+
+    // Between the sides of the squares, and as low as it can without leaving what the bag covers.
+    private BagLine OverTheMiddle(BagRoom room, float wide, float high)
+    {
+        var squares = Under - room.Line - Bag.Top;
+        var top = Bag.Top + MathF.Round(Math.Max(0, Math.Min((squares - high) / 2, UnderEnds - Bag.Top - high)));
+        return new(MathF.Round((Bag.Left + Right - room.Line - wide) / 2), top, wide, high);
+    }
+
+    private static (BagLine First, BagLine Second) AtTheBottom(BagLine box, float edge, BagButtons buttons, float between)
+    {
+        var (left, top) = (box.Left + MathF.Round((box.Width - buttons.Confirm - between - buttons.Decline) / 2), box.Top + box.High - edge - buttons.High);
+        return (new(left, top, buttons.Confirm, buttons.High), new(left + buttons.Confirm + between, top, buttons.Decline, buttons.High));
+    }
+
+    /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at. While something is asked that is its two buttons and nothing else, and the slider where it is how many.</summary>
     /// <param name="x">From the left.</param>
     /// <param name="y">From the top.</param>
     public int? SpotAt(float x, float y) =>
-        Asks is { } asks ? (asks.Confirm.Has(x, y) ? Spots.Confirm : asks.Decline.Has(x, y) ? Spots.Decline : null)
+        Splits is { } splits ? (splits.Ok.Has(x, y) ? Spots.Ok : splits.Cancel.Has(x, y) ? Spots.Cancel : splits.Slider.Has(x, y) ? Spots.Slider : null)
+        : Asks is { } asks ? (asks.Confirm.Has(x, y) ? Spots.Confirm : asks.Decline.Has(x, y) ? Spots.Decline : null)
         : Bag.SlotAt(x, y) ?? (Box?.SlotAt(x, y) is { } slot ? Spots.BoxFirst - slot : Throw?.Has(x, y) == true ? Spots.Throw : TakeAll?.Has(x, y) == true ? Spots.TakeAll : null);
 
     /// <summary>Whether a place is on the windows that are open: their headings, their squares, the lines and the words under them and the air between all of it. Beside them is the world.</summary>
@@ -183,7 +223,7 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     {
         var top = Box is null ? BagHead : Math.Min(BagHead, BoxHead);
         var bottom = Math.Max(Throw is { } line ? line.Top + line.High : UnderEnds, WordsEnd ?? 0);
-        return (x >= Bag.Left && x < Right && y >= top && y < bottom) || Asks?.Box.Has(x, y) == true;
+        return (x >= Bag.Left && x < Right && y >= top && y < bottom) || (Asks?.Box ?? Splits?.Box)?.Has(x, y) == true;
     }
 
     /// <summary>The edges of a place.</summary>
@@ -191,12 +231,24 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     public (float Left, float Top, float Right, float Bottom) Of(int spot) =>
         Spots.IsInBag(spot) ? Bag.Of(spot)
         : Spots.IsBeside(spot) && Box is { } box ? box.Of(Spots.BoxFirst - spot)
-        : (spot switch { Spots.Throw => Throw, Spots.Confirm => Asks?.Confirm, Spots.Decline => Asks?.Decline, Spots.TakeAll => TakeAll, _ => null }) is { } line ? (line.Left, line.Top, line.Left + line.Width, line.Top + line.High)
+        : LineOf(spot) is { } line ? (line.Left, line.Top, line.Left + line.Width, line.Top + line.High)
         : throw new ArgumentOutOfRangeException(nameof(spot), spot, "there is no such place now");
+
+    private BagLine? LineOf(int spot) => spot switch
+    {
+        Spots.Throw => Throw,
+        Spots.Confirm => Asks?.Confirm,
+        Spots.Decline => Asks?.Decline,
+        Spots.TakeAll => TakeAll,
+        Spots.Ok => Splits?.Ok,
+        Spots.Cancel => Splits?.Cancel,
+        Spots.Slider => Splits?.Slider,
+        _ => null,
+    };
 
     /// <summary>
     /// Whether the squares are elsewhere than they were, or others: a pointer that stood still can then be on another. A question that
-    /// comes or goes counts too, since its buttons take the squares' place. The line that throws
+    /// comes or goes counts too, and so does the window that asks how many, since its buttons take the squares' place. The line that throws
     /// away, the button that takes all and the words under the squares come and go without moving anything, and are none of them.
     /// </summary>
     /// <param name="before">The places as they were, or null for none.</param>

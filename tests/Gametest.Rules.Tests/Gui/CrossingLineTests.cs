@@ -576,6 +576,93 @@ public class CrossingLineTests
         Assert.Same(sees, line.AsItLands(sees, Spots.BoxFirst - 1));
     }
 
+    // Most of a square has gone over and is not answered: what is asked of it then, and what the window offers, is the rest, and there is room for that less.
+    [Fact]
+    public void WhatIsOnItsWayIsNotOfferedTwice()
+    {
+        // 1000 lie there and 750 have room. 300 on their way, and 100 that wait: 600 are left of it, and the room for 350.
+        var sees = Sees(0, 1_000);
+        line.Presses(GuiMatch.ToCross(sees, Spots.BoxFirst, 300), sees, 0, Spots.BoxFirst);
+        Assert.Equal(450, Most(sees, Spots.BoxFirst));
+        line.Presses(GuiMatch.ToCross(sees, Spots.BoxFirst, 100), sees, 0, Spots.BoxFirst);
+        Assert.Equal((350, 600), (Most(sees, Spots.BoxFirst), GuiMatch.LiesAt(line.AsItLands(sees, Spots.BoxFirst), Spots.BoxFirst)!.Ore));
+
+        // The server tells of the silo before it tells of the bag: the 300 are not taken from what lies there again.
+        Assert.Equal((350, 600), (Most(Sees(0, 700), Spots.BoxFirst), GuiMatch.LiesAt(line.AsItLands(Sees(0, 700), Spots.BoxFirst), Spots.BoxFirst)!.Ore));
+        line.Take(new Emptied((byte)EmptiedWhat.Took, 300, OreLeft: 700));
+        line.Take(Bag(300));
+        Assert.Equal(350, Most(Sees(300, 700), Spots.BoxFirst));
+    }
+
+    // The same of a square of the bag, and the silo's room: the other squares are as they were, and one that has gone whole is empty.
+    [Fact]
+    public void OfASquareOfTheBagTheRestIsLeft()
+    {
+        var sees = Squares(Sees(560, 700));
+        line.Presses(GuiMatch.ToCross(sees, 1, 100), sees, 0, from: 1);
+        Assert.Equal((150, 200, 60), (Most(sees, 1), Most(sees, 0), Most(sees, 2)));
+        line.Presses(GuiMatch.ToCross(line.AsItLands(sees, 1), 1), sees, 10, from: 1);
+        Assert.Equal((0, 50, 50), (Most(sees, 1), Most(sees, 0), Most(sees, 2)));
+        Assert.Null(GuiMatch.LiesAt(line.AsItLands(sees, 1), 1));
+        Assert.Equal(StackDo.Nothing, StackPress.Of(line.AsItLands(sees, 1), 1, StackKeys.Shift));
+
+        // With nothing else in the bag there is nothing left in it, and it is not packed anew.
+        line.LetGo();
+        var alone = Squares(Sees(60, 0));
+        var other = new CrossingLine();
+        other.Presses(GuiMatch.ToCross(alone, 0), alone, 0, from: 0);
+        Assert.Empty(GuiMatch.StateOf(other.AsItLands(alone, 0)).Slots);
+
+        // Thrown away it makes the silo no fuller, and it is not there to be split.
+        other = new CrossingLine();
+        other.Throws(GuiMatch.ToThrow(sees, 0), sees, 0, 0);
+        Assert.Equal((0, 250), (other.AsItLands(sees, 0) is var gone && GuiMatch.LiesAt(gone, 0) is null ? 0 : 1, GuiNow.MostOver(GuiMatch.StateOf(other.AsItLands(sees, 1)), GuiNow.LiesAt(GuiMatch.StateOf(sees), 1)!)));
+    }
+
+    // Two of a pile of five are on their way when two more are laid down: they are the next two, and not the same two again. Both ways.
+    [Fact]
+    public void ASecondPartOfAPileIsOfOthersInIt()
+    {
+        const int Pile = Spots.BoxFirst - 1;
+        int[] five = [31, 32, 33, 34, 35];
+        var inSilo = Sees(0, 0) with { Beside = BagDropTests.Told(0, [.. five.Select(id => (id, CellThings.Pack, 500))]) };
+        Assert.Equal([Out(31), Out(32)], Lays(inSilo, Pile, 2));
+        Assert.Equal(3, Most(inSilo with { ComesOver = line.ComesOver }, Pile));
+        Assert.Equal([Out(33), Out(34)], Lays(inSilo, Pile, 2));
+        Assert.Equal([Out(35)], Lays(inSilo, Pile, 2));
+        Assert.Equal(StackDo.Nothing, StackPress.Of(line.AsItLands(inSilo, Pile), Pile, StackKeys.Shift));
+        Assert.Empty(Lays(inSilo, Pile, 2));
+
+        var inBag = Squares(Sees(0, 0) with { Carried = [.. five.Select(id => new ThingCarried(id + 10, CellThings.Pack, GearPlace.None, 500))] });
+        Assert.Equal([In(41), In(42)], Lays(inBag, 0, 2));
+        Assert.Equal(3, Most(inBag, 0));
+        Assert.Equal([In(43), In(44), In(45)], Lays(inBag, 0, 3));
+        Assert.Equal(0, Most(inBag, 0));
+
+        IReadOnlyList<BesidePress> Lays(ClientSees sees, int spot, int count) => line.Presses(GuiMatch.ToCross(line.AsItLands(sees, spot), spot, count), sees, 0, spot);
+    }
+
+    // A square whose ore is on its way over is still moved within the bag, and asked about, as it is seen: only what goes over asks what is left.
+    [Fact]
+    public void WithinTheBagASquareIsAsItIsSeen()
+    {
+        var sees = Squares(Sees(560, 0));
+        line.Presses(GuiMatch.ToCross(sees, 1), sees, 0, from: 1);
+        Assert.Same(sees, line.AsItLands(sees, 1, 9));
+        Assert.Same(sees, line.AsItLands(sees, 1, Spots.Throw));
+        Assert.Equal(DropDoes.MovesInBag, BagDrop.Of(line.AsItLands(sees, 1, 9), 1, 9).Does);
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(line.AsItLands(sees, 1, Spots.BoxFirst), 1, Spots.BoxFirst).Does);
+        Assert.Equal(DropDoes.Crosses, BagDrop.Of(line.AsItLands(sees, 0, Spots.BoxFirst), 0, Spots.BoxFirst).Does);
+    }
+
+    private int Most(ClientSees sees, int spot)
+    {
+        var state = GuiMatch.StateOf(line.AsItLands(sees, spot));
+        return GuiNow.LiesAt(state, spot) is { } lies ? GuiNow.MostOver(state, lies) : 0;
+    }
+
+    private static ClientSees Squares(ClientSees sees) => sees with { Slots = new BagSlots().Look(sees.Carried, sees.Ore) };
+
     private void Took(int has)
     {
         line.Take(new Emptied((byte)EmptiedWhat.Took, 25));

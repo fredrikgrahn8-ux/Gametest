@@ -2279,7 +2279,7 @@ Alt: Bag Bag {2} Breaching tool <slot 0>
 Alt: Bag Bag {2} Cutting torch <slot 1>
 Alt: Bag Bag {9} Cutting torch, hands are busy, without this 5.0 kg
 == the box: the silo open
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2299,7 +2299,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {9} [E] 25 ore, take 25 ore, with this 22.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2310,7 +2310,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {9} [E] 25 ore, take 25 ore, with this 22.0 kg
 == the box: the silo open, a thing in the bag chosen
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2330,7 +2330,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {11} [E] Cassette, 7.00 kWh, put in the silo, without this 10.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2341,7 +2341,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {11} [E] Cassette, 7.00 kWh, put in the silo, without this 10.0 kg
 == the box: the silo open, and nothing in it
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 50 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 50 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2353,14 +2353,14 @@ known: Bag Bag {1} Cassette <slot 1>
 known: Bag Bag {2} Ore, 100 <slot 2>
 known: Bag Bag {2} The silo
 known: Bag Bag {10} [E] Cutting torch, put in the silo, without this 15.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 50 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 50 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
 Alt: Bag Bag {2} The silo
 Alt: Bag Bag {10} [E] Cutting torch, put in the silo, without this 15.0 kg
 == the box: a thing held
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2382,7 +2382,7 @@ known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {2} throw away <slot -300>
 known: Bag Bag {11} [E] Cassette, 7.00 kWh, put in the silo, without this 10.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2394,7 +2394,7 @@ Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {2} throw away <slot -300>
 Alt: Bag Bag {11} [E] Cassette, 7.00 kWh, put in the silo, without this 10.0 kg
 == the box: asks, with Confirm and Decline
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2418,7 +2418,7 @@ known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {8} Throw it away for good?, cassette, 7.00 kWh
 known: Bag Bag {1} Confirm <slot -301>
 known: Bag Bag {1} Decline <slot -302>
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 33 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2430,8 +2430,110 @@ Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {8} Throw it away for good?, cassette, 7.00 kWh
 Alt: Bag Bag {1} Confirm <slot -301>
 Alt: Bag Bag {1} Decline <slot -302>
+== the box: how many
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 93 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {1} Cassette <slot 1>
+new: Bag Bag {2} Ore, 100 <slot 2>
+new: Bag Bag {2} The silo
+new: Bag Bag {2} Ore, 550 <slot -201>
+new: Bag Bag {2} Cutting torch <slot -202>
+new: Bag Bag {3} Cell pack, 3 <slot -203>
+new: Bag Bag {6} How many?, with this 28.0 kg
+new: Bag Bag {1} 175 (line 78) <slot -306>
+new: Bag Bag {1} OK <slot -304>
+new: Bag Bag {1} Cancel <slot -305>
+known: Bag Bag {9} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 93 without) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {1} Cassette <slot 1>
+known: Bag Bag {2} Ore, 100 <slot 2>
+known: Bag Bag {2} The silo
+known: Bag Bag {2} Ore, 550 <slot -201>
+known: Bag Bag {2} Cutting torch <slot -202>
+known: Bag Bag {3} Cell pack, 3 <slot -203>
+known: Bag Bag {6} How many?, with this 28.0 kg
+known: Bag Bag {1} 175 (line 78) <slot -306>
+known: Bag Bag {1} OK <slot -304>
+known: Bag Bag {1} Cancel <slot -305>
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 93 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {1} Cassette <slot 1>
+Alt: Bag Bag {2} Ore, 100 <slot 2>
+Alt: Bag Bag {2} The silo
+Alt: Bag Bag {2} Ore, 550 <slot -201>
+Alt: Bag Bag {2} Cutting torch <slot -202>
+Alt: Bag Bag {3} Cell pack, 3 <slot -203>
+Alt: Bag Bag {6} How many?, with this 28.0 kg
+Alt: Bag Bag {1} 175 (line 78) <slot -306>
+Alt: Bag Bag {1} OK <slot -304>
+Alt: Bag Bag {1} Cancel <slot -305>
+== the box: how many, and nothing typed
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {1} Cassette <slot 1>
+new: Bag Bag {2} Ore, 100 <slot 2>
+new: Bag Bag {2} The silo
+new: Bag Bag {2} Ore, 550 <slot -201>
+new: Bag Bag {2} Cutting torch <slot -202>
+new: Bag Bag {3} Cell pack, 3 <slot -203>
+new: Bag Bag {2} How many?
+new: Bag Bag {0}  (line 0) <slot -306>
+new: Bag Bag {1} OK <slot -304>
+new: Bag Bag {1} Cancel <slot -305>
+known: Bag Bag {9} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {1} Cassette <slot 1>
+known: Bag Bag {2} Ore, 100 <slot 2>
+known: Bag Bag {2} The silo
+known: Bag Bag {2} Ore, 550 <slot -201>
+known: Bag Bag {2} Cutting torch <slot -202>
+known: Bag Bag {3} Cell pack, 3 <slot -203>
+known: Bag Bag {2} How many?
+known: Bag Bag {0}  (line 0) <slot -306>
+known: Bag Bag {1} OK <slot -304>
+known: Bag Bag {1} Cancel <slot -305>
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {1} Cassette <slot 1>
+Alt: Bag Bag {2} Ore, 100 <slot 2>
+Alt: Bag Bag {2} The silo
+Alt: Bag Bag {2} Ore, 550 <slot -201>
+Alt: Bag Bag {2} Cutting torch <slot -202>
+Alt: Bag Bag {3} Cell pack, 3 <slot -203>
+Alt: Bag Bag {2} How many?
+Alt: Bag Bag {0}  (line 0) <slot -306>
+Alt: Bag Bag {1} OK <slot -304>
+Alt: Bag Bag {1} Cancel <slot -305>
+== the box: 25 ore at the pointer
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {1} Cassette <slot 1>
+new: Bag Bag {2} Ore, 100 <slot 2>
+new: Bag Bag {2} The silo
+new: Bag Bag {2} Ore, 550 <slot -201>
+new: Bag Bag {2} Cutting torch <slot -202>
+new: Bag Bag {3} Cell pack, 3 <slot -203>
+new: Bag Bag {11} 25 ore, lay it in the bag, with this 22.0 kg
+known: Bag Bag {9} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {1} Cassette <slot 1>
+known: Bag Bag {2} Ore, 100 <slot 2>
+known: Bag Bag {2} The silo
+known: Bag Bag {2} Ore, 550 <slot -201>
+known: Bag Bag {2} Cutting torch <slot -202>
+known: Bag Bag {3} Cell pack, 3 <slot -203>
+known: Bag Bag {11} 25 ore, lay it in the bag, with this 22.0 kg
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {1} Cassette <slot 1>
+Alt: Bag Bag {2} Ore, 100 <slot 2>
+Alt: Bag Bag {2} The silo
+Alt: Bag Bag {2} Ore, 550 <slot -201>
+Alt: Bag Bag {2} Cutting torch <slot -202>
+Alt: Bag Bag {3} Cell pack, 3 <slot -203>
+Alt: Bag Bag {11} 25 ore, lay it in the bag, with this 22.0 kg
 == the box: ore that is too heavy
-new: Bag Bag {24} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 250 <slot 2>
@@ -2451,7 +2553,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {4} 25 ore, too heavy
-Alt: Bag Bag {24} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 250 <slot 2>
@@ -2462,7 +2564,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {4} 25 ore, too heavy
 == the box: ore that fits in part
-new: Bag Bag {24} [B] Backpack, 29.6 of 30 kg, 4 of 16 slots (line 99, 100 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 29.6 of 30 kg, 4 of 16 slots (line 99, 100 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 250 <slot 2>
@@ -2484,7 +2586,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {9} [E] 25 ore, take 10 ore, with this 30.0 kg
-Alt: Bag Bag {24} [B] Backpack, 29.6 of 30 kg, 4 of 16 slots (line 99, 100 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 29.6 of 30 kg, 4 of 16 slots (line 99, 100 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 250 <slot 2>
@@ -2496,7 +2598,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {9} [E] 25 ore, take 10 ore, with this 30.0 kg
 == the box: a thing in it chosen
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 90 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 90 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2516,7 +2618,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {9} [E] Cutting torch, to the bag, with this 27.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 90 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 90 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2527,7 +2629,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {9} [E] Cutting torch, to the bag, with this 27.0 kg
 == the box: a thing in it that is too heavy
-new: Bag Bag {24} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 250 <slot 2>
@@ -2547,7 +2649,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {4} Cutting torch, too heavy
-Alt: Bag Bag {24} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 250 <slot 2>
@@ -2558,7 +2660,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {4} Cutting torch, too heavy
 == the box: a thing in it, and no free slot in the bag
-new: Bag Bag {24} [B] Backpack, 1.5 of 30 kg, 16 of 16 slots (line 5) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 1.5 of 30 kg, 16 of 16 slots (line 5) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {1} Crate <slot 0>
 new: Bag Bag {1} Crate <slot 1>
 new: Bag Bag {1} Crate <slot 2>
@@ -2602,7 +2704,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {5} Cutting torch, no free slot
-Alt: Bag Bag {24} [B] Backpack, 1.5 of 30 kg, 16 of 16 slots (line 5) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 1.5 of 30 kg, 16 of 16 slots (line 5) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {1} Crate <slot 0>
 Alt: Bag Bag {1} Crate <slot 1>
 Alt: Bag Bag {1} Crate <slot 2>
@@ -2625,7 +2727,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {5} Cutting torch, no free slot
 == the box: a thing in it chosen, and two of your own go along
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2645,7 +2747,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {8} Cutting torch, only two things go with you
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2656,7 +2758,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {8} Cutting torch, only two things go with you
 == the box: the pile of packs in it chosen
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 80 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 80 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2676,7 +2778,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {11} [E] Cell packs, 1.50 kWh, to the bag, with this 24.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 80 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 80 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2687,7 +2789,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {11} [E] Cell packs, 1.50 kWh, to the bag, with this 24.0 kg
 == the box: ore in the bag chosen
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 57 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 57 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2707,7 +2809,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {10} [E] 100 ore, put in the silo, without this 17.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 57 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 57 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2718,7 +2820,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {10} [E] 100 ore, put in the silo, without this 17.0 kg
 == the box: a pile of packs in the bag chosen
-new: Bag Bag {24} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {3} Cell pack, 5 <slot 0>
 new: Bag Bag {2} The silo
 new: Bag Bag {2} Take all <slot -303>
@@ -2734,7 +2836,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {12} [E] Cell packs, 2.50 kWh, put in the silo, without this 0.0 kg
-Alt: Bag Bag {24} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {3} Cell pack, 5 <slot 0>
 Alt: Bag Bag {2} The silo
 Alt: Bag Bag {2} Take all <slot -303>
@@ -2743,7 +2845,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {12} [E] Cell packs, 2.50 kWh, put in the silo, without this 0.0 kg
 == the box: no free slot in it for the tool
-new: Bag Bag {24} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Breaching tool <slot 0>
 new: Bag Bag {2} The silo
 new: Bag Bag {2} Take all <slot -303>
@@ -2783,7 +2885,7 @@ known: Bag Bag {2} Cutting torch <slot -214>
 known: Bag Bag {2} Cutting torch <slot -215>
 known: Bag Bag {2} Cutting torch <slot -216>
 known: Bag Bag {5} Breaching tool, no free slot
-Alt: Bag Bag {24} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Breaching tool <slot 0>
 Alt: Bag Bag {2} The silo
 Alt: Bag Bag {2} Take all <slot -303>
@@ -2804,7 +2906,7 @@ Alt: Bag Bag {2} Cutting torch <slot -215>
 Alt: Bag Bag {2} Cutting torch <slot -216>
 Alt: Bag Bag {5} Breaching tool, no free slot
 == the box: a tool on its way to the hand
-new: Bag Bag {24} [B] Backpack, 9.0 of 30 kg, 2 of 16 slots (line 30, 13 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 9.0 of 30 kg, 2 of 16 slots (line 30, 13 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Breaching tool <slot 0>
 new: Bag Bag {2} Ore, 100 <slot 1>
 new: Bag Bag {2} The silo
@@ -2822,7 +2924,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {10} Breaching tool, done in 2 s, without this 4.0 kg
-Alt: Bag Bag {24} [B] Backpack, 9.0 of 30 kg, 2 of 16 slots (line 30, 13 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 9.0 of 30 kg, 2 of 16 slots (line 30, 13 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Breaching tool <slot 0>
 Alt: Bag Bag {2} Ore, 100 <slot 1>
 Alt: Bag Bag {2} The silo
@@ -2832,7 +2934,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {10} Breaching tool, done in 2 s, without this 4.0 kg
 == the box: too heavy, and only two go along
-new: Bag Bag {24} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 250 <slot 2>
@@ -2852,7 +2954,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {4} 25 ore, too heavy
-Alt: Bag Bag {24} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 30.0 of 30 kg, 4 of 16 slots (line 100) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 250 <slot 2>
@@ -2863,7 +2965,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {4} 25 ore, too heavy
 == the box: what was asked for is on its way
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2881,7 +2983,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {9} [E] 25 ore, take 25 ore, with this 22.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2891,7 +2993,7 @@ Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {9} [E] 25 ore, take 25 ore, with this 22.0 kg
 == the box: a thing in it held
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -2911,7 +3013,7 @@ known: Bag Bag {2} Ore, 25 <slot -201>
 known: Bag Bag {2} Cutting torch <slot -202>
 known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {9} [E] 25 ore, take 25 ore, with this 22.0 kg
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>
@@ -2921,6 +3023,96 @@ Alt: Bag Bag {2} Ore, 25 <slot -201>
 Alt: Bag Bag {2} Cutting torch <slot -202>
 Alt: Bag Bag {3} Cell pack, 3 <slot -203>
 Alt: Bag Bag {9} [E] 25 ore, take 25 ore, with this 22.0 kg
+== a part: how many of a pile in the bag
+new: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 7 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+new: Bag Bag {3} Cell pack, 5 <slot 0>
+new: Bag Bag {2} The silo
+new: Bag Bag {2} Ore, 25 <slot -201>
+new: Bag Bag {2} Cutting torch <slot -202>
+new: Bag Bag {3} Cell pack, 3 <slot -203>
+new: Bag Bag {6} How many?, without this 2.0 kg
+new: Bag Bag {1} 3 (line 50) <slot -306>
+new: Bag Bag {1} OK <slot -304>
+new: Bag Bag {1} Cancel <slot -305>
+known: Bag Bag {9} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 7 without) (more)
+known: Bag Bag {3} Cell pack, 5 <slot 0>
+known: Bag Bag {2} The silo
+known: Bag Bag {2} Ore, 25 <slot -201>
+known: Bag Bag {2} Cutting torch <slot -202>
+known: Bag Bag {3} Cell pack, 3 <slot -203>
+known: Bag Bag {6} How many?, without this 2.0 kg
+known: Bag Bag {1} 3 (line 50) <slot -306>
+known: Bag Bag {1} OK <slot -304>
+known: Bag Bag {1} Cancel <slot -305>
+Alt: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 7 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+Alt: Bag Bag {3} Cell pack, 5 <slot 0>
+Alt: Bag Bag {2} The silo
+Alt: Bag Bag {2} Ore, 25 <slot -201>
+Alt: Bag Bag {2} Cutting torch <slot -202>
+Alt: Bag Bag {3} Cell pack, 3 <slot -203>
+Alt: Bag Bag {6} How many?, without this 2.0 kg
+Alt: Bag Bag {1} 3 (line 50) <slot -306>
+Alt: Bag Bag {1} OK <slot -304>
+Alt: Bag Bag {1} Cancel <slot -305>
+== a part: 0 is no number
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+new: Bag Bag {2} Cutting torch <slot 0>
+new: Bag Bag {1} Cassette <slot 1>
+new: Bag Bag {2} Ore, 100 <slot 2>
+new: Bag Bag {2} The silo
+new: Bag Bag {2} Ore, 25 <slot -201>
+new: Bag Bag {2} Cutting torch <slot -202>
+new: Bag Bag {3} Cell pack, 3 <slot -203>
+new: Bag Bag {2} How many?
+new: Bag Bag {1} 0 (line 0) <slot -306>
+new: Bag Bag {1} OK <slot -304>
+new: Bag Bag {1} Cancel <slot -305>
+known: Bag Bag {9} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) (more)
+known: Bag Bag {2} Cutting torch <slot 0>
+known: Bag Bag {1} Cassette <slot 1>
+known: Bag Bag {2} Ore, 100 <slot 2>
+known: Bag Bag {2} The silo
+known: Bag Bag {2} Ore, 25 <slot -201>
+known: Bag Bag {2} Cutting torch <slot -202>
+known: Bag Bag {3} Cell pack, 3 <slot -203>
+known: Bag Bag {2} How many?
+known: Bag Bag {1} 0 (line 0) <slot -306>
+known: Bag Bag {1} OK <slot -304>
+known: Bag Bag {1} Cancel <slot -305>
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+Alt: Bag Bag {2} Cutting torch <slot 0>
+Alt: Bag Bag {1} Cassette <slot 1>
+Alt: Bag Bag {2} Ore, 100 <slot 2>
+Alt: Bag Bag {2} The silo
+Alt: Bag Bag {2} Ore, 25 <slot -201>
+Alt: Bag Bag {2} Cutting torch <slot -202>
+Alt: Bag Bag {3} Cell pack, 3 <slot -203>
+Alt: Bag Bag {2} How many?
+Alt: Bag Bag {1} 0 (line 0) <slot -306>
+Alt: Bag Bag {1} OK <slot -304>
+Alt: Bag Bag {1} Cancel <slot -305>
+== a part: two of a pile hang, out of the bag
+new: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 10 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+new: Bag Bag {3} Cell pack, 5 <slot 0>
+new: Bag Bag {2} The silo
+new: Bag Bag {2} Ore, 25 <slot -201>
+new: Bag Bag {2} Cutting torch <slot -202>
+new: Bag Bag {3} Cell pack, 3 <slot -203>
+new: Bag Bag {12} 2 cell packs, lay it in the silo, without this 3.0 kg
+known: Bag Bag {9} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 10 without) (more)
+known: Bag Bag {3} Cell pack, 5 <slot 0>
+known: Bag Bag {2} The silo
+known: Bag Bag {2} Ore, 25 <slot -201>
+known: Bag Bag {2} Cutting torch <slot -202>
+known: Bag Bag {3} Cell pack, 3 <slot -203>
+known: Bag Bag {12} 2 cell packs, lay it in the silo, without this 3.0 kg
+Alt: Bag Bag {29} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 10 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
+Alt: Bag Bag {3} Cell pack, 5 <slot 0>
+Alt: Bag Bag {2} The silo
+Alt: Bag Bag {2} Ore, 25 <slot -201>
+Alt: Bag Bag {2} Cutting torch <slot -202>
+Alt: Bag Bag {3} Cell pack, 3 <slot -203>
+Alt: Bag Bag {12} 2 cell packs, lay it in the silo, without this 3.0 kg
 == a thing held, the silo shut
 new: Bag Bag {22} [B] Backpack, 5.0 of 30 kg, 1 of 16 slots (line 17, 0 without) // Mouse: point, or drag to move. You can only use what you carry.
 new: Bag Bag {2} Breaching tool <slot 0>
@@ -3174,7 +3366,7 @@ Alt: Bag Bag {12} [E] Cutting torch, take in hand, 4 s, after the swap 16.0 kg
 Alt: Marked AtTarget {0} corners round: Player
 Alt: Marked AtTarget {0} corners round: Thing
 == a person and a thing are marked, and the silo is open
-new: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+new: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 new: Bag Bag {2} Cutting torch <slot 0>
 new: Bag Bag {1} Cassette <slot 1>
 new: Bag Bag {2} Ore, 100 <slot 2>
@@ -3198,7 +3390,7 @@ known: Bag Bag {3} Cell pack, 3 <slot -203>
 known: Bag Bag {9} [E] 25 ore, take 25 ore, with this 22.0 kg
 known: Marked AtTarget {0} corners round: Player
 known: Marked AtTarget {0} corners round: Thing
-Alt: Bag Bag {24} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. You can only use what you carry.
+Alt: Bag Bag {29} [B] Backpack, 21.0 of 30 kg, 3 of 16 slots (line 70, 73 without) // Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 Alt: Bag Bag {2} Cutting torch <slot 0>
 Alt: Bag Bag {1} Cassette <slot 1>
 Alt: Bag Bag {2} Ore, 100 <slot 2>

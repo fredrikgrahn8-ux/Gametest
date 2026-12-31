@@ -41,6 +41,12 @@ public sealed record GuiState
     /// <summary>What the question is about, whether it is to be thrown away for good, or null when nothing is asked.</summary>
     public BagSlotHere? ThrowsAway { get; init; }
 
+    /// <summary>What is asked of a square, how many of it are to go over, or null; its square is the chosen one then.</summary>
+    public StackAsk? Asks { get; init; }
+
+    /// <summary>The square that what hangs at the pointer is of, and how much of it hangs; or null. That square is the chosen one then.</summary>
+    public (int Spot, int Count)? Hangs { get; init; }
+
     /// <summary>The thing on its way to another place, or null.</summary>
     public Coming? Coming { get; init; }
 
