@@ -164,8 +164,8 @@
         },
         {
           "in": "alone",
-          "do": "stå still och titta efter honom på båda sidor om lådan. När han har kommit fram *och sedan försvunnit* bakom lådan: räkna långsamt till åtta.",
-          "until": "Han syns inte längre. Du behöver inte räkna exakt: mellan fyra och tolv sekunder går bra."
+          "do": "stå still och vänta på honom. Han kommer från höger, går förbi *framför* lådan, stannar en stund där och försvinner sedan *bakom* den. När han har försvunnit: räkna långsamt till åtta.",
+          "until": "Han syns inte längre. Du behöver inte räkna exakt: mellan fyra och tolv sekunder går bra. Han kan titta på dig när han går förbi, men han siktar inte."
         },
         {
           "in": "alone",
