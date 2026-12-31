@@ -17,6 +17,9 @@ public enum Window
     /// <summary>The second window of the test match: "Höger" on the page.</summary>
     [JsonStringEnumMemberName("second")] Second,
 
+    /// <summary>The only window of "Start alone", which has the controls all the time.</summary>
+    [JsonStringEnumMemberName("alone")] Alone,
+
     /// <summary>Both windows of the test match, where it is not known which has the controls: to look, to close.</summary>
     [JsonStringEnumMemberName("both")] Both,
 
@@ -96,6 +99,13 @@ public sealed record PlayStep
 
     /// <summary>A sentence file to put on main.</summary>
     public NewFile? File { get; init; }
+
+    /// <summary>A drawing that stands under the step, "plays/&lt;name&gt;.svg".</summary>
+    public string? Picture { get; init; }
+
+    /// <summary>The drawing itself; set when the file is read from the repository, never written in it.</summary>
+    [JsonIgnore]
+    public string? Drawn { get; init; }
 
     /// <summary>The window is clicked first, and so gets the controls.</summary>
     public bool Click { get; init; }

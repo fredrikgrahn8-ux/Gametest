@@ -250,6 +250,19 @@ public class PageTests
         Assert.Equal(Text, refusing.Text("elements.find(e => e.dataset.c && e.dataset.c.startsWith('Feature')).previousElementSibling.textContent"));
     }
 
+    // The page is one file, so the drawing stands in it, and reads as XML with the rest.
+    [Fact]
+    public void APictureStandsUnderItsStep()
+    {
+        const string drawn = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><title>Uppifrån</title></svg>""";
+        var test = PlaySample.With();
+        test = test with { Starts = [.. test.Starts.Select(s => s with { Steps = [.. s.Steps.Select(x => x.Do == "läs." ? x with { Picture = "plays/x.svg", Drawn = drawn } : x)] })] };
+
+        using var browser = new StandInBrowser(Page.Html(test));
+        var drawing = Assert.Single(browser.Document.Descendants(), e => e.Name.LocalName == "svg");
+        Assert.Contains("läs.", drawing.Ancestors("li").Single().Value, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void WaitingForTheAiIsSaidInFull()
     {
