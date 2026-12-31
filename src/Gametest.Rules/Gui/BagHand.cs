@@ -34,7 +34,7 @@ public sealed class BagHand
     /// <param name="action">The key's action.</param>
     public bool Hears(string action) => Asked is null || !WaitForTheAnswer.Contains(action);
 
-    /// <summary>A picture is made. Only a button that the pointer was seen on can be pressed: what is read in one go after a picture that stood still, or while the pointer was hidden, was aimed at nothing.</summary>
+    /// <summary>A picture is made. Only a button that the pointer was seen on can be pressed, but for Take all under one that stands still (<see cref="Down"/>): what is read in one go after a picture that stood still, or while the pointer was hidden, was aimed at nothing.</summary>
     /// <param name="at">The place under the pointer in it, or null for none, and for a pointer that is not seen.</param>
     public void Shows(int? at) => shown = at;
 
@@ -48,15 +48,20 @@ public sealed class BagHand
     /// <param name="under">The square under the pointer, or null for outside them.</param>
     public int? Chooses(int? under) => held ?? Asked ?? under;
 
-    /// <summary>The button goes down on a window. While something is asked nothing is lifted. A press beside the windows is the world's, and is not told here.</summary>
+    /// <summary>The button goes down on a window. While something is asked nothing is lifted, and Confirm counts only under a pointer that has moved since the question came. A press beside the windows is the world's, and is not told here.</summary>
     /// <param name="slot">The place under the pointer, or null for none of them.</param>
     /// <param name="nowMs">The time.</param>
     /// <param name="with">What is held on the keyboard then: that counts, whatever is let go before the button.</param>
-    public void Down(int? slot, long nowMs, StackKeys with = StackKeys.None)
+    /// <param name="hasMoved">Whether the pointer has been moved since what is under it last changed (<see cref="PointerRests.HasMoved"/>).</param>
+    public void Down(int? slot, long nowMs, StackKeys with = StackKeys.None, bool hasMoved = true)
     {
         var isButton = slot is { } at && Spots.IsButton(at);
         var isBehindTheQuestion = Asked is not null && slot == Spots.TakeAll;
-        pressed = isButton && !isBehindTheQuestion && slot == shown && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
+
+        // To throw away is for good: Confirm wants a click that is meant for it, and not one that it came up under. Take all under a pointer that stands
+        // still was never shown as pointed at, and counts as the squares do.
+        var isMeant = slot == Spots.Confirm ? hasMoved && slot == shown : slot == shown || (slot == Spots.TakeAll && !hasMoved);
+        pressed = isButton && !isBehindTheQuestion && isMeant && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
         if (Asked is null)
         {
             (held, heldWith, was) = (isButton ? null : slot, with, null);
@@ -75,7 +80,7 @@ public sealed class BagHand
 
     /// <summary>
     /// What the buttons are for is new, or another: a press from before it is no click any more, and neither is one within
-    /// <see cref="EKey.AfterChoiceMs"/> of it, since nobody has read it then; and the pointer has to be seen on it anew (<see cref="Shows"/>).
+    /// <see cref="EKey.AfterChoiceMs"/> of it, since nobody has read it then; and the pointer has to be seen on it anew (<see cref="Shows"/>), and for Confirm to be moved.
     /// </summary>
     /// <param name="nowMs">The time.</param>
     public void Changed(long nowMs) => (pressed, shown, changedAtMs) = (null, null, nowMs);

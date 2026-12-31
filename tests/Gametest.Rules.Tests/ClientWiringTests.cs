@@ -609,7 +609,7 @@ public partial class ClientWiringTests
     public void TheButtonInTheOpenBagDoesWhatTheRulesSayOfADrag()
     {
         var hand = Body("private void HandInBag(");
-        Assert.Contains("bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with);", hand, StringComparison.Ordinal);
+        Assert.Contains("bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with, pointerRests.HasMoved);", hand, StringComparison.Ordinal);
         Assert.Contains("var dragged = bagHand.Up(SlotUnderPointer);\n", hand, StringComparison.Ordinal);
         Assert.Contains("if (dragged is not { } move)", hand, StringComparison.Ordinal);
         Assert.Contains("switch (BagDrop.Of(crossing.AsItLands(sees, move.From), move.From, move.To).Does)", hand, StringComparison.Ordinal);

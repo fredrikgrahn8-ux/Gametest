@@ -456,7 +456,7 @@ public partial class Match
         pointerRests.Pressed(at.X, at.Y, (long)Time.GetTicksMsec());
         if (down)
         {
-            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with);
+            bagHand.Down(SlotUnderPointer, (long)Time.GetTicksMsec(), with, pointerRests.HasMoved);
             return;
         }
 
