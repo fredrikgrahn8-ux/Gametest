@@ -58,7 +58,7 @@
   ],
   "before": {
     "minutes": 2,
-    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. *Flytta alltid med pilen till det fönster du ska styra*: musen gäller det fönster pilen är över, och det första klicket i ett nytt fönster byter bara fönster. *Klicka* på en person markerar den, [Esc] släpper den. *Dra med höger* musknapp vänder dig, *dra med vänster* vrider bara bilden. Gå med [W] [A] [S] [D]. Du joggar från början. [1] är det snabba skottet och [2] det tunga. De står på en rad nere till höger. [1] är orange när den är redo, och båda räknar ner när de inte är det. Det går aldrig att skjuta av misstag på den du inte har markerat. Använd [N] för ljudet och *inte* [M]. *Tryck inte [T]*: då går den ena av sig själv, och siktet avbryts. Fönstret du inte styr ritar med flit färre bilder, så döm rörelser i det du styr, om jag inte säger något annat.",
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. *Flytta alltid med pilen till det fönster du ska styra*: musen gäller det fönster pilen är över, och det första klicket i ett nytt fönster byter bara fönster. *Klicka* på en person markerar den, [Esc] släpper den. *Dra med höger* musknapp vänder dig, *dra med vänster* vrider bara bilden. Gå med [W] [A] [S] [D]. Du joggar från början. [1] är det snabba skottet och [2] det tunga. De står på en rad nere till höger. [1] är orange när den är redo, och båda räknar ner när de inte är det. Det går aldrig att skjuta av misstag på den du inte har markerat. Använd [N] för ljudet och *inte* [M]. *Tryck inte* [T]: då går den ena av sig själv, och siktet avbryts. Fönstret du inte styr ritar med flit färre bilder, så döm rörelser i det du styr, om jag inte säger något annat.",
     "steps": [
       {
         "in": "page",
@@ -308,7 +308,7 @@
         },
         {
           "in": "second",
-          "do": "klicka på personen från @Vänster, *en* gång. Vänta tills siffran är över 50. Håll sedan [D] i en sekund och släpp, och [A] lika länge och släpp. Gör det några gånger, och titta hela tiden i *@Vänster*.",
+          "do": "klicka på personen från @Vänster, *en* gång. Vänta tills siffran är över 50. Håll sedan [D] i en sekund och släpp, och [A] lika länge och släpp. Gör det några gånger, och titta hela tiden i @Vänster.",
           "until": "I @Vänster ser du den andra sikta, vrida sig och luta sig, som din egen person gjorde nyss.",
           "up": [
             "D",
