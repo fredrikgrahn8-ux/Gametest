@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 49;
+    public const int Version = 50;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -83,7 +83,7 @@ public interface IMessage
 }
 
 /// <summary>
-/// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
+/// Client to server, unreliable but for the one that lets go of the work (<see cref="ShotWaits.MustArrive"/>): the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
 /// on; false from an older sender. <paramref name="Work"/> holds three values packed in one byte so that a player's
 /// state stays within 24 bytes: <c>press * 8 + way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether
 /// work is held, <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a byte
@@ -212,7 +212,8 @@ public sealed record Welcome(
 /// <paramref name="AimGoesAt"/> (Key 25) is the server turn in which the shot goes that this other takes aim for, and 0 while it takes
 /// none; so whoever comes to see it in the middle of its aim is told as much as whoever saw it begin. It says when the shot is to go
 /// and not that it went, which the shot itself tells (<see cref="ShotsTold"/>). <paramref name="AimsAtYou"/> (Key 26) is whether it is the
-/// receiver that this other has marked and aims at. As what it does, both are nothing to a client that does not see it. Between the
+/// receiver that this other has marked and aims at. As what it does, both are nothing to a client that does not see it, unless it is
+/// the one aimed at and neither anything solid nor land is between: that one is told both from however far away. Between the
 /// servers the turn is always told, and AimsAtYou is false: each receiver's own cell works it out from LockTarget. 0 and false from a
 /// sender from before the heavy shot.
 /// </para>
@@ -407,11 +408,13 @@ public sealed record Clothes(
     [property: Key(0)] string[] Worn) : IMessage;
 
 /// <summary>
-/// Client to server, reliable: mark the nearest other player within range and start a lock on it. A client that
-/// already has a lock, or has no one within range, changes nothing.
+/// Client to server, reliable: mark another player within range and start a lock on it. With <see cref="PlayerId"/> 0, as
+/// Tab asks and as an older window sends, it is the nearest, and a client that already has a lock, or has no one within
+/// range, changes nothing. With an id it is that player, who takes the place of the one that was marked; the one already
+/// marked, or one that may not be marked, changes nothing.
 /// </summary>
 [MessagePackObject]
-public sealed record Mark : IMessage;
+public sealed record Mark([property: Key(0)] int PlayerId = 0) : IMessage;
 
 /// <summary>Client to server, reliable: let go of the mark; the lock falls to 0 at once. Without a mark it changes nothing.</summary>
 [MessagePackObject]

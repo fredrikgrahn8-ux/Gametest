@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -115,7 +116,9 @@ public sealed class World(Preset preset, Registry registry)
         var returns = lastSeen.TryGetValue(playerId, out var seen);
         var last = seen ?? new LastSeen(preset.PlaceFor(index));
         var place = last.Place;
-        var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
+
+        // The last number is not a player's (Watch.Place): from there on it is not known, which is 0.
+        var number = index + 1 < Watch.Place ? (byte)(index + 1) : (byte)0;
         return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index), last.Suit, last.Body, last.CalledAt, returns, last.BodyTenths);
     }
 }

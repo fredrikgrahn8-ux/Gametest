@@ -25,6 +25,7 @@ public static class Section
         text.Append(CultureInfo.InvariantCulture, $"Sentences: {string.Join(' ', test.SentenceFiles)}\n\n");
         text.Append(CultureInfo.InvariantCulture, $"**Played from the guide**, in Swedish, with every key press in order: {test.Link ?? "the owner has the link in the conversation"}. It is made from `plays/{test.Pull}.json`, as this section is.\n\n");
         text.Append(Untried(test));
+        text.Append(NewLooks(test));
         for (var i = 0; i < test.Starts.Count; i++)
         {
             var start = test.Starts[i];
@@ -95,6 +96,18 @@ public static class Section
     private static string Untried(PlayTest test) => test.Untried is { Count: > 0 } untried
         ? $"**Not tried on {SystemName(test.System)} by anyone, and therefore played first:** {string.Join(", ", untried.Select(u => Markup.Markdown(u.What.En)))}.\n\n"
         : string.Empty;
+
+    // What the owner reads of the locks before saying yes. An older play test has no such answer, and its section stays as it is.
+    private static string NewLooks(PlayTest test)
+    {
+        if (test.NewLooks is not { } looks || test.Pull < PlayRules.LooksAskedFrom)
+        {
+            return string.Empty;
+        }
+
+        var lines = looks.Select(l => $"New in its look: {Markup.Markdown(l.What)}. {(l.LockedBy is { Length: > 0 } file ? $"Locked by `{file}`." : $"Not locked; asked again at {l.AskedAgainAt}.")}");
+        return (looks.Count == 0 ? "New in its look: nothing." : string.Join('\n', lines)) + "\n\n";
+    }
 
     private static string Tried(PlayTest test, Start start)
     {

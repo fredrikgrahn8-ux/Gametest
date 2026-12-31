@@ -76,6 +76,26 @@ public static class ShapeChecks
         return sum / 6;
     }
 
+    /// <summary>The area of all the triangles, in square metres.</summary>
+    public static double Surface(Mesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        var p = mesh.Positions;
+        var sum = 0.0;
+        for (var t = 0; t + 2 < mesh.Indices.Length; t += 3)
+        {
+            var a = mesh.Indices[t] * 3;
+            var b = mesh.Indices[t + 1] * 3;
+            var c = mesh.Indices[t + 2] * 3;
+            double ux = (double)p[b] - p[a], uy = (double)p[b + 1] - p[a + 1], uz = (double)p[b + 2] - p[a + 2];
+            double vx = (double)p[c] - p[a], vy = (double)p[c + 1] - p[a + 1], vz = (double)p[c + 2] - p[a + 2];
+            double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            sum += Math.Sqrt(nx * nx + ny * ny + nz * nz);
+        }
+
+        return sum / 2;
+    }
+
     /// <summary>
     /// Whether the two meshes' bounding boxes overlap or meet, with gaps of up to <paramref name="tolerance"/> metres
     /// along each axis forgiven. An empty mesh touches nothing.

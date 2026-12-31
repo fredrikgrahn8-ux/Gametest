@@ -410,6 +410,27 @@ public partial class FightAcrossTheBorderTests
         Assert.Null(world[West].FighterOf(One)!.Marked);
     }
 
+    // A click names one who stands on the other server, past one who is nearer. A step over the line loses neither the mark nor the lock.
+    [Fact]
+    public void ANamedOneAcrossTheBorderIsMarkedAndKeptOverTheLine()
+    {
+        const int nearer = 3;
+        var world = Beside();
+        world[West].Join(nearer, new(-900, 0, 0), "abc");
+        world.Run(Seen);
+        Assert.Equal(nearer, world[West].Mark(One, world.Turn));
+        world.Run(5);
+
+        Assert.Equal(Two, world[West].Mark(One, world.Turn + 1, Two));
+        Assert.Equal((Two, 0), LockOf(world[West], One));
+        world.Run(6);
+        Assert.Equal((Two, 5 * Slow), (world[West].FighterOf(One)!.Marked, world[West].FighterOf(One)!.Lock));
+
+        world.HandsOver(Two);
+        world.Run(FullOnStill);
+        Assert.Equal((West, Two, FightLock.Full), (world.ServerOf(Two), world[West].FighterOf(One)!.Marked, world[West].FighterOf(One)!.Lock));
+    }
+
     // Two fight where one server ends and the next begins, and one of them goes over. Both keep whom they had marked, and each lock is
     // what it would be if they had stayed on one server. The one row that is not here is told below: he comes towards the other, and late.
     [Theory]

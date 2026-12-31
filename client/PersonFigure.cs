@@ -39,8 +39,9 @@ internal sealed partial class PersonFigure : Node3D
     private const float FlameGap = 0.012f;
     private const float HeldMetres = 0.62f;
 
-    // How far the body turns from the player's own heading toward what is aimed at, in degrees.
-    private const double MostTurned = 63;
+    // How far the body turns from the player's own heading toward what is aimed at, in degrees: right round, whole and with the feet, and the legs go where the player goes. Whoever runs goes only forward, and turns no farther from that.
+    private const double MostTurned = TowardMark.AllTheWayRound;
+    private const double MostTurnedRunning = 63;
 
     private readonly PersonAir air;
     private readonly PersonTools tools;
@@ -71,6 +72,7 @@ internal sealed partial class PersonFigure : Node3D
     private float stoodFor;
     private float lean;
     private float steadied;
+    private float braced;
     private double goesTo;
     private float turned;
     private (ulong Who, Vector3 There, float Own)? aimedAt;
@@ -127,11 +129,14 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The middle between the eyes, in the world, as last drawn.</summary>
     public Vector3 Eyes => reach.Drawn.Head * (HandShape.ToGodot(body.Who.Measures.RightEye) with { X = 0 });
 
-    /// <summary>The middle of the chest, in the world, as last drawn.</summary>
-    public Vector3 Chest => reach.Drawn.Chest;
+    /// <summary>The middle of the chest, in the world: as it was last drawn on the figure, and where the figure is now, as the muzzle is.</summary>
+    public Vector3 Chest => (body.Skeleton?.GlobalTransform ?? GlobalTransform) * reach.Chest;
 
     /// <summary>Where the weapon's muzzle is, in the world; null while the hands do not have it.</summary>
     public Vector3? MuzzleNow => weapon.MuzzleNow;
+
+    /// <summary>Which way the weapon's barrel points, in the world; null while the hands do not have it.</summary>
+    public Vector3? BarrelNow => weapon.BarrelNow;
 
     /// <summary>Whether the weapon has come to the hands, or never will.</summary>
     public bool IsArmed => isUnarmed || weapon.Hold is not null && reach.Hands.Right is not null;
@@ -337,7 +342,7 @@ internal sealed partial class PersonFigure : Node3D
     private void Turn(float step)
     {
         // To the left and up, in degrees; and what of that is come by movement since the last picture.
-        var (wanted, rise, most) = (0.0, 0.0, MostTurned);
+        var (wanted, rise, most) = (0.0, 0.0, isDown ? MostTurnedRunning : MostTurned);
         var moved = (Left: 0.0, Up: 0.0);
         (ulong Who, Vector3 There, float Own)? aims = null;
         var parent = GetParent<Node3D>();
@@ -346,7 +351,7 @@ internal sealed partial class PersonFigure : Node3D
         if (now.Deed is not (Deed.None or Deed.Lies) && around.Work is { } place)
         {
             var to = place.Near - GlobalPosition;
-            (wanted, most) = (ToTheLeft(to, own), 180);
+            (wanted, most) = (ToTheLeft(to, own), MostTurned);
         }
         else if (now.Aims && around.Mark is { } mark)
         {
@@ -471,7 +476,13 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The back, the hips, the shoulders and the head.</summary>
     private void Bear(float step)
     {
-        var down = PersonBearing.HipsDown(now.Speed, now.Creeps, now.Load, now.TakesAim);
+        var rise = 0f;
+        foreach (var sole in body.Stance!.Soles)
+        {
+            rise = Math.Max(rise, new Vector2(sole.Up.X, sole.Up.Z).Length() / Math.Max(sole.Up.Y, 0.1f));
+        }
+
+        var down = PersonBearing.HipsDown(now.Speed, now.Creeps, now.Load, now.TakesAim, rise);
         var wanted = (float)PersonBearing.Lean(now.Speed, now.Creeps, now.Load, now.Way);
         var stooped = Mathf.Sin(Mathf.Pi * stoop);
         var free = Math.Max(works, palms);
@@ -493,8 +504,9 @@ internal sealed partial class PersonFigure : Node3D
             leans.Rest(step);
         }
 
+        braced = Mathf.Lerp(braced, now.TakesAim ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-10 * step));
         steadied = Mathf.Lerp(steadied, now.Aims ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));
-        (body.Stance!.HipsDown, body.Stance.IsQuick) = ((float)down, now.TakesAim);
+        (body.Stance.HipsDown, body.Stance.Braces) = ((float)down, now.TakesAim ? (float)PersonBearing.BracesOn(rise) : 0);
         body.Stance.Leans = (float)PersonBearing.Weight(stoodFor, chance);
 
         // Who stands for long looks about; who sees somebody near looks there for a while; and who works looks at the work.
@@ -516,8 +528,8 @@ internal sealed partial class PersonFigure : Node3D
 
         var shrug = (now.Rain ? 9 : 0) + (5 * (float)now.Cold) + (now.Deed == Deed.Lifts ? 6 : 0) + (3 * (float)now.Load);
         var more = lean + (34 * stooped) - (11 * flinch);
-        // Who aims leans little for his pace and his load, and comes to that over a moment; what he leans into a change is held by its own rule, and is added after it. The head goes down between the shoulders in the rain.
-        weapon.Bearing = (Mathf.Lerp(more, Math.Min(more, 4), steadied) + (float)leans.Ahead, (float)leans.Right, (float)left, (float)up - (now.Rain ? 7 : 0), shrug);
+        // Who aims leans little for his pace and his load, and comes to that over a moment; for a heavy shot he leans into it. What he leans into a change is held by its own rule, and is added after it. The head goes down between the shoulders in the rain.
+        weapon.Bearing = (Mathf.Lerp(more, Math.Min(more, 4) + ((float)PersonBearing.AimsLean * braced), steadied) + (float)leans.Ahead, (float)leans.Right, (float)left, (float)up - (now.Rain ? 7 : 0), shrug);
         weapon.LeansInto = ((float)leans.Ahead, (float)leans.Right);
         reach.Shrug = shrug;
         reach.Looks = ((float)left, (float)up - (now.Rain ? 7 : 0));

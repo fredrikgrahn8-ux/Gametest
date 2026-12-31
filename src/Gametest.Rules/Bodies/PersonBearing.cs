@@ -82,6 +82,9 @@ public readonly record struct PersonSeen
     /// <summary>Of another, whether it is this window's player that he has the weapon at. Of one who aims at somebody else that is not known, and he looks where he looks.</summary>
     public bool MarksYou { get; init; }
 
+    /// <summary>Whether the hands are at work or in something, as an open silo: they have let go of the weapon, and where there is no deed of all else too.</summary>
+    public bool HandsBusy { get; init; }
+
     /// <summary>What is carried, from nothing at 0 to as much as slows one the most at 1.</summary>
     public double Load { get; init; }
 
@@ -118,7 +121,13 @@ public static class PersonBearing
     // How far the hips are let down, in metres.
     private const double LowMetres = 0.14;
     private const double LoadedMetres = 0.045;
-    private const double AimsMetres = 0.12;
+    private const double AimsMetres = 0.25;
+
+    /// <summary>How far one leans into the weapon who takes aim for a heavy shot, in degrees, beside all else that one leans.</summary>
+    public const double AimsLean = 8;
+
+    /// <summary>How much farther apart his feet are than those of one who only stands, as a share of how far apart the clip has them. All of it is done where the ground is level enough (<see cref="BracesOn"/>).</summary>
+    public const double AimsApart = 0.5;
 
     // A jog's is 0.4.
     private const double StrollStrain = 0.3;
@@ -148,12 +157,20 @@ public static class PersonBearing
     /// <param name="speed">The speed shown.</param>
     /// <param name="creeps">Whether one creeps.</param>
     /// <param name="load">The share of the most that one can be slowed by.</param>
-    /// <param name="takesAim">Whether one takes aim for a heavy shot.</param>
-    public static double HipsDown(double speed, bool creeps, double load, bool takesAim = false)
+    /// <param name="takesAim">Whether one takes aim for a heavy shot: one is as low as that asks then, and not lower for the creep.</param>
+    /// <param name="rise">How much the ground rises where one stands, in metres a metre.</param>
+    public static double HipsDown(double speed, bool creeps, double load, bool takesAim = false, double rise = 0)
     {
         var slow = 1 - Math.Clamp((speed - CreepsBelow) / 2, 0, 1);
-        return (((creeps ? LowMetres : 0) + (takesAim ? AimsMetres : 0)) * slow) + (LoadedMetres * load);
+        return (Math.Max(creeps ? LowMetres : 0, takesAim ? AimsMetres * BracesOn(rise) : 0) * slow) + (LoadedMetres * load);
     }
+
+    /// <summary>
+    /// How much of the brace for a heavy shot there is room for: all of it until the ground is steep, and less the steeper it is. It rises before the hind foot, and the knee is not to go into it.
+    /// </summary>
+    /// <param name="rise">How much the ground rises, in metres a metre. Nobody stands where it is more than 1.</param>
+    /// <returns>The share, from 0.4 to 1.</returns>
+    public static double BracesOn(double rise) => Math.Clamp(1.4 - rise, 0.4, 1);
 
     /// <summary>
     /// How far the hips are let down while two lift, by how much of it is done: low at first, and nearly upright at the end.

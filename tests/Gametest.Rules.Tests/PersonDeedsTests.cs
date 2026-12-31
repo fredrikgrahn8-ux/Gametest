@@ -282,6 +282,25 @@ public class PersonDeedsTests
         Assert.Contains("(now.Aims || now.Ready) && around.Marked != 0 && around.Near is { } other", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
+    // The weapon is down from the picture where the hands are put to something: the stance ends with it, before any server has said so.
+    [Fact]
+    public void NobodyTakesAimWithTheHandsAtWork()
+    {
+        var own = First((JobNow?)null) with { Marks = true, Locks = true, TakesAim = true };
+        Assert.Equal((true, true, true), Shown(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, false, false), Shown(PersonDeeds.OfOwn(own with { HandsBusy = true })));
+
+        OtherKnown aims = new() { TakesAim = true, TakesAimAtYou = true };
+        foreach (var busy in new[] { aims with { HoldsNoWeapon = true }, aims with { Step = 0 } })
+        {
+            var other = PersonDeeds.OfOthers(own, [busy]).Single();
+            Assert.Equal((false, false, false), Shown(other));
+            Assert.False(other.MarksYou);
+        }
+
+        static (bool TakesAim, bool Ready, bool Aims) Shown(PersonSeen seen) => (seen.TakesAim, seen.Ready, seen.Aims);
+    }
+
     [Fact]
     public void NobodyTakesAimWhoLiesOrIsNotConnected()
     {
@@ -302,23 +321,55 @@ public class PersonDeedsTests
         Assert.Equal((false, false), (OtherKnown.Of(told, 0).TakesAim, OtherKnown.Of(told, 0).TakesAimAtYou));
     }
 
-    // Told in turn 94 that the shot goes in 100, and then nothing: three turns after that it is over, by the window's own clock.
+    // Told in turn 94 that the shot goes in 100, and then nothing: five turns after that it is over, by the window's own clock.
     [Theory]
     [InlineData(0, true, 0.6)]
     [InlineData(250, true, 0.35)]
     [InlineData(500, true, 0.1)]
     [InlineData(600, true, 0.1)]
     [InlineData(899, true, 0.1)]
-    [InlineData(900, false, 0)]
+    [InlineData(900, true, 0.1)]
+    [InlineData(1_099, true, 0.1)]
+    [InlineData(1_100, false, 0)]
     public void AnAimWithNoMoreNewsEnds(long sinceMs, bool isOn, double left)
     {
         Assert.Equal(isOn, AimTold.IsOn(100, 94, sinceMs));
         Assert.Equal(left, AimTold.SecondsLeft(100, 94, sinceMs), 9);
 
-        // One that nobody takes is not on, and one that is told of when the shot should have gone has what is left of the three turns.
+        // One that nobody takes is not on, and one that is told of when the shot should have gone has what is left of the five turns.
         Assert.False(AimTold.IsOn(0, 94, sinceMs));
         Assert.Equal(0, AimTold.SecondsLeft(0, 94, sinceMs));
-        Assert.Equal(sinceMs < 100, AimTold.IsOn(100, 102, sinceMs));
+        Assert.Equal(sinceMs < 300, AimTold.IsOn(100, 102, sinceMs));
+    }
+
+    // A server that has taken up somebody in the middle of an aim fires up to three turns late, and what it tells is a little on its way.
+    // So the window goes on for longer than the server, and what is shown of an aim never goes out just before the burst.
+    [Fact]
+    public void AWindowShowsAnAimForLongerThanAServerLetsItWait()
+    {
+        Assert.Equal((3, 5), (AimTold.LetGoAfterTurns, AimTold.EndsTurnsAfter));
+        foreach (var goesAt in new[] { 100u, 1u, uint.MaxValue })
+        {
+            Assert.Equal([false, false, false, true, true], new[] { -6, 0, 3, 4, 40 }.Select(late => AimTold.IsTooLate(goesAt, unchecked((uint)(goesAt + late)))));
+
+            // Told as it began, 0.6 s before; fired three turns late, and told 0.15 s after that.
+            Assert.True(AimTold.IsOn(goesAt, unchecked(goesAt - 6), 600 + 300 + 150));
+        }
+    }
+
+    // The turn that an aim was told in is tied to the client's clock by when that came, which may be late. Of two such pairs the one that leaves less came the sooner after its turn.
+    [Theory]
+    [InlineData(95, 100, false)] // in time, as the first
+    [InlineData(95, 130, false)] // later than the first
+    [InlineData(95, 70, true)] // sooner
+    [InlineData(94, 200, false)] // the same turn told again
+    [InlineData(97, 0, true)] // the first was 300 ms late
+    public void WhatLeavesLessOfAnAimCameTheSooner(uint toldNow, long sinceMs, bool leavesLess)
+    {
+        Assert.Equal(leavesLess, AimTold.LeavesLess(100, 94, sinceMs, toldNow));
+
+        // And over the turn's end, where the number begins again.
+        Assert.Equal(leavesLess, AimTold.LeavesLess(2, unchecked(2u - 6), sinceMs, unchecked(2u - (100 - toldNow))));
     }
 
     // Wiring: the own aim is what the keys say, and another's what AimTold does; and both stand so while the long burst comes out.
@@ -331,7 +382,49 @@ public class PersonDeedsTests
         Assert.Contains("AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs)", fight, StringComparison.Ordinal);
         Assert.Contains("shots.FiresLongAt(playerId, now)", fight, StringComparison.Ordinal);
         Assert.Contains("othersAim.Remove(playerId);", match, StringComparison.Ordinal);
+
+        // What is told of each is taken, each time; the aim goes when he takes none, and the pair that leaves less is kept.
+        Assert.Contains("othersTold[other.PlayerId] = other;\n            TakeAim(other, now);", match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("if (told.AimGoesAt == 0)\n        {\n            othersAim.Remove(told.PlayerId);", fight.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("aim.GoesAt != told.AimGoesAt || AimTold.LeavesLess(aim.GoesAt, aim.ToldIn, now - aim.AtMs, serverTurn)", fight, StringComparison.Ordinal);
     }
+
+    // The mark stands and the lock grows, but nothing is fired from hands at work: so no weapon is drawn at the eye, of oneself or of another. What they work at is drawn as before.
+    [Fact]
+    public void AtWorkTheWeaponIsNotAtTheEye()
+    {
+        static (bool Ready, bool Aims, Deed Deed) Drawn(PersonSeen seen) => (seen.Ready, seen.Aims, seen.Deed);
+        static bool IsAway(PersonSeen seen) => WorkReach.Hands(seen, 0.5).PutsWeaponAway;
+
+        var own = First(new JobNow(0, 0, true, 0)) with { Marks = true, Locks = true };
+        Assert.Equal((true, true, Deed.None), Drawn(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, false, Deed.None), Drawn(PersonDeeds.OfOwn(own with { HandsBusy = true })));
+        Assert.Equal((false, false, Deed.Cuts), Drawn(PersonDeeds.OfOwn(own with { HandsBusy = true, HoldsWork = true })));
+
+        (bool, bool, Deed) Other(OtherKnown other, bool isConnected = true) => Drawn(Assert.Single(PersonDeeds.OfOthers(own with { IsConnected = isConnected }, [other])));
+        var locks = new OtherKnown { LocksOnYou = true };
+        Assert.Equal((true, true, Deed.None), Other(locks));
+        Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0, StepGoes = true }));
+        Assert.Equal((false, false, Deed.Cuts), Other(locks with { Step = 0 }));
+        Assert.Equal((false, false, Deed.None), Other(locks with { HoldsNoWeapon = true }));
+
+        // It is on the back then, and at rest it is held as ever.
+        Assert.Equal((false, true), (IsAway(PersonDeeds.OfOwn(own with { Marks = false })), IsAway(PersonDeeds.OfOwn(own with { HandsBusy = true }))));
+        Assert.Equal([false, true, true], PersonDeeds.OfOthers(own, [default, new() { HoldsNoWeapon = true }, locks with { HoldsNoWeapon = true }]).Select(IsAway));
+
+        // Whoever was at work when the server went does not raise a weapon because of it.
+        Assert.Equal((false, false, Deed.None), Other(locks with { Step = 0, StepGoes = true }, isConnected: false));
+    }
+
+    [Theory]
+    [InlineData(HandsHold.NotTold, false)]
+    [InlineData(HandsHold.Nothing, true)]
+    [InlineData(HandsHold.Carbine, false)]
+    [InlineData(HandsHold.Torch, false)]
+    [InlineData(HandsHold.Tool, false)]
+    [InlineData(HandsHold.Load, true)]
+    public void HandsWithoutAWeaponAreEmptyOrHaveTheLoad(HandsHold told, bool none) =>
+        Assert.Equal(none, OtherKnown.Of(new Other(2, default, Hands: (byte)told), 0).HoldsNoWeapon);
 
     // The legs get both at once, so that they cannot be told the one without the other.
     [Fact]

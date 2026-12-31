@@ -3,6 +3,7 @@ using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -24,7 +25,7 @@ public static partial class GuiMatch
     public const int BesideCm = 2 * Perceiving.NearCm;
 
     /// <summary>The keys that no card names.</summary>
-    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), (GuiNow.PaceKey, "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
+    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("Mouse", "Left: look round. Right: turn. Click: aim or choose"), ("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), (GuiNow.PaceKey, "Jog or walk"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("T", "Ask your comrade to come along, or to stay"), ("V", "Look over the shoulder; hold for the other"), ("F3", "The old screen")];
 
     /// <summary>What the screen needs, from what the client knows.</summary>
     /// <param name="sees">What the client knows.</param>
@@ -99,9 +100,12 @@ public static partial class GuiMatch
             Clock = sees.Clock,
             ComradeSays = sees.ComradeSays,
             AlarmSounds = sees.Job?.Alarm ?? false,
+            Marked = sees.Marked,
+            MarkedIsInReach = IsInReach(sees, sees.Marked),
             Conditions = Conditions.Of(sees.Night, sees.Weather),
             Word = sees.Word,
             KeysElsewhere = sees.KeysElsewhere,
+            IsHeard = sees.IsHeard,
             E = sees.E,
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
@@ -114,7 +118,7 @@ public static partial class GuiMatch
         };
     }
 
-    /// <summary>The nearest thing within reach of a hand, or null; a backpack that somebody left is no thing to pick up (<see cref="BackpackOf"/>).</summary>
+    /// <summary>The marked thing within reach of a hand, else the nearest, or null; a backpack that somebody left is no thing to pick up (<see cref="BackpackOf"/>).</summary>
     /// <param name="sees">What the client knows.</param>
     public static (int Id, CrateRecipe Recipe)? ThingNear(ClientSees sees)
     {
@@ -123,17 +127,17 @@ public static partial class GuiMatch
         return id == 0 || Backpacks.Is(id) ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
     }
 
-    private static int NearestThing(ClientSees sees) => ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
+    private static int NearestThing(ClientSees sees) => MarkedThing(sees) ?? ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
 
     /// <summary>
     /// The player within reach whose step at the silo can need a tool that lies in the bag, and the tool; null when nobody would
-    /// want one. A tool that they are seen to have in the hands they need not. What lies in their bag no one tells: the tool is offered then too.
+    /// want one, and never him who keeps watch, who takes nothing. A tool that they are seen to have in the hands they need not. What lies in their bag no one tells: the tool is offered then too.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     public static (OtherSeen To, ThingCarried Thing)? ToGive(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var id = ThingPick.NearestPlayer(sees.Others.Where(o => o.Place != 0).Select(o => (o.Id, o.XCm, o.ZCm)), sees.XCm, sees.ZCm);
+        var id = ThingPick.NearestPlayer(sees.Others.Where(o => o.Place is not (0 or Watch.Place)).Select(o => (o.Id, o.XCm, o.ZCm)), sees.XCm, sees.ZCm);
         return sees.Others.FirstOrDefault(o => o.Id == id) is { } to && Within(sees, to.XCm, to.ZCm, Cell.GiveReachCm)
             && WantedBy(to, sees.Job) is { } wanted && InBagOf(sees, wanted) is { } thing ? (to, thing) : null;
     }
@@ -239,30 +243,36 @@ public static partial class GuiMatch
     private static bool IsBurst(ClientSees sees, Target? target) =>
         sees.Fight is not null && sees.Word?.Kind != WordKind.Silent && (target is not null || sees.Carried.All(c => c.Place != GearPlace.Tool));
 
-    // The tool's own, or the shot: in a fight the burst, else the aimed shot while someone is marked and 1 answers nothing. Today neither needs a weapon.
+    // The tool's own, or the shot: in a fight the weapon's two, else the aimed shot while someone is marked and 1 answers nothing. Today neither needs a weapon.
     private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, bool burst, Target? target)
     {
         if (burst)
         {
-            var fight = sees.Fight!;
-            var cools = (int)Math.Ceiling(fight.SecondsLeft(FightAbility.ControlledBurst, sees.NowMs));
-            return [GuiWords.ControlledBurst(NotBefore(sees, cools), GuiWords.HarmOf(fight.Figures.Abilities[FightAbility.ControlledBurst], fight.Figures))];
+            var (fight, figures) = (sees.Fight!, sees.Fight!.Figures);
+            var one = GuiWords.ControlledBurst(NotBefore(sees, Cools(FightAbility.ControlledBurst)), GuiWords.HarmOf(figures.Abilities[FightAbility.ControlledBurst], figures)) with { HandsBusy = sees.HandsBusy };
+            return figures.Of(FightAbility.CoveringFire) is not { } cover ? [one]
+                : [one, GuiWords.CoveringFire(NotBeforeBack(sees, Cools(FightAbility.CoveringFire)), cover.OnlyWalksTurns * TurnClock.TurnMilliseconds / 1_000.0, GuiWords.HarmOf(cover, figures)) with { HandsBusy = sees.HandsBusy }];
+
+            int Cools(FightAbility ability) => (int)Math.Ceiling(fight.SecondsLeft(ability, sees.NowMs));
         }
 
         if (target is not null && sees.Fight is null)
         {
             var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
             var cools = GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0);
-            return [GuiWords.AimedShot(NotBefore(sees, cools))];
+            return [GuiWords.AimedShot(NotBefore(sees, cools)) with { HandsBusy = sees.HandsBusy }];
         }
 
         return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];
     }
 
-    // Nor before one who has just come back may shoot, nor just after 1 was pressed for a countdown.
+    // Nor before one who has just come back may shoot.
+    private static int NotBeforeBack(ClientSees sees, int cools) => Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
+
+    // Nor, for 1, just after it was pressed for a countdown.
     private static int NotBefore(ClientSees sees, int cools)
     {
-        cools = Math.Max(cools, sees.Leaving?.ReadyInSeconds ?? 0);
+        cools = NotBeforeBack(sees, cools);
         return sees.NowMs - sees.OneSpentAtMs < NumberKeys.AfterCountdownMs ? Math.Max(1, cools) : cools;
     }
 
@@ -412,12 +422,22 @@ public static partial class GuiMatch
     // Nobody aims farther than a mark reaches: what is still told of somebody left behind far away is old.
     private static AimedAt? AimedAtOf(ClientSees sees)
     {
-        var strongest = Aiming(sees).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
+        var takes = TakesAim(sees);
+        var strongest = takes ?? Aiming(sees).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
         return strongest is null ? null
             : new(strongest.AimPercent, sees.Helmet != HelmetKind.Sensor ? null : (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)))
             {
                 Rests = !sees.AimWarningStands,
+                TakesAim = takes is { TakesAimSeconds: { } left } ? (takes.Place, left) : null,
             };
+    }
+
+    /// <summary>Whoever takes aim at the player for a heavy shot, and of several the one whose shot goes first; null for nobody. That is told of itself, and not by the helmet's warning.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static OtherSeen? TakesAim(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return sees.Others.Where(o => o is { TakesAimSeconds: not null, LiesDown: false }).OrderBy(o => o.TakesAimSeconds).ThenBy(o => o.Place).FirstOrDefault();
     }
 
     /// <summary>Those who aim at the player now, as the helmet warns of them.</summary>

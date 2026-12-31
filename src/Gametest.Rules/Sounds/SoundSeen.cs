@@ -93,6 +93,13 @@ public readonly record struct HitSeen(int Id, FightHeft Heft, bool OnBody, bool 
 /// <param name="LateMs">When it has just changed, in how long what changed it lands, in milliseconds (<see cref="FightHeard"/>).</param>
 public readonly record struct BodySeen(int Id, BodyState Body, SoundPlace? Place = null, double LateMs = 0);
 
+/// <summary>Somebody who takes aim for a heavy shot now.</summary>
+/// <param name="Id">The player's id.</param>
+/// <param name="Place">Where; null for this player.</param>
+/// <param name="Share">How much of the aim has gone, from 0 to 1: at 1 the shot is to go.</param>
+/// <param name="AtYou">Whether it is at this player.</param>
+public readonly record struct AimSeen(int Id, SoundPlace? Place, double Share, bool AtYou = false);
+
 /// <summary>Another player as this one sees it.</summary>
 /// <param name="Id">The player's id.</param>
 /// <param name="Place">Where.</param>
@@ -220,11 +227,17 @@ public sealed record SoundSeen
     /// <summary>The newest shot this player is told of; its number is 0 when there was none.</summary>
     public ShotSeen Shot { get; init; }
 
-    /// <summary>The shots of others that this player sees fired in a fight, each for as long as it is shown. The own one is <see cref="Shot"/>, there too.</summary>
+    /// <summary>
+    /// The shots that this player sees fired in a fight, each for as long as it is shown: those of others, and an own heavy one, which goes
+    /// first when the server says so. An own light one is <see cref="Shot"/>, there too.
+    /// </summary>
     public IReadOnlyList<ShotSeen> Fires { get; init; } = [];
 
     /// <summary>The hits that land: on this player, and in a fight on whoever this player sees hit.</summary>
     public IReadOnlyList<HitSeen> Hits { get; init; } = [];
+
+    /// <summary>Those who take aim for a heavy shot in a fight, this player too.</summary>
+    public IReadOnlyList<AimSeen> Aims { get; init; } = [];
 
     /// <summary>How those who stand in a fight are, this player too; none where there is no fight.</summary>
     public IReadOnlyList<BodySeen> Bodies { get; init; } = [];
@@ -247,8 +260,20 @@ public sealed record SoundSeen
     /// <summary>Whether this window has the controls. One that shares the machine and has not plays only what is its own.</summary>
     public bool Controls { get; init; } = true;
 
+    /// <summary>Whether the window without the controls is the one that is heard, as if it had them (<see cref="HeardWindow"/>). It says nothing where there is only one.</summary>
+    public bool OtherHears { get; init; }
+
     /// <summary>Whether only the own sounds are played here: the other window plays the world.</summary>
-    public bool OwnOnly => Shares && !Controls;
+    public bool OwnOnly => Shares && Controls == OtherHears;
+
+    /// <summary>Whether nothing is played here, not even that: the other window plays all that is heard.</summary>
+    public bool IsSilent => Shares && Controls && OtherHears;
+
+    /// <summary>Whether this window is heard in place of the one with the controls, and as loud as that would be.</summary>
+    public bool IsHeard => Shares && !Controls && OtherHears;
+
+    /// <summary>Whether the other window plays what its own player does.</summary>
+    public bool OtherPlaysItsOwn => Shares && !OtherHears;
 
     /// <summary>The night and the weather as the rules have them.</summary>
     public ChannelPercents Conditions => Logic.Conditions.Of(DayClock.IsNight(DayMs), Weather);

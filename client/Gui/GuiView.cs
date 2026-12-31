@@ -5,7 +5,7 @@ namespace Gametest.Client.Gui;
 
 /// <summary>
 /// Draws what <see cref="GuiNow"/> says is on the screen, and nothing else. What is new comes and what is gone goes in
-/// less than a fifth of a second; what only changes its words changes at once. It takes no clicks and no keys.
+/// less than a fifth of a second; what only changes its words changes at once. It takes no clicks and no keys, and says only what is where.
 /// </summary>
 public partial class GuiView : Control
 {
@@ -14,7 +14,10 @@ public partial class GuiView : Control
 
     private IReadOnlyList<GuiItem> items = [];
     private Rect2 target;
+    private Rect2 marked;
     private BagPlaces? places;
+    private IReadOnlyList<GuiMark> laid = [];
+    private (string Says, Vector2 At)? pointed;
     private Control veil = null!;
     private BackBufferCopy world = null!;
     private Control shadow = null!;
@@ -23,7 +26,7 @@ public partial class GuiView : Control
     private Control shaped = null!;
     private Control marksLayer = null!;
     private Control ink = null!;
-    private Rect2 shadowOver;
+    private IReadOnlyList<Rect2> shadowOver = [];
     private StartNow? start;
     private bool moving;
 
@@ -79,14 +82,14 @@ public partial class GuiView : Control
         }
     }
 
+    /// <summary>The squares of the open bag have come, gone or moved.</summary>
+    internal event Action? SquaresMove;
+
     /// <summary>All that can be pointed at in the open bag, or null for nothing.</summary>
     internal BagPlaces? Places => places;
 
-    /// <summary>Where the pointer in the open bag was put, as near as it can be; null while it stands on the chosen one by itself.</summary>
-    internal Vector2? PointedAt { get; private set; }
-
-    /// <summary>Whether the pointer in the open bag holds the chosen thing.</summary>
-    internal bool Holds
+    /// <summary>What the pointer in the open bag is on, by <see cref="Spots"/>, or null for none of its places.</summary>
+    internal int? PointsAt
     {
         get;
         set
@@ -116,7 +119,7 @@ public partial class GuiView : Control
         marksAlone = new SubViewport { TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
         shape.AddChild(marksAlone);
         marksLayer = Layer(DrawMarksAlone, marksAlone);
-        shaped = Layer(() => shaped.DrawRect(new Rect2(shadowOver.Position / 2, shadowOver.Size / 2), GuiStyle.ShadowOf(1)), shape);
+        shaped = Layer(DrawShape, shape);
 
         veil = Layer(DrawVeil);
         world = new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Rect };
@@ -130,44 +133,44 @@ public partial class GuiView : Control
     /// <summary>Shows these items from now on. It may be called every frame: the same items cost nothing.</summary>
     /// <param name="now">The items, as <see cref="GuiNow.Of"/> gives them.</param>
     /// <param name="targetAt">Where the target is seen, in the view's pixels.</param>
-    public void Show(IReadOnlyList<GuiItem> now, Rect2 targetAt = default)
+    /// <param name="markedAt">Where the marked thing is seen.</param>
+    public void Show(IReadOnlyList<GuiItem> now, Rect2 targetAt = default, Rect2 markedAt = default)
     {
         ArgumentNullException.ThrowIfNull(now);
-        if (target == targetAt && Same(items, now))
+        if (target == targetAt && marked == markedAt && Same(items, now))
         {
             return;
         }
 
         items = now;
         target = targetAt;
+        marked = markedAt;
         Place();
-    }
-
-    /// <summary>Puts the pointer in the open bag somewhere; it stops at the edge of what can be pointed at.</summary>
-    /// <param name="at">Where, in the view's pixels, or null for on the chosen square, whichever that is.</param>
-    internal void Point(Vector2? at)
-    {
-        var put = at is { } place && places is not null ? GuiLayout.Reachable(places, place) : (Vector2?)null;
-        if (put != PointedAt)
-        {
-            PointedAt = put;
-            Place();
-        }
-    }
-
-    /// <summary>Moves the pointer from where it is seen; without squares there is none.</summary>
-    /// <param name="by">How far, in the view's pixels.</param>
-    internal void MovePointer(Vector2 by)
-    {
-        if ((PointedAt ?? Marks.OfType<ArrowMark>().FirstOrDefault(m => m.Part == GuiPart.Bag)?.Tip) is { } from)
-        {
-            Point(from + by);
-        }
     }
 
     /// <summary>What is at a place, by <see cref="Spots"/>, or null for nothing that can be pointed at.</summary>
     /// <param name="at">The place, in the view's pixels.</param>
     internal int? SlotAt(Vector2 at) => places?.SpotAt(at.X, at.Y);
+
+    /// <summary>Whether a place is on the open bag, on what is open beside it, or on the rows in its place.</summary>
+    /// <param name="at">The place, in the view's pixels.</param>
+    internal bool IsOnWindow(Vector2 at) => GuiLayout.IsOnWindow(places, Marks, at);
+
+    /// <summary>Shows what the pointer in the world is on, beside it. The rest is not laid out anew for it: the pointer moves in every picture.</summary>
+    /// <param name="says">The words, in one line or two; null for none.</param>
+    /// <param name="at">Where the pointer is, in the view's pixels.</param>
+    /// <returns>Whether the words are on the screen.</returns>
+    internal bool ShowPointed(string? says, Vector2 at)
+    {
+        (string Says, Vector2 At)? now = says is null ? null : (says, at.Round());
+        if (now != pointed)
+        {
+            pointed = now;
+            Put();
+        }
+
+        return Marks.Any(m => m.Part == GuiPart.Pointed);
+    }
 
     /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
     /// <param name="now">How far it has come.</param>
@@ -230,25 +233,31 @@ public partial class GuiView : Control
         }
 
         var before = places;
-        IReadOnlyList<GuiMark> marks;
         if (start is { } from)
         {
-            (marks, places) = (GuiLayout.OfStart(Size, from), null);
+            (laid, places) = (GuiLayout.OfStart(Size, from), null);
         }
         else
         {
-            (marks, places) = GuiLayout.Of(items, Size, target, FigureIsRight, PointedAt, Holds);
+            (laid, places) = GuiLayout.Of(items, Size, target, marked, FigureIsRight, PointsAt);
         }
 
-        if (PointedAt is { } at && places != before)
+        if (BagPlaces.HaveMoved(before, places))
         {
-            // The pointer goes along with the squares when what is said over them comes or goes, and is gone with them, and when what
-            // is open beside the bag opens or shuts: then every square is another.
-            PointedAt = places is null || before is null ? null : Followed(places, before, at);
-            Place();
+            SquaresMove?.Invoke();
+        }
+
+        Put();
+    }
+
+    private void Put()
+    {
+        if (ink is null || Size.X < 1 || Size.Y < 1)
+        {
             return;
         }
 
+        var marks = pointed is { } on && start is null ? [.. laid, .. GuiLayout.OfPointed(on.Says, on.At, Size, laid)] : laid;
         Leave(marks);
         foreach (var mark in marks)
         {
@@ -274,9 +283,7 @@ public partial class GuiView : Control
         }
     }
 
-    private static Vector2? Followed(BagPlaces now, BagPlaces before, Vector2 at) => now.Follow(before, at.X, at.Y) is var (x, y) ? new Vector2(x, y) : null;
-
-    // What is gone fades, but never through what comes in its place: then it is away before that is seen.
+    // What is gone fades, but never through what comes in its place: then it is away before that is seen. What the pointer was on goes at once.
     private void Leave(IReadOnlyList<GuiMark> marks)
     {
         var names = marks.Select(m => (m.Part, m.Name)).ToHashSet();
@@ -284,7 +291,7 @@ public partial class GuiView : Control
         foreach (var (key, mark) in shown.Where(s => !names.Contains(s.Key)).ToList())
         {
             mark.Wanted = false;
-            if (parts.Contains(key.Part) || marks.Any(m => m.Box.Intersects(mark.Mark.Box)))
+            if (key.Part == GuiPart.Pointed || parts.Contains(key.Part) || marks.Any(m => m.Box.Intersects(mark.Mark.Box)))
             {
                 shown.Remove(key);
             }
@@ -300,12 +307,14 @@ public partial class GuiView : Control
 
         var sizes = new GuiSizes(Size);
         var around = Seen().Where(HasShadow).Select(s => s.Mark.Box).ToList();
-        shadowOver = around.Count == 0
-            ? default
-            : around.Aggregate((a, b) => a.Merge(b)).Grow(sizes.ShadowReach).Intersection(new Rect2(Vector2.Zero, Size));
+        shadowOver =
+        [
+            .. ShadowGroups.Of([.. around.Select(b => (b.Position.X, b.Position.Y, b.Size.X, b.Size.Y))], sizes.ShadowReach, (Size.X, Size.Y))
+                .Select(g => new Rect2(g.Left, g.Top, g.Right - g.Left, g.Bottom - g.Top)),
+        ];
 
         // Only what the shadow looks at is copied for it.
-        world.Rect = shadowOver.Grow(sizes.ShadowLooksRound);
+        world.Rect = shadowOver.Count == 0 ? default : shadowOver.Aggregate((a, b) => a.Merge(b)).Grow(sizes.ShadowLooksRound);
         if (around.Count > 0)
         {
             marksAlone.Size = (Vector2I)Size.Round();
@@ -346,9 +355,18 @@ public partial class GuiView : Control
 
     private void DrawShadow()
     {
-        if (shadowOver.HasArea())
+        foreach (var over in shadowOver)
         {
-            shadow.DrawTextureRectRegion(shape.GetTexture(), shadowOver, new Rect2(shadowOver.Position / 2, shadowOver.Size / 2));
+            shadow.DrawTextureRectRegion(shape.GetTexture(), over, new Rect2(over.Position / 2, over.Size / 2));
+        }
+    }
+
+    // The shape is drawn half as large as the window.
+    private void DrawShape()
+    {
+        foreach (var over in shadowOver)
+        {
+            shaped.DrawRect(new Rect2(over.Position / 2, over.Size / 2), GuiStyle.ShadowOf(1));
         }
     }
 
@@ -393,8 +411,8 @@ public partial class GuiView : Control
     {
         var sizes = new GuiSizes(Size);
 
-        // The words last: a key's name stands on the key.
-        foreach (var it in Seen().OrderBy(s => s.Mark is WordsMark))
+        // The words last: a key's name stands on the key. A question lies over all of it, on its own ground.
+        foreach (var it in Seen().OrderBy(s => s.Mark.OnTop).ThenByDescending(s => s.Mark is VeilMark).ThenBy(s => s.Mark is WordsMark))
         {
             var alpha = Eased(it.Alpha) * (start?.Strength ?? 1);
             var colour = GuiStyle.Of(it.Mark.Tone, alpha);
@@ -408,6 +426,9 @@ public partial class GuiView : Control
                     break;
                 case LineMark line:
                     ink.DrawRect(line.Box, colour);
+                    break;
+                case VeilMark ground:
+                    ink.DrawRect(ground.Box, GuiStyle.Dark(GuiStyle.AsksVeil * alpha));
                     break;
                 case DotMark dot:
                     var radius = dot.Box.Size.X / 2;

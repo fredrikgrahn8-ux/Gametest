@@ -658,7 +658,7 @@ public sealed partial class Cell
         Dictionary<int, WorkLook> looks = [];
         foreach (var (playerId, member) in members)
         {
-            var heard = !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+            var heard = IsHeard(member);
             var wishes = member.Working && heard;
             var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
             var still = PaceOf(member) == Pace.Still;
@@ -1891,8 +1891,9 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to hand the crate <paramref name="thingId"/> it carries, or with 0 its first free one, to
     /// <paramref name="toPlayer"/>, another member of this cell within <see cref="GiveReachCm"/>. Returns the booking, or
-    /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), not free while
-    /// the ledger has yet to say what a receiver who joined holds, or too heavy or no slot for it at the receiver.
+    /// the refusal: not free, not yours, no one to give to (not a member here, itself, the one who keeps <see cref="Watch"/>, or
+    /// out of reach), not free while the ledger has yet to say what a receiver who joined holds, or too heavy or no slot for it at
+    /// the receiver.
     /// </summary>
     public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
     {
@@ -1907,7 +1908,7 @@ public sealed partial class Cell
             return ThingAction.Refused(refusal);
         }
 
-        if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
+        if (toPlayer == playerId || IsWatch(toPlayer) || !members.TryGetValue(toPlayer, out var receiver) || LiesDown(toPlayer, out _) || DistanceCm(member.State, receiver.State) > GiveReachCm)
         {
             return ThingAction.Refused(ThingRefusal.NoOneToGive);
         }
@@ -2262,7 +2263,7 @@ public sealed partial class Cell
         dayIsSet = true;
     }
 
-    /// <summary>Each own player and its latest state, by id.</summary>
+    /// <summary>Each own player and its latest state, by id, with the one who keeps <see cref="Watch"/>; without him they are <see cref="Steered"/>.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
     /// <summary>
@@ -2392,8 +2393,14 @@ public sealed partial class Cell
             heardFromStart.Add(playerId);
         }
 
+        var hasWorked = HoldsTheWork(member);
         member.Take(message.State, message.Turn, credited);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
+        if (HoldsTheWork(member))
+        {
+            HasPutItsHandsTo(playerId, member, anew: !hasWorked);
+        }
+
         member.HearPress(message.Press);
         StaysIfItMoves(member);
         return UpdateResult.Updated;
@@ -2672,13 +2679,15 @@ public sealed partial class Cell
     /// This narrows the loss and does not cure it: a hand-over already released, or held for an accepted report
     /// (through Stale verdicts too), when its target freezes is still sent and still lost the same way. The cure is
     /// for the gateway to re-home a hand-over in flight to a server it moves away from at a replacement.
+    /// The one who keeps <see cref="Watch"/> is never among them: he stays with the server that owns his first post.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Owner)> Leavers(Partition partition, int server, uint turn) =>
         [.. Outside(partition, server).Where(l => Hears(l.Owner, turn))];
 
     /// <summary>
     /// The members kept back at <paramref name="turn"/>: each stands in the cells of a silent server, by
-    /// <paramref name="partition"/> with the inertia band, and is not handed over (<see cref="Leavers"/>).
+    /// <paramref name="partition"/> with the inertia band, and is not handed over (<see cref="Leavers"/>). Never the one who keeps
+    /// <see cref="Watch"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Owner)> KeptBack(Partition partition, int server, uint turn) =>
         [.. Outside(partition, server).Where(l => !Hears(l.Owner, turn))];
@@ -2687,6 +2696,7 @@ public sealed partial class Cell
     {
         ArgumentNullException.ThrowIfNull(partition);
         return members
+            .Where(m => !IsWatch(m.Key))
             .Select(m => (PlayerId: m.Key, Owner: partition.OwnerWithInertia(server, m.Value.State.XCm, m.Value.State.ZCm)))
             .Where(l => l.Owner != server);
     }
@@ -2782,12 +2792,12 @@ public sealed partial class Cell
     /// <summary>
     /// Every member, in id order, as <see cref="Release"/> would hand it over, but changing nothing: no charge is released
     /// and no bridge is made. The carried ids are a copy; <see cref="HandOver.ChargesWh"/> and
-    /// <see cref="HandOver.DrawnWh"/> are empty, for the charge is the ledger's.
+    /// <see cref="HandOver.DrawnWh"/> are empty, for the charge is the ledger's. The one who keeps <see cref="Watch"/> is not saved.
     /// </summary>
-    public IReadOnlyList<HandOver> Saves() => [.. members.Select(m => SaveOf(m.Key, m.Value))];
+    public IReadOnlyList<HandOver> Saves() => [.. members.Where(m => !IsWatch(m.Key)).Select(m => SaveOf(m.Key, m.Value))];
 
-    /// <summary>One member as <see cref="Saves"/> has it; null for a player that is not a member.</summary>
-    public HandOver? SaveOf(int playerId) => members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
+    /// <summary>One member as <see cref="Saves"/> has it; null for one that is not a member, or not saved.</summary>
+    public HandOver? SaveOf(int playerId) => !IsWatch(playerId) && members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
 
     private HandOver SaveOf(int playerId, Member member) =>
         new(
@@ -2880,7 +2890,7 @@ public sealed partial class Cell
             State = message.State,
             LastTurn = message.Turn,
             Wait = null,
-            Fight = fight with { PutBack = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null },
+            Fight = fight with { PutBack = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null, HasWorked = fight.HasWorked || WorksAt(message.Working, message.State) },
         };
         return UpdateResult.Updated;
     }
@@ -2911,7 +2921,7 @@ public sealed partial class Cell
         }
 
         bridges[handOver.PlayerId] = bridge with { HandedOver = bridge.State, Fight = bridge.Fight with { IsSent = true } };
-        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn, Fight = handOver.Fight is { } fight ? fight with { PutBack = bridge.Fight.PutBack } : null };
+        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn, Fight = handOver.Fight is { } fight ? fight with { PutBack = bridge.Fight.PutBack, HasWorked = bridge.Fight.HasWorked } : null };
     }
 
     /// <summary>
@@ -2920,7 +2930,7 @@ public sealed partial class Cell
     /// that it has not been told of there.
     /// </summary>
     /// <param name="handOver">The player.</param>
-    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run. An aim is let go of, at no cost.</param>
+    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, but for the one who keeps <see cref="Watch"/>, and its lock begins anew in the next run. An aim is let go of, at no cost.</param>
     public void Adopt(HandOver handOver, bool again = false)
     {
         ArgumentNullException.ThrowIfNull(handOver);
@@ -2944,7 +2954,7 @@ public sealed partial class Cell
         member.SetFall(handOver);
         member.TakeSees(handOver.Sees);
         member.SetLeaving(handOver);
-        var he = handOver.Fight?.ToFighterSaved();
+        var he = handOver.Fight?.ToFighterSaved() is { } fighter ? WithoutAnOldMark(fighter, fighter.Reckoned, again) : null;
         Add(handOver.PlayerId, member, again && he is not null ? he with { Lock = 0 } : he);
         if (again && he is not null)
         {
@@ -3095,7 +3105,8 @@ public sealed partial class Cell
     /// </para>
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good; where one who is
     /// down gets up again also one whose target is down, on whichever cell server it fell. In a trial those who have lain their
-    /// time stand up before anything is sent, and when the last fall is long enough ago all are whole.
+    /// time stand up before anything is sent, and when the last fall is long enough ago all are whole. What is made for one who keeps
+    /// <see cref="Watch"/> is not returned: it is in <see cref="WatchSees"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -3159,7 +3170,7 @@ public sealed partial class Cell
             member.Outgoing = null;
         }
 
-        return states;
+        return KeepsWhatHeSees(states);
     }
 
     /// <summary>
@@ -3180,7 +3191,8 @@ public sealed partial class Cell
     /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>), and in
     /// one with the distress signal (<see cref="HasDistress"/>) or a trial (<see cref="Trial"/>) none at anyone who
-    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>). In a world with a <see cref="Fight"/> none at
+    /// is down. Nor by one who has just come back (<see cref="IsJustBack(int)"/>), nor from hands that are at work
+    /// (<see cref="HandsAreBusy"/>). In a world with a <see cref="Fight"/> none at
     /// all: there one presses (<see cref="Press"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
@@ -3191,7 +3203,7 @@ public sealed partial class Cell
         }
 
         Stays(shooterId);
-        if (BarredFromShooting(shooterId))
+        if (BarredFromShooting(shooterId) || HandsAreBusy(shooterId))
         {
             return null;
         }
@@ -3334,21 +3346,32 @@ public sealed partial class Cell
     /// within range that the marker perceives (without a signature there is nothing to mark). In a world with the distress
     /// signal (<see cref="HasDistress"/>), and in a trial (<see cref="Trial"/>), whoever is down is passed over; in one with a
     /// <see cref="Fight"/> whoever is down or in town.
+    /// With <paramref name="whom"/> it is that player or nobody, under the same conditions, but that whoever is shown to the
+    /// marker counts as perceived, also one who is shown only for aiming at it; it takes the place of another
+    /// that the member has a lock on, and the one it has a lock on already keeps it.
     /// </summary>
     /// <param name="markerId">Who marks.</param>
     /// <param name="turn">The turn it is asked in. In a fight the lock is 0 in that turn and grows from the next, however long ago the last turn was.</param>
-    public int? Mark(int markerId, uint turn)
+    /// <param name="whom">Whom; 0 for the nearest.</param>
+    /// <returns>The target's id, or null when nothing changed.</returns>
+    public int? Mark(int markerId, uint turn, int whom = 0)
     {
-        if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId) || marker.Condition.Body == BodyState.Downed)
+        if (!members.TryGetValue(markerId, out var marker) || marker.Condition.Body == BodyState.Downed)
+        {
+            return null;
+        }
+
+        if (locks.TryGetValue(markerId, out var held) && (whom == 0 || whom == held.Target))
         {
             return null;
         }
 
         var inRange = Seen()
             .Where(o => o.PlayerId != markerId && !IsOutOfAim(o) && !IsOutOfTheFight(o))
-            .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
-            .Where(o => SensorLock.InMarkRange(o.Distance))
-            .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
+            .Where(o => whom == 0 || o.PlayerId == whom)
+            .Where(o => SensorLock.InMarkRange(DistanceCm(marker.State, o.State)))
+            .Where(o => whom == 0 ? IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId) : Perceived(markerId, marker, [o], inShot: null).Any())
+            .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
             .ToList();
         if (inRange.Count == 0)
         {
@@ -3427,9 +3450,9 @@ public sealed partial class Cell
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
-    // Perceiving.NearCm now; always the other it holds a mark on and an other whose lock on it warns it; and one it saw go
-    // down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
-    // have them marked.
+    // Perceiving.NearCm now; always the other it holds a mark on, an other whose lock on it warns it and one whose heavy shot is
+    // about to hit it; and one it saw go down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees
+    // them, and does not only hear them or have them marked.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen, int[]? inShot)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
@@ -3462,9 +3485,10 @@ public sealed partial class Cell
                 HeardBy = 0,
             };
             var isSeen = SeesFallen(receiver, o);
+            var isAimedAt = !isSeen && IsAimedAt(receiver, shown);
             if (!isSeen)
             {
-                if (!shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
+                if (!isAimedAt && !shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
                 {
                     continue;
                 }
@@ -3477,7 +3501,9 @@ public sealed partial class Cell
                 receiver.SeesOneInShot(inShot[i]);
             }
 
-            yield return isSeen ? shown : NotSeen(shown);
+            yield return isSeen ? shown
+                : isAimedAt ? NotSeen(shown) with { AimGoesAt = shown.AimGoesAt, AimsAtYou = true }
+                : NotSeen(shown);
         }
     }
 
@@ -3602,7 +3628,7 @@ public sealed partial class Cell
                 Hands: b.Value.Hands,
                 Strolls: b.Value.Strolls,
                 Leaves: b.Value.Leaves,
-                LockTarget: b.Value.Fight.AimsAt,
+                LockTarget: b.Value.Fight.Marked,
                 AimGoesAt: b.Value.Fight.AimGoesAt)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
@@ -3946,9 +3972,13 @@ public sealed partial class Cell
         /// <summary>Where it stood when the aim it takes began; null without one.</summary>
         public State? AimBeganAt { get; set; }
 
+        /// <summary>Whether it has come here with an aim, and the fight has not been run since.</summary>
+        public bool HasBroughtAim { get; set; }
+
         /// <summary>It has come here with an aim that began on another server. A step it took on its way is one of the turn that comes.</summary>
         public void BringsAim(State began)
         {
+            HasBroughtAim = true;
             AimBeganAt = began;
             if (DistanceCm(began, State) > AimHoldsWithinCm)
             {

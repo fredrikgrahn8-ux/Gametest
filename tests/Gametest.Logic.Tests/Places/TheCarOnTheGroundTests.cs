@@ -1,3 +1,4 @@
+using Gametest.Logic.Fights.Opponent;
 using Gametest.Logic.Places;
 using Xunit.Abstractions;
 
@@ -17,6 +18,12 @@ public class TheCarOnTheGroundTests(ITestOutputHelper output)
 
     // The boxes are drawn sunk 100 cm, so that no gap shows under one.
     private const int DeepestCornerCm = 90;
+
+    // A jog, the fastest he goes: 5 m a second in one of a client's 15 turns a second.
+    private const int JogStepCm = 34;
+    private const int ClientTurnsPerSecond = 15;
+
+    private static readonly bool[] BothWays = [false, true];
 
     private static readonly FightPlace Car = TheCar.Place;
     private static readonly Ground Land = Ground.SmallWorld;
@@ -93,6 +100,82 @@ public class TheCarOnTheGroundTests(ITestOutputHelper output)
 
         Assert.DoesNotContain(inside.Concat(ways), spot => !Land.Passable(spot.XCm, spot.ZCm));
     }
+
+    [Fact]
+    public void NoLegOfTheWatchIsBlocked()
+    {
+        var obstacles = Car.Things.Select(t => t.Solid.On).ToList();
+        var faults =
+            from leg in Enumerable.Range(0, TheCar.Watch.Corners.Count)
+            from back in BothWays
+            from step in StepsAlong(leg, back)
+            let verdict = StepCheck.Check(
+                Land, step.From.XCm, step.From.ZCm, step.To.XCm, step.To.ZCm, 1, ClientTurnsPerSecond, FootSpeeds.WalkCmPerSecond, obstacles)
+            where verdict != StepVerdict.Taken
+            select $"leg {leg}{(back ? " back" : "")}, {step.From} to {step.To}: {verdict}";
+        Assert.Empty(faults);
+    }
+
+    [Fact]
+    public void TheWatchKeepsWithinTheCar()
+    {
+        var watch = TheCar.Watch;
+        Assert.Equal((Car.XCm, Car.ZCm), (watch.MiddleXCm, watch.MiddleZCm));
+        Assert.Equal(8, watch.Corners.Count);
+        Assert.All(watch.Corners, corner => Assert.InRange(Math.Sqrt(Square(corner.XCm - Car.XCm) + Square(corner.ZCm - Car.ZCm)), 0, 2_400));
+
+        foreach (var leg in Enumerable.Range(0, watch.Corners.Count))
+        {
+            var spots = SpotsAlong(leg, everyCm: 1, back: false);
+            var (nearestCm, name) = spots.SelectMany(spot => Car.Things.Select(t => (Cm: AwayCm(t.Solid.On, spot), t.Name))).Min();
+            var (rise, at) = spots.Select(spot => (Rise: RiseCm(spot), spot)).Max();
+            output.WriteLine($"leg {leg}: {spots.Count - 1} cm, nearest {name} at {nearestCm:0} cm, "
+                + $"steepest {rise} cm in {Ground.SlopeRunCm} at ({at.XCm - Car.XCm}, {at.ZCm - Car.ZCm})");
+            Assert.True(nearestCm >= 100, $"leg {leg}: {name} at {nearestCm:0} cm");
+        }
+    }
+
+    // One leg from end to end in steps of a jog, the last of them as short as it has to be.
+    private static IEnumerable<((int XCm, int ZCm) From, (int XCm, int ZCm) To)> StepsAlong(int leg, bool back)
+    {
+        var spots = SpotsAlong(leg, JogStepCm, back);
+        return spots.Zip(spots.Skip(1));
+    }
+
+    private static List<(int XCm, int ZCm)> SpotsAlong(int leg, int everyCm, bool back)
+    {
+        var watch = TheCar.Watch;
+        var (from, to) = (new RoundSpot(leg, 0), new RoundSpot((leg + 1) % watch.Corners.Count, 0));
+        if (back)
+        {
+            (from, to) = (to, from);
+        }
+
+        var spots = new List<(int XCm, int ZCm)> { RoundWalk.At(watch, from) };
+        for (var spot = from; spot != to;)
+        {
+            var next = RoundWalk.Step(watch, spot, everyCm, back, stopsAtPosts: false);
+            var pastTheEnd = back ? next.Leg != leg : next.Leg == to.Leg;
+            spot = pastTheEnd ? to : next;
+            spots.Add(RoundWalk.At(watch, spot));
+        }
+
+        return spots;
+    }
+
+    // The larger of the two rises that the walking rule asks about.
+    private static int RiseCm((int XCm, int ZCm) spot)
+    {
+        var here = Land.HeightCm(spot.XCm, spot.ZCm);
+        return Math.Max(
+            Math.Abs(Land.HeightCm(spot.XCm + Ground.SlopeRunCm, spot.ZCm) - here),
+            Math.Abs(Land.HeightCm(spot.XCm, spot.ZCm + Ground.SlopeRunCm) - here));
+    }
+
+    private static double AwayCm(Obstacle box, (int XCm, int ZCm) spot) =>
+        Math.Sqrt(Square(spot.XCm - Math.Clamp(spot.XCm, box.MinXCm, box.MaxXCm)) + Square(spot.ZCm - Math.Clamp(spot.ZCm, box.MinZCm, box.MaxZCm)));
+
+    private static double Square(double cm) => cm * cm;
 
     // A sentence for each way that one who stands at the thing is not seen over it, with the thing's name and the share that is seen.
     // The top of him is asked for from the lower of the two cameras: what it sees, the higher one sees too.

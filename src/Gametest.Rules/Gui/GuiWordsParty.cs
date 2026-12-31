@@ -93,7 +93,12 @@ public static partial class GuiWords
 
     /// <summary>How they come here.</summary>
     /// <param name="handsOver">Whether the windows can hand them over with a key.</param>
-    public static string KeysElsewhereWhy(bool handsOver) => handsOver ? "Press [F1] in the other window, or click." : "Click here.";
+    /// <param name="isHeard">Whether this window is the one that is heard all the same, which is turned off where the keys are.</param>
+    public static string KeysElsewhereWhy(bool handsOver, bool isHeard = false) =>
+        (handsOver ? "Press [F1] in the other window, or click." : "Click here.") + (isHeard ? " This window is heard. [N] in the other window turns that off." : string.Empty);
+
+    /// <summary>The same in few words, for one who knows them, while this window is the one that is heard: where the keys are, and where the sound. In one line, for two cover too much of a small window.</summary>
+    public const string KeysThereSoundHere = "Keys there: [F1], sound here: [N] there.";
 
     /// <summary>The number of a <see cref="WordKind.Lost"/> when there never was a connection.</summary>
     public const int NeverAnswered = 1;
@@ -167,6 +172,17 @@ public static partial class GuiWords
         _ => null,
     };
 
+    /// <summary>A heavy hit holds the player to the walk.</summary>
+    public const string OnlyWalks = "you can only walk";
+
+    /// <summary>"Player 1 takes aim": for a heavy shot at the player, which goes in a second or so.</summary>
+    /// <param name="place">Whose, 0 when it is not known.</param>
+    public static string TakesAim(byte place) => NameFirst(place) + " takes aim";
+
+    /// <summary>"1.0 s", for what is over in a moment.</summary>
+    /// <param name="seconds">The seconds left.</param>
+    public static string Tenths(double seconds) => Text($"{seconds:0.0} s");
+
     /// <summary>The danger that one who is hurt is still told of.</summary>
     public const string OneMoreHit = "one more hit downs you";
 
@@ -206,6 +222,10 @@ public static partial class GuiWords
     {
         FightRefusal.Runs => "Not while you run",
         FightRefusal.NobodyMarked => "Nobody is marked",
+        FightRefusal.HandsBusy => "Not while you work",
+        FightRefusal.Moves => "Stand still to aim",
+        FightRefusal.Broke => "You moved",
+        FightRefusal.Stopped => "No clear shot",
         _ => null,
     };
 

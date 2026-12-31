@@ -126,6 +126,9 @@ internal static class GuiStyle
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
 
+    /// <summary>How much of the open bag the question over it takes away.</summary>
+    public const float AsksVeil = 0.92f;
+
     /// <summary>How strong the outline of a dimmed key is; its name is as strong as other dimmed words.</summary>
     public const float DimmedOutline = 0.6f;
 
@@ -442,6 +445,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>An arrow's length, and its width at the foot; it is as high as the words beside it.</summary>
     public Vector2 Arrow => new(Px(18), Px(24));
+
+    /// <summary>The dark edge round the pointer, which is seen on snow by it.</summary>
+    public float PointerEdge => Math.Max(2, Px(2));
 
     /// <summary>The thickness of a countdown's line.</summary>
     public float UrgentLine => Math.Max(3, Px(5));

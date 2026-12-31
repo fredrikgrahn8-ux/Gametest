@@ -105,6 +105,7 @@ still "to them" | Player # took the order, and is paid. The counter pays you.
 how | Press [E] again to deliver to it.
 still "F3 says what" | Press [F#] to read what.
 still "F3 says why" | Press [F#] to read why.
+gone "the same stands in its place in few words: where the keys are, and where the sound" | Press [F1] in the other window, or click. This window is heard. [N] in the other window turns that off.
 still "starts it over" | Press [K] again to take it over: it starts over.
 how | Press [K] to try again later.
 how | Press a number. [E] closes it.
@@ -160,6 +161,7 @@ how | You go on working here while you play in the other window. Click here to s
 still "no room for the rest" | You have no room for the rest.
 still "no room for the rest" | You have no room, and only two things go with you.
 how | Your aim at Player #. This is the share of full damage your shot does, not the chance to hit.
+how | Your aim at the salvager. This is the share of full damage your shot does, not the chance to hit.
 how | Your alarm gives you away, for up to # s. A hill hides it only from buoys farther than # m.
 still "your backpack stays here" | Your backpack stays here, with your tools and ore.
 still "sell ore at the counter" | Your ore can be sold at the counter.

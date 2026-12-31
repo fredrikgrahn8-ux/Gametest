@@ -87,14 +87,100 @@ public class ShotsShownTests
         shots.Take(Told(102, Shot(Him, 3, ago: 2), Shot(Him, 3, ago: 2)), Me, 220);
         Assert.Single(shots.Now(220));
 
-        // Another turn, another target and another shooter are other shots.
+        // Another turn and another shooter are other shots. Nobody fires twice in a turn, so another target is none.
         shots.Take(Told(102, Shot(Him, 3, ago: 1), Shot(Him, 4, ago: 2), Shot(5, 3, ago: 2)), Me, 230);
-        Assert.Equal(4, shots.Now(230).Count);
+        Assert.Equal([(Him, 3), (Him, 3), (5, 3)], shots.Now(230).Select(s => (s.Shooter, s.Target)));
 
         // The own is told twice as well, and its heft is shown once.
         shots.Take(Told(110, Shot(Me, Him)), Me, 1_500);
         shots.Take(Told(111, Shot(Me, Him, ago: 1)), Me, 1_600);
         Assert.Single(shots.Now(1_600));
+    }
+
+    // Told by one who names the target and by one who does not. What the first has begun goes on, and what it lacked it gets.
+    [Fact]
+    public void TheSameShotFromTwoServersIsShownOnce()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(100, Shot(Him, 3)), Me, 1_000);
+        shots.Take(Told(101, Shot(Him, 0, FightHeft.None, ago: 1)), Me, 1_100);
+        Assert.Equal([(Him, 3, 1_000, true, FightHeft.Hit)], Seen(shots, 1_100));
+
+        // The poorer first: the rounds that are left have somebody to go to, and what it did is seen as the third lands.
+        shots.Take(Told(120, Shot(Him, 0, FightHeft.None)), Me, 3_000);
+        var number = Assert.Single(shots.Now(3_000)).Number;
+        shots.Take(Told(121, Shot(Him, 3, FightHeft.Graze, ago: 1)), Me, 3_100);
+        Assert.Equal([(Him, 3, 3_000, true, null)], Seen(shots, 3_000 + ShotsShown.LandsMs - 1));
+        Assert.Equal(number, shots.Now(3_100)[0].Number);
+        Assert.Equal([(Him, 3, 3_000, true, null), (Him, 3, 3_000 + ShotsShown.LandsMs, false, FightHeft.Graze)], Seen(shots, 3_000 + ShotsShown.LandsMs));
+
+        // And no more of it, however often it is told again.
+        shots.Take(Told(122, Shot(Him, 3, FightHeft.Graze, ago: 2), Shot(Him, 0, FightHeft.None, ago: 2)), Me, 3_230);
+        Assert.Equal(2, shots.Now(3_230).Count);
+
+        // When the third has landed already, it is seen at once.
+        shots.Take(Told(140, Shot(Him, 0, FightHeft.None, ability: Long)), Me, 5_000);
+        shots.Take(Told(143, Shot(Him, Me, FightHeft.Bite, ago: 3, ability: Long)), Me, 5_300);
+        Assert.Equal([(Him, Me, 5_000, true, null), (Him, Me, 5_300, false, FightHeft.Bite)], Seen(shots, 5_300));
+        Assert.Equal(Me, shots.FiresLongAt(Him, 5_300));
+
+        // One that did nothing gets its target and no more.
+        shots.Take(Told(160, Shot(Him, 0, FightHeft.None)), Me, 7_000);
+        shots.Take(Told(161, Shot(Him, 3, FightHeft.None, ago: 1)), Me, 7_050);
+        Assert.Equal([(Him, 3, 7_000, true, null)], Seen(shots, 7_500));
+    }
+
+    // Whom it was fired at this client does not see: no line, and nothing of what it did, whatever is said.
+    [Fact]
+    public void AShotWithNoTargetIsAFlashAndNoLine()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(100, Shot(Him, 0, FightHeft.None), Shot(4, 0), Shot(5, 0, FightHeft.None, ability: Long)), Me, 500);
+        Assert.Equal([(Him, 0, 500, true, null), (4, 0, 500, true, null), (5, 0, 500, true, null)], Seen(shots, 500));
+
+        // It is drawn as near as the one who fires is, and he who fires a long one stands as he aimed, at nobody that is known.
+        var drawn = ShotsShown.Drawn(shots.Now(500), 500, Me, id => 10 - id, id => id == 0 ? null : 1, _ => false);
+        Assert.Equal([5, 4, Him], drawn.Select(s => s.Shooter));
+        Assert.Equal((true, false), ShotWay.Round(20, hasMuzzle: true, hasTarget: false));
+        Assert.Equal(0, shots.FiresLongAt(5, 500));
+
+        // Neither of the two is nothing at all.
+        shots.Take(Told(101, Shot(0, 0)), Me, 600);
+        Assert.Equal(3, shots.Now(600).Count);
+
+        // The picture asks each round anew whom it goes to, and draws no line to nobody.
+        var view = ClientProject.RepoFile("client", "ShotView.cs");
+        Assert.Contains("if (stage.Chest(shot.Target) is not { } chest)\n        {\n            return new(from, null, null);", view, StringComparison.Ordinal);
+        Assert.Contains("ShotWay.Round(since, hasMuzzle: true, way.To is not null)", view, StringComparison.Ordinal);
+    }
+
+    // Told so late that nothing of it would be seen any more, had it been told in time.
+    [Theory]
+    [InlineData(10, 1)]
+    [InlineData(11, 0)]
+    [InlineData(255, 0)]
+    public void AShotOlderThanItsPictureIsNotShown(byte ago, int shown)
+    {
+        Assert.Equal(10 * TurnClock.TurnMilliseconds, ShotsShown.ShownMs);
+        var shots = new ShotsShown();
+        shots.Take(Told(300, Shot(Him, 3, FightHeft.Bite, ago), Shot(4, 3, FightHeft.None, ago, Long), Shot(5, 0, FightHeft.None, ago)), Me, 1_000);
+        Assert.Equal(3 * shown, shots.Now(1_000).Count);
+
+        // Nor what it did, to one who does not see who fired it, or who fired it himself.
+        shots.Take(Told(300, Shot(0, Me, FightHeft.Bite, ago)), Me, 3_000);
+        Assert.Equal(shown, shots.Now(3_000).Count);
+        shots.Take(Told(300, Shot(Me, Him, FightHeft.Bite, ago)), Me, 5_000);
+        Assert.Equal(shown, shots.Now(5_000 + ShotsShown.WaitMs).Count);
+
+        // It is not taken for what came of the next.
+        shots.Own(Went(1), Me, Him, 7_000);
+        shots.Take(Told(299, Shot(Me, Him, FightHeft.Bite, ago)), Me, 7_100);
+        Assert.Equal(1 + shown, shots.Now(7_000 + ShotsShown.LandsMs).Count);
+
+        // Nor does the other server's word make it new.
+        shots.Take(Told(400, Shot(Him, 0, FightHeft.None, 9)), Me, 9_000);
+        shots.Take(Told(391 + (uint)ago, Shot(Him, 3, FightHeft.Hit, ago)), Me, 9_300);
+        Assert.Equal(1 + shown, shots.Now(9_300).Count);
     }
 
     // They cannot be told apart, so each is one of its own.

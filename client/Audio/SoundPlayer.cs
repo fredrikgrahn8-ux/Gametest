@@ -148,7 +148,7 @@ public partial class SoundPlayer : Node
             return;
         }
 
-        table.Louder(voice, loop.Lufs);
+        table.Louder(voice, loop);
         voices[voice].Follow(loop);
     }
 

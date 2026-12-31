@@ -125,6 +125,12 @@ public sealed record GuiState
     /// <summary>The marked target, or null.</summary>
     public Target? Target { get; init; }
 
+    /// <summary>What a click has marked that is no person, wherever it is; nothing for none.</summary>
+    public Pointed Marked { get; init; }
+
+    /// <summary>Whether it is so near that E can be for it (<see cref="GuiMatch.IsInReach"/>).</summary>
+    public bool MarkedIsInReach { get; init; }
+
     /// <summary>
     /// Whether the player is in a fight now: one is marked, one aims at the player, whether that is still said or not, or the suit or the body is not
     /// whole. It is so only where the world has a fight.
@@ -139,6 +145,9 @@ public sealed record GuiState
 
     /// <summary>Whether another window has the keys: then nothing on this screen is to be pressed now.</summary>
     public bool KeysElsewhere { get; init; }
+
+    /// <summary>Whether this window is the one that is heard, although the other has the keys (<see cref="HeardWindow"/>).</summary>
+    public bool IsHeard { get; init; }
 
     /// <summary>The suit and the body, or null when they are not known.</summary>
     public SuitNow? Suit { get; init; }
@@ -164,6 +173,9 @@ public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0
 {
     /// <summary>What a hit with it takes, in a world with a fight, or null; said with Alt.</summary>
     public string? Harm { get; init; }
+
+    /// <summary>Whether it waits for the hands, which are at work: it is dark then, and nobody knows for how long. Never so for a tool's own.</summary>
+    public bool HandsBusy { get; init; }
 }
 
 /// <summary>A carried thing.</summary>
@@ -366,6 +378,9 @@ public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From)
 {
     /// <summary>Whether it has been said for as long as it is said in a fight (<see cref="AimWarnings"/>), although they still aim. No other world reads it.</summary>
     public bool Rests { get; init; }
+
+    /// <summary>Who takes aim for a heavy shot at the player, by the place, 0 when it is not known, and the seconds until it goes; null when nobody does. It never rests.</summary>
+    public (byte Place, double SecondsLeft)? TakesAim { get; init; }
 }
 
 /// <summary>The suit and the body behind it.</summary>
@@ -378,6 +393,9 @@ public sealed record SuitNow(int Suit, BodyState Body)
 
     /// <summary>How far the piece that has gone still reaches, between the two; null for all of it.</summary>
     public double? Reaches { get; init; }
+
+    /// <summary>Whether a heavy hit holds the player to the walk for now.</summary>
+    public bool OnlyWalks { get; init; }
 }
 
 /// <summary>What the lamp does.</summary>

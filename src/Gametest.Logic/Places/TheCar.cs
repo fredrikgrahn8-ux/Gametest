@@ -1,3 +1,5 @@
+using Gametest.Logic.Fights.Opponent;
+
 namespace Gametest.Logic.Places;
 
 /// <summary>
@@ -39,6 +41,14 @@ public static class TheCar
                 var (minX, minZ) = InWorld(p.XCm - (p.WideCm / 2), p.ZCm - (p.DeepCm / 2));
                 return new StandingThing(p.Name, new Solid(new Obstacle(minX, minZ, minX + p.WideCm, minZ + p.DeepCm), p.HighCm, p.Cover), p.Cover);
             }),
+        ]);
+
+    /// <summary>The round of one who keeps watch here. The four posts are at the crates E1 and W1 and by the two halves.</summary>
+    public static WatchRound Watch { get; } = new(
+        MiddleXCm, MiddleZCm,
+        [
+            InWorld(1_450, 100), InWorld(1_300, 1_800), InWorld(150, 1_900), InWorld(-1_300, 1_900),
+            InWorld(-1_500, 0), InWorld(-1_300, -1_800), InWorld(-150, -1_900), InWorld(1_300, -1_900),
         ]);
 
     private static (int XCm, int ZCm) InWorld(int xCm, int zCm) => (MiddleXCm + xCm, MiddleZCm + zCm);

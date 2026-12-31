@@ -1,0 +1,793 @@
+{
+  "title": {
+    "sv": "Vapnet väntar på händerna, och musen",
+    "en": "The weapon waits for the hands, and the mouse"
+  },
+  "intro": "Två saker i samma omgång. *Vapnet kräver att du släpper arbetet*: den som håller [E] vid silon skjuter inte, och den som släpper kan skjuta direkt. *Musen*: pilen är fri hela tiden nu. Vänster musknapp vrider bilden, höger vänder också din person, och du kan titta runt medan du arbetar. Du pekar för att få veta vad något är och klickar för att markera det. [Esc] stänger det som ligger överst, och inget kastas utan ett klick på {Confirm}. Det är 10 meningar i en enda start, ungefär fjorton minuter. Allt som stod på sidan för #177 är med här, så den behöver du inte spela för sig. En person räcker: du styr båda fönstren.",
+  "unlocks": "Därefter kan båda delarna mergas, musen (#177) och vapnet (#$PR). Efter dem kommer silon som inte delar ut något av sig själv, och sedan bytet mellan två spelare.",
+  "english": "*Whoever works fires nothing, and whoever lets go can fire at once. The pointer is free, the two buttons turn the view and the character, a click marks, and Esc closes what is on top.* One start. One person plays both windows. All of #177 is played with it.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the weapon that waits for the hands, the mouse and the windows (#$PR)",
+  "sentenceFiles": [
+    "sentences/hands-busy.feature",
+    "sentences/mouse-and-windows.feature"
+  ],
+  "feel": "a turning with the right button after having looked round / b whether a click ever became a drag, or a drag a click / c the name at the pointer: enough, too much, in the way / d looking round at work: does the camera come too near the silo; 1 to 5 each, or some words",
+  "untried": [
+    {
+      "id": "window-click",
+      "what": {
+        "sv": "klicket som bara byter fönster",
+        "en": "the click that only changes window"
+      }
+    },
+    {
+      "id": "pointer-back",
+      "what": {
+        "sv": "pilen som kommer tillbaka där den var när du har dragit",
+        "en": "the pointer that comes back where it was after a drag"
+      }
+    }
+  ],
+  "holdsOn": [
+    {
+      "key": "E",
+      "rule": "src/Gametest.Rules/WorkHold.cs"
+    }
+  ],
+  "before": {
+    "minutes": 2,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. *Flytta alltid med pilen till det fönster du ska styra*: musen gäller det fönster pilen är över, och det första klicket i ett nytt fönster byter bara fönster. *Klicka* betyder tryck och släpp direkt, utan att röra musen. *Dra* betyder håll knappen nere och flytta musen. Gå med [W] [A] [S] [D]. Kortet är rutan nere till höger om din person. Använd musen och inte en handkontroll.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* PowerShell-fönster från startmenyn, och kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "ifStuck": "Kom {Log out} när du inte ville det: tryck [Esc] igen, och håll inte [E] så länge det syns. Är pilen borta: släpp båda musknapparna. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Krysset, som stänger fönstren allra sist, har jag inte kunnat prova: ingen har ännu sett det stänga dem i den här versionen. Händer inget när du klickar på det: klicka en gång i fönstret och tryck [Alt]+[F4]. Stängs det ändå inte: tryck [Ctrl+C] i PowerShell, då stängs båda spelen men deras loggar blir tomma, och skriv det i svaret. [Esc] stänger inte fönstren.",
+  "starts": [
+    {
+      "title": {
+        "sv": "vapnet, musen, silon och två verktyg",
+        "en": "the weapon, the mouse, the silo and two tools"
+      },
+      "minutes": 14,
+      "preset": "mouse",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-30",
+          "by": "AI, with a script that pressed the keys and moved the mouse"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Titta och vända sig, 2 min",
+          "first": "tittar runt, går, vänder sig",
+          "second": "står stilla",
+          "you": "dra med vänster och höger musknapp, [W] [A] [D]"
+        },
+        {
+          "what": "Peka och klicka, 2 min",
+          "first": "markerar den andra och släpper",
+          "second": "står stilla",
+          "you": "klicka, [Esc], [Tab]"
+        },
+        {
+          "what": "Rätt verktyg, 1,5 min",
+          "first": "tar upp det som ligger längst bort",
+          "second": "står stilla",
+          "you": "klicka, [W], [E]"
+        },
+        {
+          "what": "Vapnet i arbetet, 2 min",
+          "first": "håller, försöker skjuta, släpper och skjuter",
+          "second": "står stilla och blir träffad",
+          "you": "håll [E], klicka, och skjut"
+        },
+        {
+          "what": "Titta runt i arbetet, 2 min",
+          "first": "håller och tittar runt",
+          "second": "lyfter med och tittar runt",
+          "you": "håll [E] i båda, och dra"
+        },
+        {
+          "what": "Kasta och ångra, 2 min",
+          "first": "öppnar silon, säger nej och sedan ja",
+          "second": "står stilla",
+          "you": "dra, {Decline}, [Esc], {Confirm}"
+        },
+        {
+          "what": "Stäng med Esc, 1,5 min",
+          "first": "stänger ett i taget",
+          "second": "står stilla",
+          "you": "[Esc], långsamt"
+        },
+        {
+          "what": "Det andra fönstret, 1 min",
+          "first": "får tangenterna med ett klick",
+          "second": "tittar runt och går",
+          "you": "[F1], och klicka"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Står det {Wait for CI to pass}: säg till mig i chatten.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills du ser silon i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "first",
+          "do": "klicka *en gång* på marken i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska stå överst i @Höger, och inget annat ska hända. Står den kvar i @Vänster: klicka en gång till.",
+          "click": true,
+          "relies": [
+            "window-click"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "stå still. Lägg pilen på marken bredvid din person, och kom ihåg var. Håll *vänster* musknapp och dra åt sidan tills du ser din persons ansikte. Släpp, och rör inte musen på tre sekunder.",
+          "until": "Bilden vrids, men personen gör det inte, och bilden stannar där du släppte den. Pilen är borta medan du drar, och kommer tillbaka där den var. Vreds inget: tryckte du nyss i det andra fönstret räknas det första trycket bara som ett byte. Dra en gång till. Räckte inte bordet: släpp, flytta musen och dra igen.",
+          "shows": [
+            1
+          ],
+          "relies": [
+            "pointer-back"
+          ],
+          "looksWrong": "kortet säger redan {Pick up the breaching tool}. Tryck inte [E] än: verktygen kommer senare."
+        },
+        {
+          "in": "first",
+          "do": "håll [W] en sekund och släpp.",
+          "until": "Personen går *mot dig* i bilden, åt det håll den har ansiktet. Hände inget: klicka en gång på marken i @Vänster och gör om steget.",
+          "shows": [
+            1
+          ],
+          "up": [
+            "W"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck kort på [A] och sedan kort på [D].",
+          "until": "Personen tar ett steg åt sidan, och ett tillbaka. Den vänder sig inte. Märktes det knappt: håll dem lite längre.",
+          "shows": [
+            1
+          ],
+          "up": [
+            "A",
+            "D"
+          ],
+          "looksWrong": "du ser personen framifrån, så [A] går åt höger i bilden och [D] åt vänster."
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "first",
+          "do": "håll *höger* musknapp och dra lite, en halv sekund ungefär. Släpp.",
+          "until": "Personen vänder sig snabbt om, åt det håll du tittar, och du ser ryggen igen. Hände inget drog du för lite: håll och dra en gång till.",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "first",
+          "do": "dra med höger musknapp tills du ser den andra personen mitt i bilden. Släpp, och peka på den med pilen. Klicka inte än.",
+          "until": "Vid pilen ska det stå {Player 2}. Står det inget: något är i vägen, eller så är ni för långt ifrån varandra. Gå närmare, eller vrid lite, och peka igen.",
+          "shows": [
+            3
+          ],
+          "looksWrong": "porten, bilen och marken säger ingenting när du pekar på dem. Det är meningen: där finns inget att göra."
+        },
+        {
+          "in": "first",
+          "do": "klicka på personen med vänster musknapp.",
+          "until": "Fyra hörn kommer runt personen, och en procentsiffra, precis som med [Tab]. Kom de inte: du kan ha råkat dra i stället för att klicka. Klicka igen, utan att röra musen.",
+          "shows": [
+            3
+          ],
+          "looksWrong": "du behöver inte vänta på namnet. Det går bra att peka och klicka direkt."
+        },
+        {
+          "in": "first",
+          "do": "klicka på tom mark, en bit från personen.",
+          "until": "Hörnen är kvar. Försvann de: skriv det i svaret på nästa fråga.",
+          "shows": [
+            3
+          ]
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc] *en* gång.",
+          "until": "Hörnen försvinner, och {Log out} syns *inte*. Kom {Log out} ändå var ingen markerad, eller så blev det två tryck: tryck [Esc] en gång till, klicka på personen och gör om steget.",
+          "shows": [
+            4
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc] en gång till.",
+          "until": "Nu kommer {Log out}. Kom det inte: tryck en gång till.",
+          "shows": [
+            4
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc] en gång till, så att {Log out} försvinner.",
+          "until": "{Log out} är borta. Började det räkna i stället: tryck [Esc] en gång till."
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "first",
+          "do": "klicka på personen en gång till, och tryck sedan [Tab].",
+          "until": "Hörnen kommer när du klickar, och försvinner med [Tab]. Kom de i stället när du tryckte [Tab] hade klicket blivit ett drag: tryck [Tab] igen."
+        },
+        {
+          "in": "first",
+          "do": "leta upp de två verktygen som ligger på marken bredvid varandra: dra med höger musknapp tills du ser dem. Peka på det som ligger *längst bort*.",
+          "until": "Vid pilen ska det stå {Cutting torch}. Står det {Breaching tool} pekar du på det andra. Står det inget: gå några steg närmare och peka igen.",
+          "shows": [
+            5
+          ]
+        },
+        {
+          "in": "first",
+          "do": "klicka på det.",
+          "until": "Fyra små hörn kommer runt det, fast du inte når det än. Kom de inte: klicka igen utan att röra musen.",
+          "shows": [
+            5
+          ],
+          "looksWrong": "hörnen är bleka på ljus mark och svåra att se på långt håll."
+        },
+        {
+          "in": "first",
+          "do": "gå fram till verktygen med [W], och stanna när ett kort kommer nere till höger om din person.",
+          "until": "På kortet ska det stå {Pick up the cutting torch}, fast det andra verktyget ligger närmare. Står det {Pick up the breaching tool}: markeringen har gått ut, den varar i tio sekunder på håll. Klicka på {Cutting torch} igen.",
+          "shows": [
+            5
+          ],
+          "up": [
+            "W"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång.",
+          "until": "{Cutting torch} är borta från marken, och kortet säger nu {Pick up the breaching tool}. Togs fel verktyg: skriv det i svaret på nästa fråga, och ta det andra med [E].",
+          "shows": [
+            5
+          ]
+        },
+        {
+          "ask": 5
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång till.",
+          "until": "Båda verktygen är borta från marken. Står det {Pick up} kvar: tryck [E] igen."
+        },
+        {
+          "in": "first",
+          "do": "dra med höger musknapp tills silon är rakt fram. Gå till den med [W], och ta sedan ett litet steg till, så att du står alldeles intill.",
+          "until": "På kortet ska det stå {Lift aboard together}, och {hold} framför [E]. Står det {step closer}: gå lite till.",
+          "up": [
+            "W",
+            "E"
+          ],
+          "shows": [
+            8
+          ]
+        },
+        {
+          "in": "first",
+          "do": "rulla mushjulet *uppåt* ett hack.",
+          "until": "På kortet ska det stå {fast}. Står det något annat: rulla ett hack till, tills det gör det.",
+          "shows": [
+            8
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [E], och släpp den inte förrän jag säger till.",
+          "until": "Det ska stå {waits for your comrade}. Gör det inte det: släpp, gå lite närmare silon och håll [E] igen.",
+          "holds": [
+            "E"
+          ],
+          "shows": [
+            6
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll kvar [E]. Dra med *vänster* musknapp tills du ser den andra personen, och släpp musknappen. Klicka på personen.",
+          "until": "Fyra hörn kommer runt personen, med en procentsiffra som växer. Du har inget vapen i händerna, och raden med [1] nere till höger är *mörk*. Syns ingen sådan rad: håll [Alt] ett ögonblick, då kommer den, och där står {Not while you work}.",
+          "holds": [
+            "E"
+          ],
+          "numbers": "shots",
+          "shows": [
+            6
+          ],
+          "looksWrong": "den andra kan stå bakom din egen person eller bakom silon. Dra lite till åt sidan."
+        },
+        {
+          "in": "first",
+          "do": "håll kvar [E]. Vänta tills siffran är över 50, ungefär tio sekunder, och tryck [1] *en* gång.",
+          "until": "Överst kommer {Not while you work}, och inget skott går: det smäller inte, och i @Höger händer ingenting. Raden med [1] ger plats åt orden så länge de står, ungefär tre sekunder.",
+          "holds": [
+            "E"
+          ],
+          "numbers": "shots",
+          "shows": [
+            6
+          ]
+        },
+        {
+          "in": "first",
+          "do": "nu släpper du [E], och trycker [1] *direkt*, en gång.",
+          "until": "Skottet går: det smäller, din person har vapnet uppe, och i @Höger står det {You are hit}. Gick inget: vänta tre sekunder, tryck [1] en gång till, och skriv det i svaret på den andra av de två frågorna som kommer nu.",
+          "up": [
+            "E"
+          ],
+          "numbers": "shots",
+          "shows": [
+            7
+          ],
+          "looksWrong": "den andra blir träffad på riktigt och får mindre kvar i dräkten. Ett skott gör inget för resten av spelet, men skjut inte flera: då faller personen till slut."
+        },
+        {
+          "ask": 6
+        },
+        {
+          "ask": 7
+        },
+        {
+          "in": "first",
+          "do": "tryck [Tab].",
+          "until": "Hörnen runt personen försvinner. Kom de i stället: tryck [Tab] en gång till."
+        },
+        {
+          "in": "first",
+          "do": "håll [E], och släpp den inte i nästa steg heller.",
+          "until": "Det ska stå {waits for your comrade}. Gör det inte det: släpp, gå lite närmare silon och håll [E] igen.",
+          "holds": [
+            "E"
+          ],
+          "shows": [
+            8
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll kvar [E]. Dra med *vänster* musknapp tills bilden har gått ungefär ett halvt varv runt din person, och släpp musknappen. Gör sedan likadant med *höger*.",
+          "until": "Bilden vrids runt med båda knapparna. Personen står hela tiden vänd mot silon, och {waits for your comrade} står kvar. Vände sig personen hade du släppt [E]: håll den igen och gör om.",
+          "holds": [
+            "E"
+          ],
+          "shows": [
+            8
+          ],
+          "looksWrong": "kameran går närmare när silon hamnar bakom den. Hur det känns frågar jag om sist."
+        },
+        {
+          "in": "first",
+          "do": "lämna över. Håll kvar [E], tryck kort på [F1], släpp sedan [E]. Flytta pilen in i @Höger. Nu styr du @Höger.",
+          "until": "I @Vänster ska det stå {goes on for you}. Gör det inte det: tryck [F1] och gör om från steget där du håller [E].",
+          "holds": [
+            "E"
+          ],
+          "to": "second",
+          "shows": [
+            8
+          ]
+        },
+        {
+          "in": "second",
+          "do": "rulla mushjulet *uppåt* ett hack, till {fast}. Läs sedan nästa steg innan du går vidare.",
+          "until": "På kortet ska det stå {fast}. Ändras inget: kontrollera att pilen är i @Höger, och rulla igen."
+        },
+        {
+          "in": "second",
+          "do": "håll [E], och dra medan sekunderna räknas: först med *vänster* musknapp, sedan med *höger*. Håll [E] tills lyftet är klart, ungefär tjugo sekunder.",
+          "until": "Bilden vrids, personen står vänd mot silon, och sekunderna går vidare utan att stanna. Hann du inte titta: det @Vänster visade räcker för bilden, så svara på det du såg. Släppte du [E] för tidigt: håll den igen, lyftet börjar där det stod.",
+          "up": [
+            "E"
+          ],
+          "shows": [
+            8
+          ],
+          "looksWrong": "överst står hur mycket malm ni fick. Att lyftet delar ut malmen av sig självt är som förut: det ändras i nästa pull request, och hör inte till svaret här."
+        },
+        {
+          "ask": 8
+        },
+        {
+          "in": "second",
+          "do": "gå förbi @Vänster, så att silon inte skymmer er för varandra: håll [W] i en sekund och släpp.",
+          "until": "@Höger står några meter bort, på andra sidan om @Vänster. Hände inget: kontrollera att [E] är uppsläppt, och håll [W] igen.",
+          "up": [
+            "W"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger. Gör den inte det: klicka en gång på marken i @Vänster.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång.",
+          "until": "Silon och ryggsäcken öppnas. Öppnades bara ryggsäcken står du för långt bort: tryck [B], gå närmare och tryck [E].",
+          "shows": [
+            9,
+            10
+          ]
+        },
+        {
+          "in": "first",
+          "do": "med båda öppna: ta ett kort steg bakåt med [S], och ett fram med [W].",
+          "until": "Båda är kvar öppna. Stängdes silon gick du för långt: gå tillbaka och tryck [B] två gånger.",
+          "up": [
+            "S",
+            "W"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "dra med höger musknapp *bredvid* fönstren, inte på dem, tills den andra personen syns i kanten av bilden, utanför fönstren. Klicka på personen.",
+          "until": "Hörnen kommer runt personen, utan procentsiffra. Kom de inte: titta vad det står vid pilen. Står det {The silo} är silon i vägen: tryck [Esc] tills allt är stängt, gå ett par steg i sidled med [A] eller [D], öppna med [E] och klicka på personen igen. Står ni i varandra, så att personen aldrig hamnar vid sidan: ta ett par steg i @Höger först.",
+          "up": [
+            "A",
+            "D"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [Tab].",
+          "until": "Hörnen försvinner, och silon och ryggsäcken är kvar."
+        },
+        {
+          "in": "first",
+          "do": "för pilen till {Cutting torch} i ryggsäcken. Tryck ner vänster musknapp, dra ut över marken utanför fönstren, och släpp där.",
+          "until": "Inget händer: verktyget ligger kvar i sin ruta. Hamnade det i silon: dra tillbaka det till ryggsäcken.",
+          "shows": [
+            9
+          ]
+        },
+        {
+          "in": "first",
+          "do": "ta tag i {Cutting torch} igen, dra det till raden {throw away} som kommer under rutorna, och släpp där.",
+          "until": "Det ska komma en ruta med {Throw it away for good?}, {cutting torch}, {Confirm} och {Decline}. Kom den inte släppte du bredvid raden: gör om.",
+          "shows": [
+            9
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] tre gånger.",
+          "until": "Rutan står kvar, och inget kastas. Försvann den: titta om verktyget är kvar, och skriv det i svaret.",
+          "shows": [
+            9
+          ]
+        },
+        {
+          "in": "first",
+          "do": "klicka på {Decline}.",
+          "until": "Rutan försvinner, och {Cutting torch} ligger kvar i ryggsäcken. Hände inget: klicka en gång till, den första halva sekunden hörs inget klick.",
+          "shows": [
+            9
+          ]
+        },
+        {
+          "in": "first",
+          "do": "dra verktyget till {throw away} en gång till, och tryck [Esc] *en* gång när rutan har kommit.",
+          "until": "Det är också ett nej: rutan försvinner, verktyget är kvar, och silon och ryggsäcken är öppna. Stängdes silon också blev det två tryck: tryck [B] två gånger, så öppnas den igen.",
+          "shows": [
+            9
+          ]
+        },
+        {
+          "ask": 9
+        },
+        {
+          "in": "first",
+          "do": "dra verktyget till {throw away} en sista gång, och klicka på {Confirm}.",
+          "until": "Verktyget är borta ur ryggsäcken, och ligger varken i silon eller på marken. Står rutan kvar: klicka en gång till."
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc] tre gånger, *långsamt*, och titta efter varje tryck.",
+          "until": "Först stängs silon, sedan ryggsäcken, och sedan kommer {Log out}. Behövdes det ett tryck till före {Log out} var någon markerad: det är rätt, och nästa steg visar det.",
+          "shows": [
+            10
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [Esc] en gång, så att {Log out} försvinner. Tryck sedan [E] en gång.",
+          "until": "Silon och ryggsäcken öppnas igen. Gör de inte det: gå lite närmare silon och tryck [E].",
+          "shows": [
+            10
+          ]
+        },
+        {
+          "in": "first",
+          "do": "klicka på den andra personen, bredvid fönstren, som förut. Tryck sedan [Esc] *fem* gånger, långsamt.",
+          "until": "Silon stängs, ryggsäcken stängs, hörnen försvinner, {Log out} kommer, och {Log out} försvinner. Personen är markerad ända till tredje trycket. Kom {Log out} redan på det tredje var ingen markerad, eller så blev det ett dubbelt tryck: tryck [Esc], öppna med [E] och gör om.",
+          "shows": [
+            10
+          ]
+        },
+        {
+          "ask": 10
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Höger. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster. Gör den inte det: klicka en gång på marken i @Höger.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "gör samma sak här, som du själv vill: titta runt med vänster musknapp, gå lite med [W], och vänd dig om med höger.",
+          "until": "Det ska fungera likadant som i @Vänster. Gör det inte det: skriv vad du såg i rutan längst ner.",
+          "up": [
+            "W"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "för pilen till den andra personen i @Vänster, och klicka *en* gång.",
+          "until": "@Vänster får tangenterna, och *ingen markeras*. Ett klick till markerar personen. Syns personen inte: klicka på marken i stället, då räcker det att fönstret byts.",
+          "click": true,
+          "relies": [
+            "window-click"
+          ]
+        },
+        {
+          "use": "cross"
+        },
+        {
+          "in": "page",
+          "do": "skriv fyra korta svar i rutan {Hur känns tiderna och siffrorna?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: hur känns det att vända sig med höger knapp när du har tittat runt? *b*: blev ett klick någon gång ett drag, eller ett drag ett klick? *c*: är namnet vid pilen lagom, för mycket eller i vägen? *d*: kommer kameran för nära när du tittar runt medan du arbetar vid silon?",
+          "until": "Skriv till exempel: a 4, b aldrig, c lagom, d 3."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Vänster knapp vrider bilden och inte mig",
+        "en": "The left button turns the view and not me"
+      },
+      "given": {
+        "sv": "jag står still",
+        "en": "me standing still"
+      },
+      "when": {
+        "sv": "jag håller vänster musknapp, drar tills jag ser mitt eget ansikte, släpper och trycker [W]",
+        "en": "I hold the left button, drag until I see my own face, let go and press [W]"
+      },
+      "then": {
+        "sv": "bilden stannar där jag lade den, och jag går åt det håll jag var vänd",
+        "en": "the view stays where I put it, and I walk the way I faced"
+      }
+    },
+    {
+      "title": {
+        "sv": "Höger knapp vänder mig med bilden",
+        "en": "The right button turns me with the view"
+      },
+      "given": {
+        "sv": "jag ser mig själv framifrån",
+        "en": "the view on me from the front"
+      },
+      "when": {
+        "sv": "jag håller höger musknapp och drar lite",
+        "en": "I hold the right button and drag a little"
+      },
+      "then": {
+        "sv": "jag vänder mig om åt det håll jag tittar",
+        "en": "I turn round to face the way I look"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag pekar och får veta vem det är, och ett klick markerar",
+        "en": "I point and it says who it is, and a click marks"
+      },
+      "given": {
+        "sv": "en annan person några meter bort",
+        "en": "another player a few metres away"
+      },
+      "when": {
+        "sv": "jag pekar på personen och klickar",
+        "en": "I point at them and click"
+      },
+      "then": {
+        "sv": "det står {Player 2} vid pilen, och personen är markerad som med [Tab]",
+        "en": "it says {Player 2} at the pointer, and they are marked as by [Tab]"
+      }
+    },
+    {
+      "title": {
+        "sv": "Esc släpper den jag markerade",
+        "en": "Esc lets go of what I marked"
+      },
+      "given": {
+        "sv": "en annan person är markerad, och inget fönster är öppet",
+        "en": "another player marked, and no window open"
+      },
+      "when": {
+        "sv": "jag trycker [Esc], och sedan en gång till",
+        "en": "I press [Esc], and then once more"
+      },
+      "then": {
+        "sv": "markeringen är borta, och först det andra trycket visar {Log out}",
+        "en": "the mark is gone, and only the second press shows {Log out}"
+      }
+    },
+    {
+      "title": {
+        "sv": "E gäller det jag klickade på",
+        "en": "E is for the thing I clicked"
+      },
+      "given": {
+        "sv": "två verktyg på marken inom räckhåll",
+        "en": "two tools on the ground within my reach"
+      },
+      "when": {
+        "sv": "jag har klickat på det som ligger längst bort och trycker [E]",
+        "en": "I have clicked the one that is farther away and press [E]"
+      },
+      "then": {
+        "sv": "det är det jag tar upp",
+        "en": "that is the one I pick up"
+      }
+    },
+    {
+      "title": {
+        "sv": "Vapnet väntar på arbetet",
+        "en": "The weapon waits for the work"
+      },
+      "given": {
+        "sv": "den andra personen är markerad",
+        "en": "the other player is marked"
+      },
+      "when": {
+        "sv": "jag håller [E] vid silon och trycker [1]",
+        "en": "I hold [E] at the silo and press [1]"
+      },
+      "then": {
+        "sv": "inget skott går, tangent [1] är mörk, och det står {Not while you work}",
+        "en": "no shot goes, key [1] is dark, and the screen says {Not while you work}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den som släpper kan skjuta",
+        "en": "Whoever lets go can fire"
+      },
+      "given": {
+        "sv": "den andra personen är markerad, och jag håller [E] vid silon",
+        "en": "the other player is marked, and I hold [E] at the silo"
+      },
+      "when": {
+        "sv": "jag släpper [E] och trycker [1] direkt",
+        "en": "I let go of [E] and press [1] at once"
+      },
+      "then": {
+        "sv": "skottet går",
+        "en": "the shot goes"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag tittar runt medan jag arbetar",
+        "en": "I look round while I work"
+      },
+      "given": {
+        "sv": "lyftet är igång, med [E] nere i båda fönstren",
+        "en": "the lift begun, with [E] held in both windows"
+      },
+      "when": {
+        "sv": "jag håller [E] och drar, först med vänster musknapp och sedan med höger",
+        "en": "I hold [E] and drag, first with the left button and then with the right"
+      },
+      "then": {
+        "sv": "bilden vrids, jag står vänd mot silon, och sekunderna går vidare",
+        "en": "the view turns, I stay turned to the silo, and the seconds go on"
+      }
+    },
+    {
+      "title": {
+        "sv": "Ingen tangent kastar något",
+        "en": "Nothing is thrown away by a key"
+      },
+      "given": {
+        "sv": "en sak släppt på {throw away}",
+        "en": "a thing dropped on {throw away}"
+      },
+      "when": {
+        "sv": "jag trycker [E], och klickar sedan på {Decline}",
+        "en": "I press [E], and then click {Decline}"
+      },
+      "then": {
+        "sv": "den är kvar i min ryggsäck",
+        "en": "it is still in my backpack"
+      }
+    },
+    {
+      "title": {
+        "sv": "Esc stänger det som ligger överst",
+        "en": "Esc closes what is on top"
+      },
+      "given": {
+        "sv": "silon och min ryggsäck är öppna, och inget är markerat",
+        "en": "the silo and my backpack open, and nothing marked"
+      },
+      "when": {
+        "sv": "jag trycker [Esc] tre gånger",
+        "en": "I press [Esc] three times"
+      },
+      "then": {
+        "sv": "silon stängs, sedan ryggsäcken, och sedan kommer {Log out}",
+        "en": "the silo closes, then the backpack, and then {Log out} is shown"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och ger dig de två meningsfilerna och den rad som ska ändras, och säger till när det går att merga, och i vilken ordning."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, så tittar jag på det."
+    }
+  ]
+}

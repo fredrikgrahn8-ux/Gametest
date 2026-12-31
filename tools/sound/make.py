@@ -433,6 +433,10 @@ line = drops(10, 1.7, halyard)
 flap = around(10, 90, 8)
 save("flag-line", unit(line) + 0.55 * unit(spray(10, lambda t, f: max(0, flap(t) - 0.45) ** 2 * band(130, 1400, 1)(f))[:10 * R]), LOOP, True)
 
+# ---------------------------------------------------------------- whoever takes aim. Last, and without <rng>, so that no other file is other for it
+t = np.arange(2 * R) / R
+save("aim-tone", sum(g * np.sin(2 * np.pi * 330 * k * t) for k, g in ((1, 1), (2, 0.32), (3, 0.14), (4, 0.05))), LOOP, True)
+
 with open(os.path.join(OUT, "levels.tsv"), "w", encoding="utf-8") as f:
     f.write("file\tseconds\tchannels\tlufs\ttrue_peak_db\n")
     for name, path, s, c, l, p, _, _ in made:

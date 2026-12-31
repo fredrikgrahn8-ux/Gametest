@@ -9,6 +9,7 @@ using Gametest.Rules.Load;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
 using Xunit.Abstractions;
+using Wire = Gametest.Rules.Protocol.Protocol;
 
 namespace Gametest.Rules.Tests.Fights;
 
@@ -36,7 +37,7 @@ public class FightLoadTests(ITestOutputHelper output)
         PauseTurns = 10,
         BetweenRepliesTurns = 8,
         PressKeptTurns = 0,
-        SuitTenths = 1000,
+        SuitTenths = 2800,
         BodyTenths = 300,
         HarmVariesPerMille = 200,
         HeatCools = 30,
@@ -53,7 +54,7 @@ public class FightLoadTests(ITestOutputHelper output)
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [FightAbility.ControlledBurst] = new(FightKind.Action, 0, 210, 900, 0, false),
-            [FightAbility.CoveringFire] = new(FightKind.Heavy, 6, 1000, 2500, 55, false),
+            [FightAbility.CoveringFire] = new(FightKind.Heavy, 6, 1000, 2500, 55, false, OnlyWalksTurns: 14, OnlyWalksRestTurns: 9),
             [FightAbility.CoolingPulse] = new(FightKind.Reply, 0, 0, -2000, 90, true),
         },
     };
@@ -177,6 +178,56 @@ public class FightLoadTests(ITestOutputHelper output)
         static double Square(double way) => way * way;
     }
 
+    // Without it the measurement says nothing of what a heavy shot costs, nor of those it slows: refused aims and refused steps are cheap.
+    [Theory]
+    [InlineData(FightSpread.OneHeap)]
+    [InlineData(FightSpread.GroupsOfFour)]
+    internal void TheHeavyShotsGoInTheCellAndWhoeverTheySlowWalks(FightSpread spread)
+    {
+        const uint turns = 300;
+        var crowd = new FightCrowd(40, spread, Ours);
+        var server = new FightServer(crowd, Ours);
+        var told = new List<FightEvent>();
+        var pressed = 0;
+        var ways = new HashSet<(bool OnlyWalks, double Cm)>();
+        for (uint turn = 1; turn <= turns; turn++)
+        {
+            var before = crowd.People.Keys.ToDictionary(id => id, crowd.At);
+            crowd.Step(turn);
+            foreach (var id in crowd.People.Keys)
+            {
+                ways.Add((server.OnlyWalks(id, turn), Math.Abs(crowd.At(id).XCm - before[id].XCm)));
+                Assert.Equal((turn, id, UpdateResult.Updated), (turn, id, server.Step(turn, id)));
+            }
+
+            foreach (var press in crowd.Presses)
+            {
+                pressed += press.Ability == FightAbility.CoveringFire ? 1 : 0;
+            }
+
+            told.AddRange(server.Fight(turn).Where(e => e.Ability == FightAbility.CoveringFire));
+            server.Turn(turn);
+            server.KeepStanding();
+        }
+
+        // Every aim goes, but for those that are not done yet.
+        var (began, broke, stopped, went) = (Of(FightEventKind.Began), Of(FightEventKind.Broke), Of(FightEventKind.Stopped), Of(FightEventKind.Went));
+        output.WriteLine($"{spread}: {pressed} pressed, {began} began, {broke} broke, {stopped} stopped, {went} went, {server.Aiming} not done yet; {server.MadeWhole} times somebody was made whole");
+        Assert.True(10 * began >= 9 * pressed, $"{began} aims began of {pressed} presses");
+        Assert.Equal((0, 0), (broke, stopped));
+        Assert.Equal((began, 0), (went + server.Aiming, server.Falls));
+        Assert.All(told.Where(e => e.Kind == FightEventKind.Went), e => Assert.True(e.HarmTenths > 0));
+
+        // Nobody goes faster than he may, and both the slowed and the others do go. A turn has one or two of the client's, and where one
+        // turns round the way is shorter.
+        Assert.Equal(Longest(FootSpeeds.StrollCmPerSecond), ways.Where(w => w.OnlyWalks).Max(w => w.Cm));
+        Assert.Equal(Longest(FootSpeeds.WalkCmPerSecond), ways.Where(w => !w.OnlyWalks).Max(w => w.Cm));
+
+        int Of(FightEventKind kind) => told.Count(e => e.Kind == kind);
+
+        static double Longest(int cmPerSecond) => Math.Ceiling(cmPerSecond * 2.0 / Wire.ClientTurnsPerSecond);
+    }
+
     // The same crowd on today's server, where a press is a shot when today's pause is over, and in the fight. Today every shot has the
     // server build anew what everybody can perceive, three times; the fight puts down once a turn where everybody stands. That whoever
     // fires shows, and that suits and locks are told to all, is in both counts: the fight tells of two shots where today's goes once,
@@ -290,15 +341,20 @@ public class FightLoadTests(ITestOutputHelper output)
             output.WriteLine($"  and everybody looked up at each press:  {lookedUp.Said}      (as each of today's shots does)");
             output.WriteLine($"  today's shots, when their pause is over: {fired.Said}; {fired.Presses} presses and {fired.Shots} shots a turn");
             output.WriteLine($"  the fight in the cell:                  {inTheCell.Said}; {inTheCell.Presses} presses and {inTheCell.Shots} shots a turn");
+            output.WriteLine($"    of its heavy shots:                   {inTheCell.Heavies}");
             output.WriteLine($"    by itself:                            {inTheCell.ByItself}");
             output.WriteLine($"    today's look-ups by themselves:       {lookedUp.ByItself}");
             output.WriteLine($"    today's shots by themselves:          {fired.ByItself}");
             output.WriteLine($"  the new rules alone:                    {alone.Said}; {alone.Presses} presses and {alone.Shots} shots a turn");
+            output.WriteLine($"    of their heavy shots:                 {alone.Heavies}");
+            output.WriteLine($"  on their feet:                          {fired.Feet} with today's shots; {inTheCell.Feet} in the fight");
+            output.WriteLine($"  the largest turn to one person:         {fired.MostToOne} bytes with today's shots; {inTheCell.MostToOne} in the fight");
+            output.WriteLine($"  made whole:                             {fired.Whole} a turn with today's shots; {inTheCell.Whole} in the fight");
             output.WriteLine(string.Empty);
         }
 
         output.WriteLine("Not counted: the network, encryption, other programs on the machine, and bots that really fight. The fight in the cell is with its answers and with who is told of its shots; by itself too, but for two things that are only in the whole turn: to note, inside the tick, who sees those that the shots are about, and what is heard of the shots. So the fight by itself is a little more than its line says.");
-        output.WriteLine("In the cell every shot hits, today's too, for the crowd's walls are not there: more work than a fight with cover. Every sixth of the crowd's presses is a heavy shot; how many of those go in the cell is not counted by itself. Nobody falls: whoever's suit is spent is whole in the next turn, for the turn after somebody gets up costs one more verdict of everybody on everybody, and the two ways of shooting do not fell equally many. The first three lines have nobody fire on the server, so that nobody shows by it and nothing is told of it.");
+        output.WriteLine("In the cell every shot hits, today's too, for the crowd's walls are not there: more work than a fight with cover. Every sixth of the crowd's presses is a heavy shot, and whoever fires it stands from the press to the shot. As many aims were under way when the measuring began as when it ended, or nearly so. Whoever a heavy slows walks as slowly as he must, so the crowd goes a shorter way in the fight than with today's shots, but as many are on their feet. Nobody falls: whoever's suit is spent, and in the fight whoever the next shot could fell, is whole in the next turn, for the turn after somebody gets up costs one more verdict of everybody on everybody, and the two ways of shooting do not fell equally many. The first three lines have nobody fire on the server, so that nobody shows by it and nothing is told of it.");
         output.WriteLine("This is the AI's own run on its own machine. It is a warning if it is bad, and no evidence if it is good.");
     }
 
@@ -369,7 +425,7 @@ public class FightLoadTests(ITestOutputHelper output)
     }
 
     // The turns of one crowd, each timed whole but for the crowd's own feet. The presses come before the tick, as they do in CellHost.
-    private static (string Said, string ByItself, string Presses, string Shots) Measured(FightCrowd crowd, bool withServer, FightFigures? rules = null, Shooting how = Shooting.Nothing)
+    private static (string Said, string ByItself, string Presses, string Shots, string Heavies, string Feet, int MostToOne, string Whole) Measured(FightCrowd crowd, bool withServer, FightFigures? rules = null, Shooting how = Shooting.Nothing)
     {
         int[] ids = [.. crowd.People.Keys];
         var server = withServer ? new FightServer(crowd, how == Shooting.InTheCell ? rules : null) : null;
@@ -383,10 +439,19 @@ public class FightLoadTests(ITestOutputHelper output)
         var shots = 0;
         var updates = 0;
         var collections = 0;
+        var heavies = new int[(int)Enum.GetValues<FightEventKind>()[^1] + 1];
+        var (moved, slowly, mostToOne, madeWhole) = (0, 0, 0, 0);
+        var stood = new State[ids.Length + 1];
         GC.Collect();
         for (uint turn = 1; turn <= WarmUpTurns + MeasuredTurns; turn++)
         {
+            foreach (var id in ids)
+            {
+                stood[id] = crowd.At(id);
+            }
+
             crowd.Step(turn);
+            var (goes, goesSlowly) = (ids.Count(id => crowd.At(id) != stood[id]), ids.Count(id => crowd.At(id) != stood[id] && crowd.OnlyWalks(id, turn)));
             events.Clear();
             var collected = GC.CollectionCount(0);
             var before = GC.GetAllocatedBytesForCurrentThread();
@@ -394,7 +459,7 @@ public class FightLoadTests(ITestOutputHelper output)
             updates += server is null ? 0 : StepAll(crowd, server, turn);
             fight?.Run(turn, crowd.People, crowd.Presses, crowd, events);
             var ownFrom = Stopwatch.GetTimestamp();
-            var (pressed, fired) = server is null ? (crowd.Presses.Length, 0) : Shoot(how, crowd, server, turn);
+            var (pressed, fired) = server is null ? (crowd.Presses.Length, 0) : Shoot(how, crowd, server, turn, turn > WarmUpTurns ? heavies : null);
             var ownTook = Stopwatch.GetElapsedTime(ownFrom);
             var turnBytes = server?.Turn(turn) ?? 0;
             var took = Stopwatch.GetElapsedTime(from);
@@ -410,9 +475,13 @@ public class FightLoadTests(ITestOutputHelper output)
                 bytes += after - before;
                 presses += pressed;
                 shots += fired + events.Count(e => e is { Kind: FightEventKind.Went, At: not null });
+                CountHeavies(events, heavies);
+                (moved, slowly, mostToOne) = (moved + goes, slowly + goesSlowly, Math.Max(mostToOne, server?.MostToOne ?? 0));
             }
 
+            madeWhole -= turn > WarmUpTurns ? server?.MadeWhole ?? 0 : 0;
             server?.KeepStanding();
+            madeWhole += turn > WarmUpTurns ? server?.MadeWhole ?? 0 : 0;
         }
 
         Assert.Equal(0, server?.Falls ?? 0);
@@ -425,7 +494,8 @@ public class FightLoadTests(ITestOutputHelper output)
             $"half within {window.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.00}, the longest {window.LongestTurnMicros / 1000.0:0.0}; {bytes / 1024 / MeasuredTurns} kB of new memory, {ATurn(collections)} collections and {ATurn(server?.Falls ?? 0)} falls a turn; {ToEach(sent)} bytes a turn to each, {ToEach(sentOfShots)} of them of shots");
         var own = byItself.TakeWindow()!;
         var ownSaid = string.Create(CultureInfo.InvariantCulture, $"half within {own.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {own.P99TurnMicros / 1000.0:0.00}");
-        return (said, ownSaid, ATurn(presses), ATurn(shots));
+        var saidOfHeavies = $"{heavies[(int)FightEventKind.Began]} aims began, {heavies[(int)FightEventKind.Broke]} broke, {heavies[(int)FightEventKind.Stopped]} stopped and {heavies[(int)FightEventKind.Went]} went, {heavies[(int)FightEventKind.Refused]} refused";
+        return (said, ownSaid, ATurn(presses), ATurn(shots), saidOfHeavies, $"{ATurn(moved)} of {ids.Length} a turn, {ATurn(slowly)} of them slowed", mostToOne, ATurn(madeWhole));
 
         string ToEach(long all) => (all / (double)MeasuredTurns / ids.Length).ToString("0", CultureInfo.InvariantCulture);
     }
@@ -443,7 +513,7 @@ public class FightLoadTests(ITestOutputHelper output)
     }
 
     // All that the crowd presses in a turn: how many presses the server got, and how many shots went.
-    private static (int Presses, int Shots) Shoot(Shooting how, FightCrowd crowd, FightServer server, uint turn)
+    private static (int Presses, int Shots) Shoot(Shooting how, FightCrowd crowd, FightServer server, uint turn, int[]? heavies = null)
     {
         var (pressed, went) = (crowd.Presses.Length, 0);
         switch (how)
@@ -468,15 +538,26 @@ public class FightLoadTests(ITestOutputHelper output)
 
                 break;
             case Shooting.InTheCell:
-                foreach (var told in server.Fight(turn))
+                var events = server.Fight(turn);
+                foreach (var told in events)
                 {
                     went += told.Kind == FightEventKind.Went ? 1 : 0;
                 }
 
+                CountHeavies(events, heavies);
                 break;
         }
 
         return (pressed, went);
+    }
+
+    // What came of the heavy shots of a turn, each kind by its number.
+    private static void CountHeavies(IReadOnlyList<FightEvent> events, int[]? heavies)
+    {
+        for (var i = 0; heavies is not null && i < events.Count; i++)
+        {
+            heavies[(int)events[i].Kind] += events[i].Ability == FightAbility.CoveringFire ? 1 : 0;
+        }
     }
 
     private static string ATurn(int count) => (count / (double)MeasuredTurns).ToString("0.0", CultureInfo.InvariantCulture);

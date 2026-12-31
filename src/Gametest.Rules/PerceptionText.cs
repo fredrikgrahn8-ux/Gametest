@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -19,9 +20,9 @@ public static class PerceptionText
 
         return (Perception)noticesYou switch
         {
-            Perception.NotNoticed => $"Player {place} does not notice you",
-            Perception.Heard => $"Player {place} hears you",
-            Perception.Seen => $"Player {place} sees you",
+            Perception.NotNoticed => $"{GuiWords.NameFirst(place)} does not notice you",
+            Perception.Heard => $"{GuiWords.NameFirst(place)} hears you",
+            Perception.Seen => $"{GuiWords.NameFirst(place)} sees you",
             _ => "",
         };
     }
@@ -31,7 +32,7 @@ public static class PerceptionText
     /// <paramref name="place"/>, and that other's suit; an empty string for place 0 (not known).
     /// </summary>
     public static string LockLine(byte yourLock, byte place, byte suit) =>
-        place == 0 ? "" : $"Lock on Player {place}: {yourLock} % · suit {suit}";
+        place == 0 ? "" : $"Lock on {GuiWords.NameOf(place)}: {yourLock} % · suit {suit}";
 
     /// <summary>
     /// The own condition at the bottom left: "Suit 60", and for a body that is not healthy "Suit 0 · damaged" or
