@@ -998,13 +998,19 @@ public partial class Match : Node3D
 
         Hitch(delta);
 
-        foreach (var (node, interpolator, gait) in others.Values)
+        foreach (var (id, (node, interpolator, gait)) in others)
         {
             if (interpolator.Sample((long)now) is { } state)
             {
                 node.Place(OnGround(state.XCm, state.ZCm), state.HeadingCentiDegrees / 100.0);
                 // Every frame: a position held still is how the tracker sees a stop (GaitTracker.StallMs).
                 gait.Observe((long)now, node.Position.X, node.Position.Z, state.HeadingCentiDegrees / 100.0);
+            }
+
+            // Of all but one's own body, which turns with the mouse, the head goes first in a turn on the spot; but whoever fires faces where he does with all of him.
+            if (node.Person is { } person)
+            {
+                (person.LeadsWithHead, person.Fires) = (true, shots.IsFiring(id, (long)now));
             }
 
             node.ShownSpeed = gait.Shown((long)now);

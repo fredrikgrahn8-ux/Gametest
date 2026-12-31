@@ -219,6 +219,12 @@ public sealed class ShotsShown
         return null;
     }
 
+    /// <summary>Whether this player is seen to fire, whatever and at whomever, until the last round is there: so long all of him faces where he is told to, for the shot comes out of the muzzle as it is drawn (<see cref="Bodies.HeadLeads"/>).</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    public bool IsFiring(int playerId, long nowMs) =>
+        shots.Exists(s => s.Shot.Fires && s.Shot.Shooter == playerId && nowMs >= s.Shot.AtMs && nowMs - s.Shot.AtMs < FiresMs(s.Shot.Ability));
+
     /// <summary>Those that are drawn when there are more than can be: the nearest <see cref="MostAtATime"/>.</summary>
     /// <param name="shots">The shots.</param>
     /// <param name="metres">How far off each is.</param>
