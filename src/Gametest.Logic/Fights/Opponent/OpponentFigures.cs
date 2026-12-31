@@ -35,4 +35,28 @@ public sealed record OpponentFigures
 
     /// <summary>How long ago what he sees was true, in turns, 0 to 100. The mind itself is late with nothing: what it is handed is old.</summary>
     public required int SeesLateTurns { get; init => field = Within(value, 0, 100); }
+
+    /// <summary>How long in all one may be inside what he keeps, under the raised weapon and without going from him, before he fights, in turns, 0 to 36 000.</summary>
+    public required int WarnsTurns { get; init => field = Within(value, 0, MostTurns); }
+
+    /// <summary>How long he warns at least, also one who comes close, in turns, 0 to 36 000.</summary>
+    public required int WarnsAtLeastTurns { get; init => field = Within(value, 0, MostTurns); }
+
+    /// <summary>How near one is who has only the shortest warning (<see cref="WarnsAtLeastTurns"/>), in centimetres, 1 to 100 000.</summary>
+    public required int WarnsUntilCm { get; init => field = Within(value, 1, MostCm); }
+
+    /// <summary>How long he waits with his next press from when the rules let him press, in turns, 0 to 36 000.</summary>
+    public required int WaitsTurns { get; init => field = Within(value, 0, MostTurns); }
+
+    /// <summary>How long he stands still before he presses his heavy shot, in turns, 0 to 36 000.</summary>
+    public required int StandsBeforeAimTurns { get; init => field = Within(value, 0, MostTurns); }
+
+    /// <summary>How long it is at least from one of his heavy shots to the next, in turns from press to press, 0 to 36 000.</summary>
+    public required int HeavyEveryTurns { get; init => field = Within(value, 0, MostTurns); }
+
+    /// <summary>How long he has not seen the one he fights when he goes to find that one, in turns, 1 to 36 000.</summary>
+    public required int LooksForTurns { get; init => field = Within(value, 1, MostTurns); }
+
+    /// <summary>How long he has not seen the one he fights when he gives up, in turns, 1 to 36 000.</summary>
+    public required int GivesUpTurns { get; init => field = Within(value, 1, MostTurns); }
 }

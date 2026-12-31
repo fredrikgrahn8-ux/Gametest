@@ -3,7 +3,7 @@ namespace Gametest.Rules.Tests.Fights;
 /// <summary>A file in the form of cluster/fight.json with figures of the tests' own, all unlike those of the game's: a turned figure in the game breaks no test.</summary>
 internal static class OurFight
 {
-    /// <summary>The file's text: a suit of 200, a body of 50 and a pause of a second.</summary>
+    /// <summary>The file's text: a suit of 200, a body of 50 and a pause of a second. The opponent warns for so long that he only keeps watch, where a test does not say otherwise.</summary>
     public const string Json = """
         {
           "pauseSeconds": 1.0, // a comment may stand in the file
@@ -36,7 +36,7 @@ internal static class OurFight
           },
           "opponent": {
             "post": { "standsSeconds": 5, "seesDegrees": 180, "looksSeconds": 3, "looksAgainSeconds": 10, "raisesWithinMetres": 30, "lowersBeyondMetres": 33, "keepsWithinMetres": 25 },
-            "grades": { "first": { "seesLateSeconds": 0.9 } }
+            "grades": { "first": { "seesLateSeconds": 0.9, "warnsSeconds": 45, "warnsAtLeastSeconds": 40, "warnsUntilMetres": 8, "waitsSeconds": 2, "standsBeforeAimSeconds": 0.6, "heavyEverySeconds": 13, "looksForSeconds": 2.5, "givesUpSeconds": 11 } }
           }
         }
         """;

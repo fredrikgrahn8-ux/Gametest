@@ -28,6 +28,14 @@ public partial class CellWatchTests
             LowersBeyondCm = 4_200,
             KeepsWithinCm = 3_600,
             SeesLateTurns = 12,
+            WarnsTurns = 50,
+            WarnsAtLeastTurns = 30,
+            WarnsUntilCm = 1_000,
+            WaitsTurns = 24,
+            StandsBeforeAimTurns = 8,
+            HeavyEveryTurns = 160,
+            LooksForTurns = 30,
+            GivesUpTurns = 140,
         },
     };
 
