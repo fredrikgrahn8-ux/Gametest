@@ -1,4 +1,3 @@
-using System.Globalization;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
@@ -27,19 +26,7 @@ public sealed partial class CellHost
         cell.Steer(turn);
         foreach (var said in cell.WatchToLog())
         {
-            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"watch: {Line(said)}"));
+            log.WriteLine($"watch: {said.Line()}");
         }
     }
-
-    private static string Line(WatchSaid said) => said.Did switch
-    {
-        WatchDid.Born => "born",
-        WatchDid.LetGo => "let go",
-        WatchDid.Looks => $"looks at player {said.Whom}",
-        WatchDid.Raises => $"raises the weapon at player {said.Whom}",
-        WatchDid.Lowers => $"lowers the weapon, from player {said.Whom}",
-        WatchDid.AtPost => "comes to a post",
-        WatchDid.Refused => "a step of his is refused",
-        _ => throw new InvalidOperationException($"{said.Did} has no line in the log"),
-    };
 }

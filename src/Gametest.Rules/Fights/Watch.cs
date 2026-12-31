@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Logic.Fights.Opponent;
 using Gametest.Rules.Protocol;
 
@@ -60,4 +61,19 @@ public enum WatchDid
 /// <summary>One thing that the one who keeps watch has done.</summary>
 /// <param name="Did">What.</param>
 /// <param name="Whom">At whom, by the player's number; 0 for what is at nobody.</param>
-public readonly record struct WatchSaid(WatchDid Did, int Whom);
+public readonly record struct WatchSaid(WatchDid Did, int Whom)
+{
+    /// <summary>What the log says of it. A thing that has no line here is said by its name: a word that is missing stops no server.</summary>
+    /// <returns>The line, without whose it is.</returns>
+    public string Line() => Did switch
+    {
+        WatchDid.Born => "born",
+        WatchDid.LetGo => "let go",
+        WatchDid.Looks => string.Create(CultureInfo.InvariantCulture, $"looks at player {Whom}"),
+        WatchDid.Raises => string.Create(CultureInfo.InvariantCulture, $"raises the weapon at player {Whom}"),
+        WatchDid.Lowers => string.Create(CultureInfo.InvariantCulture, $"lowers the weapon, from player {Whom}"),
+        WatchDid.AtPost => "comes to a post",
+        WatchDid.Refused => "a step of his is refused",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{Did}, player {Whom}"),
+    };
+}
