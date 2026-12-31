@@ -212,24 +212,29 @@ public partial class CellWatchTests
         }
     }
 
-    // By the way that the page tells: from north of the half, with the half between them, while he is on the other side; then to the west end of
-    // it, and when he has stopped at the post on the other side, creep along the inside. The one who creeps goes by what he is told himself.
-    // Nobody counts seconds as a clock does: he may begin after four of them and after twelve.
+    // By the way that the page tells: from north of the half, with the half between them, while he is on the other side; to the west end of it; by
+    // the inside of it, while he walks along the outside; and out past its other end, but not before his steps have fallen silent, for then he
+    // stands at the post there. The one who creeps goes by what he is told himself. Nobody counts seconds as a clock does: neither before he sets
+    // off, nor from when he hears steps; and steps that fall silent before he has counted are not the ones, so he counts anew from the next.
     [Theory]
-    [InlineData(4)]
-    [InlineData(6)]
-    [InlineData(8)]
-    [InlineData(10)]
-    [InlineData(12)]
-    public void ACreeperCanComeUpBehindHim(int countsTo)
+    [InlineData(4, 10)]
+    [InlineData(6, 10)]
+    [InlineData(8, 10)]
+    [InlineData(10, 10)]
+    [InlineData(12, 10)]
+    [InlineData(8, 9)]
+    [InlineData(8, 12)]
+    [InlineData(4, 9)]
+    [InlineData(12, 12)]
+    public void ACreeperCanComeUpBehindHim(int countsTo, int countsStepsTo)
     {
         var watch = new Steered(AsPlanned);
         var (at, nearest, creepsFrom) = ((X: -750.0, Z: 4_500.0), int.MaxValue, 0u);
         var way = new Queue<(double X, double Z)>([(-1_000, 2_000), (-1_050, 1_350)]);
-        var (hasSeenHim, goneSince, isSilentSince, comesUp) = (false, 0u, 0u, false);
+        var (hasSeenHim, goneSince, stepAt, stepsSince, goesIn, comesUp) = (false, 0u, 0u, 0u, false, false);
         (int XCm, int ZCm)? heardAt = null;
         watch.Joins(1, _ => FromTheMiddle((int)Math.Round(at.X), (int)Math.Round(at.Z)));
-        while (nearest > 1_000)
+        while (nearest > 1_160)
         {
             watch.Run(1);
             Assert.True(watch.Turn < Start + 2_500, $"He never came nearer than {nearest}, and stood at {at}.");
@@ -237,44 +242,63 @@ public partial class CellWatchTests
             var isInSight = told is { Hands: not (byte)HandsHold.NotTold };
             hasSeenHim |= isInSight;
             goneSince = isInSight ? watch.Turn : goneSince;
+            (int, int)? now = told is null ? null : (told.State.XCm, told.State.ZCm);
+            stepAt = now is not null && now != heardAt ? watch.Turn : stepAt;
+            heardAt = now;
             if (!hasSeenHim || (creepsFrom == 0 && watch.Turn < goneSince + (10 * countsTo)))
             {
                 continue;
             }
 
             creepsFrom = creepsFrom == 0 ? watch.Turn : creepsFrom;
+            var isSilent = watch.Turn > stepAt + 10;
             if (way.Count > 0)
             {
                 if (Creeps(way.Peek()))
                 {
                     way.Dequeue();
                 }
-
-                continue;
             }
-
-            // He waits at the west end until steps have come and have stopped. They have stopped before, at the post before that one: that is too
-            // early, so he counts too, some fifty seconds from when the other went out of sight.
-            if (!comesUp)
+            else if (!goesIn)
             {
-                (int, int)? now = told is null ? null : (told.State.XCm, told.State.ZCm);
-                isSilentSince = now is not null && now != heardAt ? watch.Turn : isSilentSince;
-                heardAt = now;
-                if (isSilentSince != 0 && watch.Turn >= isSilentSince + 5 && watch.Turn >= creepsFrom - (10 * countsTo) + 500)
-                {
-                    comesUp = true;
-                    way = new([(-950, 1_100), (-600, 1_000), (-100, 950)]);
-                }
-
-                continue;
+                stepsSince = isSilent ? 0 : stepsSince == 0 ? watch.Turn : stepsSince;
+                goesIn = stepsSince != 0 && watch.Turn >= stepsSince + (10 * countsStepsTo);
+                way = goesIn ? new([(-950, 1_100), (-300, 960)]) : way;
+            }
+            else if (!comesUp)
+            {
+                comesUp = isSilent;
+                way = comesUp ? new([(50, 750), (90, 870)]) : way;
+            }
+            else
+            {
+                // He has come out, and never saw a back within twelve metres.
+                Assert.Fail($"He came to {at} and no nearer than {nearest}.");
             }
 
-            nearest = Math.Min(nearest, Cell.DistanceCm(watch.Him, FromTheMiddle((int)at.X, (int)at.Z)));
+            nearest = isInSight && comesUp ? Math.Min(nearest, Cell.DistanceCm(watch.Him, FromTheMiddle((int)at.X, (int)at.Z))) : nearest;
         }
 
-        // He looks at one who stands out there before that, and never at the one who creeps.
+        // He stands at the post by the half and looks outward, and the other comes a little nearer meanwhile: not so near that a creeper is
+        // noticed behind his back, which is ten metres.
+        var (outward, came) = (watch.Him.HeadingCentiDegrees, watch.Turn);
+        while (watch.Him.HeadingCentiDegrees == outward && watch.Turn < came + 100)
+        {
+            watch.Run(1);
+            if (way.Count > 0 && Creeps(way.Peek()))
+            {
+                way.Dequeue();
+            }
+        }
+
+        // He looks at one who stands out there before that, and never at the one who creeps: he stands there his whole time, and turns to go on.
+        // The other has had his back for two seconds at least.
+        var atPost = watch.Said.Last(s => s.Did == WatchDid.AtPost).Turn;
         Assert.Contains(watch.Said, s => s.Did == WatchDid.Looks);
-        Assert.All(watch.Said.Where(s => s.Turn >= creepsFrom), s => Assert.Equal(WatchDid.AtPost, s.Did));
+        Assert.All(watch.Said.Where(s => s.Turn >= creepsFrom && s.Turn < watch.Turn), s => Assert.Equal(WatchDid.AtPost, s.Did));
+        Assert.InRange(watch.Turn - atPost, 60u, 62u);
+        Assert.InRange(watch.Turn - came, 20u, 60u);
+        Assert.InRange(Cell.DistanceCm(watch.Him, FromTheMiddle((int)at.X, (int)at.Z)), 1_001, 1_160);
 
         bool Creeps((double X, double Z) to)
         {
