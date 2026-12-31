@@ -6,10 +6,10 @@ public enum Covered : byte
     /// <summary>Nothing is in the way: all of a shot gets there.</summary>
     Open = 0,
 
-    /// <summary>He stands close behind something thin: it takes some of a shot.</summary>
+    /// <summary>He stands close behind something thin, or at its corner: it takes some of a shot.</summary>
     Thin = 1,
 
-    /// <summary>He stands close behind something solid, or at a corner: it takes most of a shot.</summary>
+    /// <summary>He stands close behind something solid, or at its corner: it takes most of a shot.</summary>
     Solid = 2,
 
     /// <summary>Neither sees or hits the other.</summary>

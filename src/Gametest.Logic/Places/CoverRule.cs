@@ -16,7 +16,7 @@ public static class CoverRule
     /// <param name="fromZCm">His z, in centimetres.</param>
     /// <param name="toXCm">The x of the one who is shot at, in centimetres.</param>
     /// <param name="toZCm">His z, in centimetres.</param>
-    /// <param name="things">What stands there: at least all that comes within <see cref="CoverReach.CornerCm"/> of the line. What hides nobody is left out.</param>
+    /// <param name="things">What stands there: at least all that comes within <see cref="CoverReach.CornerCm"/> of the line. What hides nobody is left out. Each of them is one thing, also when they touch: a low wall in pieces covers piece by piece, and a place for a fight has each low thing whole.</param>
     /// <param name="reach">How close one stands to have cover.</param>
     /// <returns>The least that anything lets through, and what does it: of two that do the same, the one that the line meets first.</returns>
     /// <exception cref="ArgumentOutOfRangeException">A place lies outside the small world.</exception>

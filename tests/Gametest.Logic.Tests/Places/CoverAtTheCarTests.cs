@@ -16,9 +16,10 @@ public class CoverAtTheCarTests
     /// <summary>The names of the eleven that one sees over.</summary>
     public static TheoryData<string> Low => [.. Car.Things.Select(t => t.Name).Where(n => n is not ("K1" or "K2"))];
 
+    // The two halves and the brake shoe are solid, and all the cargo is thin.
     [Fact]
     public void EachThingCoversByTheKindItsListSays() =>
-        Assert.Equal(Car.Things.Select(t => t.Cover), InTheWorld.Select(s => s.By));
+        Assert.Equal(["K1", "K2", "M"], Car.Things.Where(t => t.Solid.By == Cover.Solid).Select(t => t.Name).Order());
 
     [Theory]
     [InlineData(600, -100, -1_370, -100, Covered.Thin, "W1")]
@@ -208,6 +209,10 @@ public class CoverAtTheCarTests
                 var from = (spot.X + (off * way.X), spot.Z + (off * way.Z));
                 Assert.False(IsHiddenByIt(from, spot), $"{name}: {spot} from {from}");
                 Assert.False(IsHiddenByIt(spot, from), $"{name}: {from} from {spot}");
+
+                // And it is seen over, not past a corner that is close by.
+                var ((oneX, oneZ), (otherX, otherZ)) = (InWorld(from), InWorld(spot));
+                Assert.True(Sightline.PassesBothWays(Land, oneX, oneZ, otherX, otherZ, thing.On, thing.HeightCm, endsInside: false), $"{name}: {spot} from {from}");
             }
         }
 

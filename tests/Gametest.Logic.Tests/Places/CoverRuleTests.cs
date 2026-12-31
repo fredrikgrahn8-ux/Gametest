@@ -178,6 +178,29 @@ public class CoverRuleTests
         Assert.Equal(at, stood.At, 9);
     }
 
+    // Both ask the same line, to the last decimal: it is laid from the one with the smaller x, also for the one who asks from the other end.
+    [Fact]
+    public void TheLineIsLaidFromTheSameEndWhoeverAsks()
+    {
+        var random = new Random(31);
+        var hidden = 0;
+        for (var pair = 0; pair < 2_000; pair++)
+        {
+            var (west, east) = ((random.Next(-500, 900), random.Next(-600, 600)), (random.Next(1_300, 3_000), random.Next(-600, 600)));
+            var (there, back) = (Between(null, west, east, Hull), Between(null, east, west, Hull));
+            if (there.By != Covered.Hidden)
+            {
+                continue;
+            }
+
+            hidden++;
+            var (enter, leave) = Hull.On.Crossed(west.Item1, west.Item2, east.Item1, east.Item2)!.Value;
+            Assert.Equal((enter, 1 - leave), (there.At, back.At));
+        }
+
+        Assert.True(hidden > 500, $"{hidden}");
+    }
+
     // On the one side of the wall the way round is free, on the other something stands close beside it. The one in the south is
     // 95 cm from the corner on the free side. The one in the north is 153 cm from his there, and 147 from the one on the other side.
     [Theory]
