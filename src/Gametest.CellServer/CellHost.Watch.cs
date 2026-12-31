@@ -29,4 +29,13 @@ public sealed partial class CellHost
             log.WriteLine($"watch: {said.Line()}");
         }
     }
+
+    // After the fight: what his presses came to. A window is sent it, and he has none.
+    private void LogTheWatchsAnswers()
+    {
+        foreach (var answer in cell.WatchAnswers())
+        {
+            log.WriteLine($"watch: {Watch.Line(answer)}");
+        }
+    }
 }

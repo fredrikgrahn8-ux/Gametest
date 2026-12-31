@@ -75,6 +75,52 @@ public class WatchOnTwoServersTests
         Assert.Equal((1, Watch.Id, (byte)FightHeft.Hit), (told.Shooter, told.Target, told.Heft));
     }
 
+    // He in the east and a player in the west fire at each other. Each shot does its harm once, where the one it hits stands; and he knows from the
+    // shot alone who it is that he has been hit by, for that one was never warned.
+    [Fact]
+    public void HeFightsWhoStandsOnTheOtherServer()
+    {
+        var world = New((server, _) => server == East);
+        var watches = world.Acts;
+        var (pressed, said) = (new List<uint>(), new List<WatchSaid>());
+        world.Acts = server =>
+        {
+            watches!(server);
+            if (server == East)
+            {
+                world[East].Steer(world.Turn);
+                said.AddRange(world[East].WatchToLog());
+                pressed.AddRange(world[East].WatchToLog().Where(s => s.Did == WatchDid.Presses).Select(_ => world.Turn));
+            }
+            else if (world.Turn > TwoServers.Start + 20)
+            {
+                world[West].Mark(1, world.Turn, Watch.Id);
+                if (world.Turn % 25 == 0)
+                {
+                    world[West].Press(1, Burst, 1, world.Turn);
+                }
+            }
+        };
+        world.Run(200);
+
+        Assert.Empty(world.Fell);
+        Assert.True(pressed.Count >= 3);
+        Assert.Contains(said, s => s is { Did: WatchDid.Fights, Whom: 1 });
+        Assert.DoesNotContain(said, s => s.Did == WatchDid.Refused);
+        Assert.DoesNotContain(world.Answers, a => a.Player == Watch.Id);
+        foreach (var (who, at, server) in new[] { (Watch.Id, 1, West), (1, Watch.Id, East) })
+        {
+            var fired = world.Told.Select(t => t.Shot).Where(s => s.Who == who && s.At == at).ToList();
+            var felt = world.Felt.Where(f => f.Shot.Who == who).ToList();
+            Assert.True(fired.Count >= 3);
+            Assert.Equal(fired.SkipLast(1), felt.Select(f => f.Shot).Take(fired.Count - 1));
+            Assert.Equal(felt.Count, felt.Distinct().Count());
+            Assert.All(felt, f => Assert.Equal(server, f.Server));
+            var he = world[server].FighterOf(at)!;
+            Assert.Equal(felt.Sum(f => f.Shot.HarmTenths), Ours.SuitTenths + Ours.BodyTenths - he.SuitTenths - he.BodyTenths);
+        }
+    }
+
     // The new map comes to one server two turns before the other. The new owner has it first, and both have him; or the old one has, and
     // for a while nobody does.
     [Theory]

@@ -100,6 +100,26 @@ public class CellHostWatchTests
         Assert.Empty(server.ToPlayer(Watch.Id));
     }
 
+    // The one he warns has marked him, and so he fights. What he presses and what it came to stands in the log and is sent to nobody; the one he
+    // fires at is told of the shot.
+    [Fact]
+    public async Task HisPressesAreAnsweredInTheLogAlone()
+    {
+        await using var server = New(AtTheCar, json: OurFight.Json);
+        server.Join(Inside);
+        await server.UntilAsync(() => server.Told<Effect>().Any(e => e.WarnPercent > 0));
+        server.Send(new Mark(Watch.Id));
+        await server.UntilAsync(() => server.Log.Contains("watch: press 1 goes") && server.Told<ShotsTold>().Count > 0);
+
+        var watch = server.Log.Where(l => l.StartsWith("watch:", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["watch: fights player 1", "watch: press 1, ControlledBurst at player 1", "watch: press 1 goes"], watch.SkipWhile(l => l != "watch: fights player 1").Take(3));
+        Assert.DoesNotContain(watch, l => l.Contains("refused", StringComparison.Ordinal));
+        Assert.Contains(server.Log, l => l.StartsWith($"fight: player {Watch.Id} at player 1, Controlled Burst", StringComparison.Ordinal));
+        Assert.Equal((Watch.Id, 1), server.Told<ShotsTold>()[0].Shots.Select(s => (s.Shooter, s.Target)).Single());
+        Assert.Empty(server.Told<PressAnswer>());
+        Assert.Empty(server.ToPlayer(Watch.Id));
+    }
+
     [Fact]
     public async Task AMapThatGivesHisPostAwayLetsHimGo()
     {
@@ -238,7 +258,9 @@ public class CellHostWatchTests
         server.Join(Inside, 2);
         await server.UntilAsync(() => server.Told<Effect>(2).Any(e => e.WarnPercent > 0));
         server.Send(new Mark(Watch.Id), 2);
-        await server.UntilAsync(() => server.Told<Effect>(2).Any(e => e.YourLock >= 80));
+
+        // At less than half a lock, which his helmet does not warn him of yet: he is felled before he has pressed anything.
+        await server.UntilAsync(() => server.Told<Effect>(2).Any(e => e.YourLock >= 35));
         server.Send(new PressAbility(Burst, 1), 2);
         await server.UntilAsync(() => server.Log.Contains($"trial: player {Watch.Id} stands up"));
         await server.UntilAsync(() => server.Told<Positions>().Count >= 200);

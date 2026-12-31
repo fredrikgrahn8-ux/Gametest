@@ -376,7 +376,7 @@ public partial class CellWatchTests
         Assert.Equal(0, locks.Single(l => l.Turn == lowers.Turn).Lock);
     }
 
-    // He is felled on his way by one who stands outside what he keeps. He looks at nobody while he lies there, also when one jogs by, and up again he
+    // He is felled on his way by one who stands outside what he keeps, and whom he fires back at. He looks at nobody while he lies there, also when one jogs by, and up again he
     // begins at his first post, and goes the first leg.
     [Fact]
     public void HeIsBackAtHisPostAfterAFall()
@@ -393,12 +393,16 @@ public partial class CellWatchTests
             Assert.True(watch.Turn < Start + 600);
         }
 
-        var lies = watch.Him;
+        var (lies, fell) = (watch.Him, watch.Turn);
         Assert.False(IsAtAPost(lies));
+        Assert.NotEmpty(watch.Presses);
         var said = watch.Said.Count;
         watch.Joins(2, turn => FromTheMiddle(-4_500, Math.Abs(((int)turn * 50 % 3_000) - 1_500)));
         watch.Run((int)UpAfter - 1, () => Assert.Equal(lies, watch.Him));
-        Assert.Equal(said, watch.Said.Count);
+
+        // That the fight is over is all that is said meanwhile.
+        Assert.Equal([(fell + 1, WatchDid.Lowers, 1), (fell + 1, WatchDid.Quiet, 1)], watch.Said[said..]);
+        said = watch.Said.Count;
         watch.Run(1);
         Assert.Equal(Post, watch.Him);
         Assert.False(HimIn(watch.Cell).IsDown);
@@ -431,7 +435,8 @@ public partial class CellWatchTests
         Assert.Equal(Watch.Id, watch.Cell.Mark(1, watch.Turn + 1, Watch.Id) ?? MarksWhenHeIsBorn(watch));
         while (!HimIn(watch.Cell).IsDown)
         {
-            if (watch.Turn >= Start + 70)
+            // From when he is at the end of the first leg, for he goes no farther than the end of the next while he fights.
+            if (watch.Him.ZCm - TheCar.Watch.MiddleZCm > 1_750)
             {
                 watch.Cell.Press(1, Burst, 1, watch.Turn + 1);
             }
@@ -442,12 +447,13 @@ public partial class CellWatchTests
 
         // On the second leg, or just before it.
         Assert.True(watch.Him.ZCm - TheCar.Watch.MiddleZCm > 1_650, $"He lies at {watch.Him}.");
-        var (rises, said) = (watch.Turn + UpAfter, watch.Said.Count);
+        var (rises, said) = (watch.Turn + UpAfter, watch.Said.Count + 2);
         watch.Leaves(1);
         watch.Joins(2, turn => OnTheLineFromHisPost(2_900 + (50 * Math.Clamp((int)(turn - rises) + 14, 0, 45))));
         watch.Run((int)UpAfter - 1, () => Assert.True(Assert.Single(watch.Cell.WatchSees!.Others) is { PlayerId: 2, Hands: (byte)HandsHold.Carbine }));
         watch.Run(1);
         Assert.Equal((rises, Post), (watch.Turn, watch.Him));
+        Assert.Equal([(rises - UpAfter + 1, WatchDid.Lowers, 1), (rises - UpAfter + 1, WatchDid.Quiet, 1)], watch.Said[(said - 2)..]);
         watch.Run(60, () => Assert.All(watch.Cell.WatchSees!.Others, o => Assert.Equal((2, (byte)HandsHold.NotTold), (o.PlayerId, o.Hands))));
         Assert.Equal([(rises + 22, WatchDid.Looks, 2)], watch.Said[said..]);
 
@@ -616,6 +622,16 @@ public partial class CellWatchTests
 
         public IReadOnlyList<(int PlayerId, WorldState Message)> States { get; private set; } = [];
 
+        // What the players do besides, when their states of the turn have come: whom they mark, and what they press.
+        public Action? Acts { get; set; }
+
+        // The keys that he has pressed, and what they came to.
+        public List<(uint Turn, FightAbility Ability, byte Number)> Presses { get; } = [];
+
+        public List<(uint Turn, PressAnswer Answer)> Answers { get; } = [];
+
+        public List<FightEvent> Events { get; } = [];
+
         // Before his first turn he is where he is to be born.
         public State Him => Cell.Members.Any(m => m.PlayerId == Watch.Id) ? StateOf(Cell) : Post;
 
@@ -653,10 +669,13 @@ public partial class CellWatchTests
                     Assert.NotEqual(UpdateResult.Refused, Cell.Update(player, PlayerState.Of(((Turn - Start) * 3 / 2) + 1, window(Turn), lamp: false, working: false, way: 0, strolls: Strolls)));
                 }
 
+                Acts?.Invoke();
                 Cell.KeepWatch(Turn, IsHis);
                 Cell.Steer(Turn);
                 Said.AddRange(Cell.WatchToLog().Select(s => (Turn, s.Did, s.Whom)));
-                Cell.RunFight(Turn);
+                Presses.AddRange(Cell.WatchToLog().Where(s => s.Did == WatchDid.Presses).Select(s => (Turn, s.Ability!.Value, s.Number)));
+                Events.AddRange(Cell.RunFight(Turn));
+                Answers.AddRange(Cell.WatchAnswers().Select(a => (Turn, a)));
                 States = Cell.Tick(Turn);
                 each?.Invoke();
             }

@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Fights.Opponent;
 using Gametest.Logic.Things;
 using Gametest.Rules.Fights;
@@ -268,6 +269,61 @@ public class WatchEyesTests
         eyes.Take(Told(Start + 1, other with { Body = (byte)BodyState.Downed }));
         Assert.Equal(isSeen, Assert.Single(eyes.Now(Start + 1, Him()).Others).IsDown);
     }
+
+    // Who fired and who hit him he is told with the picture of the same turn, as late as it, and once.
+    [Fact]
+    public void HeSeesAShotAsLateAsAllElse()
+    {
+        var eyes = new WatchEyes(Late);
+        for (var turn = Start; turn <= Start + 40; turn++)
+        {
+            ToldShot[] shots = turn == Start + 5 ? [Shot(1, Watch.Id)] : turn == Start + 9 ? [Shot(2, 1)] : [];
+            eyes.Take(Told(turn, Seen(1, 3_000, 0), Seen(2, 0, 3_000)), shots.Length == 0 ? null : new(turn, shots));
+            var sees = eyes.Now(turn, Him());
+            int[] haveFired = turn == Start + 5 + Late ? [1] : turn == Start + 9 + Late ? [2] : [];
+            Assert.Equal((turn, turn == Start + 5 + Late ? 1 : 0), (turn, sees.HitBy));
+            Assert.Equal(haveFired, sees.Others.Where(o => o.HasFired).Select(o => o.Id));
+        }
+    }
+
+    [Fact]
+    public void AShotIsNotLostWhenTurnsAre()
+    {
+        var eyes = new WatchEyes(0);
+        eyes.Take(Told(Start, Seen(1, 3_000, 0)), new(Start, [Shot(1, Watch.Id)]));
+        eyes.Take(Told(Start + 1, Seen(1, 3_000, 0)));
+        var sees = eyes.Now(Start + 8, Him());
+        Assert.Equal((1, true), (sees.HitBy, Assert.Single(sees.Others).HasFired));
+        sees = eyes.Now(Start + 9, Him());
+        Assert.Equal((0, false), (sees.HitBy, Assert.Single(sees.Others).HasFired));
+    }
+
+    // He is told of one. It is the one he has marked, whoever came first; and of others the last.
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 3)]
+    [InlineData(0, 3)]
+    [InlineData(4, 3)]
+    public void OfThreeWhoHitHimItIsTheOneHeHasMarked(int marked, int hitBy)
+    {
+        var eyes = new WatchEyes(0);
+        eyes.Take(Told(Start, Seen(1, 3_000, 0), Seen(2, 0, 3_000), Seen(3, 0, 2_000)), new(Start, [Shot(1, Watch.Id), Shot(2, Watch.Id), Shot(3, Watch.Id), Shot(4, 1)]));
+        Assert.Equal(hitBy, eyes.Now(Start, Him() with { Marked = marked }).HitBy);
+    }
+
+    // One that went past him has hit nobody, one at another has not hit him, and of one whose shooter he is not told he knows no shooter.
+    [Fact]
+    public void OnlyAHitOfAShooterHeIsToldOfHitsHim()
+    {
+        var eyes = new WatchEyes(0);
+        eyes.Take(Told(Start, Seen(1, 3_000, 0), Seen(2, 0, 3_000)), new(Start, [Shot(1, Watch.Id) with { Heft = 0 }, Shot(2, 1), Shot(0, Watch.Id)]));
+        var sees = eyes.Now(Start, Him());
+        Assert.Equal(0, sees.HitBy);
+        Assert.Equal([true, true], sees.Others.Select(o => o.HasFired));
+    }
+
+    private static ToldShot Shot(int from, int at) => new(from, at, (byte)FightAbility.ControlledBurst, (byte)FightHeft.Hit, 0);
 
     // The same message again, and one that is older than what he has, change nothing.
     [Fact]
