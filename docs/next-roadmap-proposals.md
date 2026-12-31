@@ -117,6 +117,11 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | The window that asks how many can go by itself while one types, when a comrade takes the last or the silo shuts: the digits typed after it go to the game, where 2 uses an ability and 1 takes out the tool or fires | #193, review |
 | On a French keyboard the row of digits types nothing into the number without **Shift**: a key that gives a sign is never read by its name. The number pad works | #193, review |
 | The window that asks how many says what lies in the square, not what there is room for: with room for 225 a typed 300 becomes 225 under "of 550 ore". Proposed, if it puzzles: "of 550 ore, room for 225" | #193, review |
+| With the backpack already open, **E** does nothing about a silo (`client/MatchGui.cs:372`, on main since #173): seen after a server takeover and after **Esc** at the box. **B**, then **E**, opens it. The mend: **E** opens the box beside an open backpack | #193, review |
+| A press on squares that have just moved is ignored without a word, for about half a second (`PointerRests`), as when "You took ..." goes and the boxes move up | #193, review |
+| A part laid down while the server is silent, or a second quick part of the same square, can be let go without a word (`CrossingLine.cs:297-304`). Nothing is lost | #193, review |
+| `DragIsLetGo` leaves the slider's state as it was, held or not. Hardly reachable | #193, review |
+| A node with its own `_UnhandledKeyInput` can forget the silence while a number is asked for: the wiring test does not look for it. To see to before new keys are added | #193, review |
 
 ### Server and saves
 

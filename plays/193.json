@@ -65,7 +65,7 @@
       }
     ]
   },
-  "ifStuck": "Kom {Log out} när du inte ville det: tryck [Esc] igen. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Frågar Windows om tröga tangenter: svara nej. Händer inget när du klickar på krysset: klicka en gång i fönstret och tryck [Alt]+[F4].",
+  "ifStuck": "Kom {Log out} när du inte ville det: tryck [Esc] igen. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Frågar Windows om tröga tangenter: svara nej. Händer inget när du klickar på krysset: klicka en gång i fönstret och tryck [Alt]+[F4]. Försvinner silons ruta men ryggsäcken står kvar: tryck [B] och sedan [E].",
   "starts": [
     {
       "title": {
@@ -95,9 +95,9 @@
           "you": "[Ctrl] + klick, siffror, {OK}"
         },
         {
-          "what": "Stapeln och tillbaka, 2 min",
+          "what": "Reglaget och tillbaka, 2 min",
           "first": "står stilla",
-          "second": "drar stapeln, lägger tillbaka 10, ångrar sig",
+          "second": "drar reglaget, lägger tillbaka 10, ångrar sig",
           "you": "[Ctrl] + klick, [Enter], [Esc]"
         },
         {
@@ -199,7 +199,7 @@
         {
           "in": "second",
           "do": "håll [Ctrl] nere och klicka en gång på malmen i silon. *Håll kvar [Ctrl]*, skriv siffrorna 2 och 5, och släpp sedan [Ctrl].",
-          "until": "Ett litet fönster med rubriken {How many?} ligger över rutorna. Det täcker malmen och är meningen så. I fönstret finns en vit stapel, ett tal, {OK} och {Cancel}. Talet är 25, och raden under rubriken säger {of 1000 ore} och {with this 1.0 kg}. Står talet kvar på 500: släpp [Ctrl] och skriv 2 och 5 igen, och säg till mig i chatten att siffrorna inte gick med [Ctrl] nere.",
+          "until": "Ett litet fönster med rubriken {How many?} ligger över rutorna. Det täcker malmen och är meningen så. I fönstret finns ett reglage (ett vitt streck), ett tal, {OK} och {Cancel}. Talet är 25, och raden under rubriken säger {of 1000 ore} och {with this 1.0 kg}. Står talet kvar på 500: släpp [Ctrl] och skriv 2 och 5 igen, och säg till mig i chatten att siffrorna inte gick med [Ctrl] nere.",
           "shows": [
             1
           ],
@@ -242,16 +242,16 @@
         },
         {
           "in": "second",
-          "do": "för pilen till den vita stapeln i fönstret. Tryck ner vänster musknapp, dra långt åt *höger*, och släpp.",
-          "until": "Talet blir 725, så mycket du orkar bära med de 25 du har, och raden säger {with this 30.0 kg}. Stapeln är full.",
+          "do": "för pilen till reglaget i fönstret. Tryck ner vänster musknapp, dra åt *höger* till reglagets slut, inte längre, och släpp.",
+          "until": "Talet blir 725, så mycket du orkar bära med de 25 du har, och raden säger {with this 30.0 kg}. Reglaget är fullt.",
           "shows": [
             2
           ]
         },
         {
           "in": "second",
-          "do": "tryck ner på stapeln igen, dra långt åt *vänster*, och släpp.",
-          "until": "Talet blir 1, och raden säger {with this 1.0 kg}. Stapeln är tom. Talet och stapeln säger alltid samma sak.",
+          "do": "tryck ner på reglaget igen, dra åt *vänster* till reglagets slut, inte längre, och släpp.",
+          "until": "Talet blir 1, och raden säger {with this 1.0 kg}. Reglaget är tomt. Talet och reglaget säger alltid samma sak.",
           "shows": [
             2
           ]
@@ -392,7 +392,7 @@
     },
     {
       "title": {
-        "sv": "Stapeln och talet säger samma sak",
+        "sv": "Reglaget och talet säger samma sak",
         "en": "The slider and the number say the same"
       },
       "given": {
@@ -400,7 +400,7 @@
         "en": "the window that asks how many, open on the ore in the silo"
       },
       "when": {
-        "sv": "jag drar stapeln till ena änden och sedan till den andra, och trycker på {Cancel}",
+        "sv": "jag drar reglaget till ena änden och sedan till den andra, och trycker på {Cancel}",
         "en": "I drag the slider to one end and then to the other, and press {Cancel}"
       },
       "then": {
