@@ -13,7 +13,7 @@ namespace Gametest.Rules.Tests.Fights;
 
 // Somebody in the cell whom no window steers: he is born, seen, hit, falls and stands up like anybody, and nothing of him is saved,
 // handed over or told to him. The figures are the tests' own (OurFight), with no chance in them.
-public class CellWatchTests
+public partial class CellWatchTests
 {
     private const byte Burst = (byte)FightAbility.ControlledBurst;
     private const uint UpAfter = 60;
@@ -227,6 +227,14 @@ public class CellWatchTests
         var cell = New(fight: fight, trial: trial);
         Assert.Contains(missing, Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: true)).Message, StringComparison.Ordinal);
         Assert.Contains(missing, Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: false)).Message, StringComparison.Ordinal);
+        Assert.Empty(cell.Members);
+    }
+
+    [Fact]
+    public void HeNeedsFiguresOfHisOwn()
+    {
+        var cell = new Cell(Ground.SmallWorld) { Car = true, Fight = new(Ours with { Opponent = null }, 1, "{}"), Trial = new(new TrialRules(UpAfter, WholeAfter), _ => Post), Watch = Round };
+        Assert.Contains("Opponent", Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: true)).Message, StringComparison.Ordinal);
         Assert.Empty(cell.Members);
     }
 

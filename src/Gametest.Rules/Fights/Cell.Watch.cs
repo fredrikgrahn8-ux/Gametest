@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Fights.Opponent;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
@@ -10,15 +11,27 @@ namespace Gametest.Rules;
 //
 // What sets him apart is said here and asked by IsWatch: he is in no save, is handed over to nobody though he may stand on a neighbour's
 // ground, is given nothing, does not let a town's clock go, and what a tick makes for him is kept here (WatchSees) and told to nobody.
-// He has no client: no turn has been heard of him before he is steered for the first time.
+// He has no client: no turn has been heard of him before he is steered for the first time (Steer), and what steers him comes in by the same doors
+// as what a window sends.
 public sealed partial class Cell
 {
     // The turn he was born here in, while he is here.
     private uint watchBornIn;
 
+    // The most he turns in a turn: thirty degrees.
+    private const int WatchTurnsCentiDegrees = 3_000;
+
+    // What has been said of him, and how much of it was there when he was steered last.
+    private readonly List<WatchSaid> watchSaid = [];
+    private int watchSaidBefore;
+
+    // His eyes and what he remembers, while he is here.
+    private Steering? steering;
+
     /// <summary>
     /// Somebody keeps watch in this world, where the cell server that owns his first post bears him (<see cref="KeepWatch"/>); null by
-    /// default, and then there is nobody. He needs a <see cref="Fight"/> and a <see cref="Trial"/>.
+    /// default, and then there is nobody. He needs a <see cref="Fight"/> with his figures (<see cref="FightFigures.Opponent"/>) and a
+    /// <see cref="Trial"/>.
     /// </summary>
     public WatchWorld? Watch { get; init; }
 
@@ -33,7 +46,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// Sees to it that the one who keeps watch is here when he is this server's, and else is not. It is asked in every turn, before
-    /// <see cref="RunFight"/>. He is born at his first post, whole and with nobody marked, wherever he was seen until then, and let go
+    /// <see cref="Steer(uint)"/> and <see cref="RunFight"/>. He is born at his first post, whole and with nobody marked, wherever he was seen until then, and let go
     /// as somebody who left: he takes nothing along from server to server. At his birth nobody here has him marked or remembers to have
     /// seen him, and whoever comes here later with a mark from before it has nobody marked. A server where he is not born keeps the
     /// marks on him that it has, and takes those that come to it, but for a hand-over that goes again (<see cref="Adopt"/>). Nothing
@@ -42,7 +55,7 @@ public sealed partial class Cell
     /// <param name="turn">The turn.</param>
     /// <param name="isMine">Whether his first post is this server's.</param>
     /// <returns>The leave message for each player here, when he is let go, and when he is born who was seen in another place.</returns>
-    /// <exception cref="InvalidOperationException">There is a <see cref="Watch"/> in a world without a fight or without a trial.</exception>
+    /// <exception cref="InvalidOperationException">There is a <see cref="Watch"/> in a world without a fight, without his figures in it or without a trial.</exception>
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> KeepWatch(uint turn, bool isMine)
     {
         if (Watch is not { } world)
@@ -53,6 +66,11 @@ public sealed partial class Cell
         if (Fight is null || Trial is null)
         {
             throw new InvalidOperationException($"Somebody keeps watch, and the world has no {(Fight is null ? nameof(Fight) : nameof(Trial))}.");
+        }
+
+        if (Fight.Figures.Opponent is not { } figures)
+        {
+            throw new InvalidOperationException($"Somebody keeps watch, and the fight has no figures of his ({nameof(FightFigures.Opponent)}).");
         }
 
         var isHere = members.ContainsKey(Fights.Watch.Id);
@@ -69,7 +87,8 @@ public sealed partial class Cell
 
         if (isHere)
         {
-            WatchSees = null;
+            (WatchSees, steering) = (null, null);
+            watchSaid.Add(new(WatchDid.LetGo, 0));
             return Leave(Fights.Watch.Id);
         }
 
@@ -80,9 +99,108 @@ public sealed partial class Cell
         }
 
         watchBornIn = turn;
+        steering = new(turn, figures.SeesLateTurns);
+        watchSaid.Add(new(WatchDid.Born, 0));
         Add(Fights.Watch.Id, new Member(world.FirstPost, null, Fights.Watch.Place, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(turn)));
         return wasSeen ? [.. Steered.Select(m => (m.PlayerId, new PlayerLeft(Fights.Watch.Id)))] : [];
     }
+
+    /// <summary>
+    /// The one who keeps watch does what he does in a turn: he is told what is old enough of what <see cref="Tick"/> has made for him
+    /// (<see cref="WatchEyes"/>), his mind (<see cref="OpponentMind"/>) says what he wants, and it is asked for as a window asks: a mark by
+    /// <see cref="Mark"/> and <see cref="ClearMark"/>, and one state by <see cref="Update(int, PlayerState)"/>. All that it comes to is for the
+    /// rules to say, and he begins each turn from where they have him. It is asked in every turn, after the turn's messages and
+    /// <see cref="KeepWatch"/> and before <see cref="RunFight"/>; in a turn that has been before he does nothing, and nothing while he is not
+    /// here.
+    /// </summary>
+    /// <param name="turn">The turn. Some may have been left out since the last: he goes on from where he was, a second's way at most.</param>
+    public void Steer(uint turn)
+    {
+        watchSaid.RemoveRange(0, watchSaidBefore);
+        if (steering is { } he && (he.SteeredIn is null || turn > he.SteeredIn) && members.TryGetValue(Fights.Watch.Id, out var member))
+        {
+            Steer(turn, he, member);
+        }
+
+        watchSaidBefore = watchSaid.Count;
+    }
+
+    /// <summary>
+    /// What the one who keeps watch has done in the turn that he was last steered in, in the order he did it, and before it that he was born or
+    /// let go since the turn before (<see cref="KeepWatch"/>). It is for the log. A mark that is refused is not in it.
+    /// </summary>
+    /// <returns>Each thing once, until the next <see cref="Steer(uint)"/>.</returns>
+    public IReadOnlyList<WatchSaid> WatchToLog() => watchSaid;
+
+    private void Steer(uint turn, Steering he, Member member)
+    {
+        if (WatchSees is { } told)
+        {
+            he.Eyes.Take(told);
+        }
+
+        var gone = he.Goes(turn);
+        var self = new OpponentSelf(
+            member.State.XCm, member.State.ZCm, member.State.HeadingCentiDegrees, member.Condition.Body == BodyState.Downed,
+            OnlyWalksTurnsOf(Fights.Watch.Id) > 0, WatchMarks().Quality / 10, WatchMarks().Target);
+        var (does, memory) = OpponentMind.Next(he.Eyes.Now(turn, self), he.Memory, Watch!.Round, Fight!.Figures.Opponent!);
+        he.Memory = memory;
+        MarksAsHeWants(turn, he, does.Marks);
+        if (memory.LooksSince == turn)
+        {
+            watchSaid.Add(new(WatchDid.Looks, memory.LooksAt));
+        }
+
+        // He turns first, and goes when he faces the way that he is to go.
+        var heading = TurnedTowards(member.State.HeadingCentiDegrees, does.HeadingCentiDegrees);
+        var at = member.State with { HeadingCentiDegrees = heading };
+        if (does.Goes == OpponentGoes.Strolls && heading == member.State.HeadingCentiDegrees)
+        {
+            var (xCm, zCm) = RoundWalk.At(Watch.Round, RoundWalk.Step(Watch.Round, memory.Spot, gone, does.Back, stopsAtPosts: true));
+            at = new(xCm, zCm, heading);
+        }
+
+        Update(Fights.Watch.Id, PlayerState.Of(he.ClientTurn, at, lamp: false, working: false, way: 0, strolls: true));
+    }
+
+    // A mark that is refused is asked for again in the next turn, as his mind says, and costs nothing. What is said is what has come of it: also
+    // that the rules have let go of one, as when that one fell.
+    private void MarksAsHeWants(uint turn, Steering he, int whom)
+    {
+        if (whom == 0)
+        {
+            ClearMark(Fights.Watch.Id);
+        }
+        else if (whom != WatchMarks().Target)
+        {
+            Mark(Fights.Watch.Id, turn, whom);
+        }
+
+        var marked = WatchMarks().Target;
+        if (marked == he.WeaponIsUpAt)
+        {
+            return;
+        }
+
+        if (he.WeaponIsUpAt != 0)
+        {
+            watchSaid.Add(new(WatchDid.Lowers, he.WeaponIsUpAt));
+        }
+
+        if (marked != 0)
+        {
+            watchSaid.Add(new(WatchDid.Raises, marked));
+        }
+
+        he.WeaponIsUpAt = marked;
+    }
+
+    // Whom he has marked, and his lock in tenths of a percent.
+    private (int Target, int Quality) WatchMarks() => locks.GetValueOrDefault(Fights.Watch.Id);
+
+    // The shorter way round, and no faster than a body turns.
+    private static short TurnedTowards(short from, int to) =>
+        Heading.Normalise(from + Math.Clamp(Heading.Normalise(to - from), (short)-WatchTurnsCentiDegrees, (short)WatchTurnsCentiDegrees));
 
     // Whether this is he, and not a player: his number is his only where somebody keeps watch.
     private bool IsWatch(int playerId) => playerId == Fights.Watch.Id && Watch is not null;
@@ -112,5 +230,41 @@ public sealed partial class Cell
 
         WatchSees = states.Where(s => IsWatch(s.PlayerId)).Select(s => s.Message).SingleOrDefault();
         return [.. states.Where(s => !IsWatch(s.PlayerId))];
+    }
+
+    /// <summary>What he has of his own while he is here: his eyes, what he remembers, and the count of turns that his window would have.</summary>
+    private sealed class Steering(uint turn, int lateTurns)
+    {
+        // His client counts in halves, for its turns are one and a half to each of the server's.
+        private const uint HalvesPerTurn = 2 * Protocol.Protocol.ClientTurnsPerSecond / ServerTurnsPerSecond;
+
+        // No more at once than a second's, however long nobody has steered him: he goes no farther than that in one step.
+        private const uint MostHalves = 2 * Protocol.Protocol.ClientTurnsPerSecond;
+
+        private uint halves = 2;
+
+        public WatchEyes Eyes { get; } = new(lateTurns);
+
+        public OpponentMemory Memory { get; set; } = OpponentMemory.Begins(turn);
+
+        // The last turn he was steered in; null before the first.
+        public uint? SteeredIn { get; private set; }
+
+        // Whom he had marked when that was last said, 0 for nobody.
+        public int WeaponIsUpAt { get; set; }
+
+        public uint ClientTurn => halves / 2;
+
+        // The turns until this one have gone. How far the calm walk goes in them, in centimetres: of the whole count, so that nothing is lost by
+        // rounding.
+        public int Goes(uint turn)
+        {
+            var before = WayCm();
+            halves += SteeredIn is { } last ? (uint)Math.Min((ulong)(turn - last) * HalvesPerTurn, MostHalves) : 0;
+            SteeredIn = turn;
+            return (int)(WayCm() - before);
+
+            long WayCm() => (long)ClientTurn * FootSpeeds.StrollCmPerSecond / Protocol.Protocol.ClientTurnsPerSecond;
+        }
     }
 }

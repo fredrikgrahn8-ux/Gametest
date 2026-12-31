@@ -3412,6 +3412,9 @@ public sealed partial class Cell
     public static int SpeedCmPerSecond(State from, State to, uint turns) =>
         Speed(from, to, turns, Protocol.Protocol.ClientTurnsPerSecond);
 
+    // The same for one whose places are known by the server's turns.
+    internal static int SpeedOverTurns(State from, State to, uint turns) => Speed(from, to, turns, ServerTurnsPerSecond);
+
     private static int Speed(State from, State to, uint turns, int turnsPerSecond)
     {
         ArgumentOutOfRangeException.ThrowIfZero(turns);
@@ -3716,7 +3719,7 @@ public sealed partial class Cell
             var (oldest, since) = samples[0];
             if (turn - since >= ShadowSpeedSpanTurns)
             {
-                Movement = Signature.MovementFromSpeed(Speed(oldest, state, turn - since, ServerTurnsPerSecond));
+                Movement = Signature.MovementFromSpeed(SpeedOverTurns(oldest, state, turn - since));
             }
         }
     }

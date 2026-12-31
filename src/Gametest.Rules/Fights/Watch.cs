@@ -31,3 +31,27 @@ public sealed record WatchWorld(WatchRound Round)
         }
     }
 }
+
+/// <summary>What the one who keeps watch has done, for the log (<see cref="Cell.WatchToLog"/>).</summary>
+public enum WatchDid
+{
+    /// <summary>He was born here.</summary>
+    Born,
+
+    /// <summary>He was let go, for he is another server's.</summary>
+    LetGo,
+
+    /// <summary>He stops and looks at somebody.</summary>
+    Looks,
+
+    /// <summary>He has somebody marked, and so the weapon goes up at that one.</summary>
+    Raises,
+
+    /// <summary>That one is no longer marked: he let go, or the rules did.</summary>
+    Lowers,
+}
+
+/// <summary>One thing that the one who keeps watch has done.</summary>
+/// <param name="Did">What.</param>
+/// <param name="Whom">At whom, by the player's number; 0 for what is at nobody.</param>
+public readonly record struct WatchSaid(WatchDid Did, int Whom);
