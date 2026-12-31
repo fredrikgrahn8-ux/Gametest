@@ -414,6 +414,7 @@ public class GuiFightTests
         // The seconds are the file's, and a file without them promises none.
         Assert.Equal("Stand still to aim. Whoever it hits can only walk for 3 seconds.", GuiWords.CoveringFire(0, 3).Does);
         Assert.Equal("Stand still to aim. Whoever it hits can only walk for 1 second.", GuiWords.CoveringFire(0, 1).Does);
+        Assert.Equal("Stand still to aim. Whoever it hits can only walk for 1 second.", GuiWords.CoveringFire(0, 1.04).Does);
         Assert.Equal("Stand still to aim.", GuiWords.CoveringFire(0, 0).Does);
 
         // What it does not do is said nowhere.
