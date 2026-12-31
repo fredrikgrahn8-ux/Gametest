@@ -193,6 +193,19 @@ public class WatchEyesTests
         }
     }
 
+    // What one did before the last second is no longer in it: who has come towards him and turns, goes from him a second later and no later.
+    [Fact]
+    public void OnlyTheLastSecondCounts()
+    {
+        const int Turns = 30;
+        var eyes = new WatchEyes(0);
+        for (var i = 0; i <= Turns + 10; i++)
+        {
+            eyes.Take(Told(Start + (uint)i, Seen(1, 3_000 + (i < Turns ? (Turns - i) * 50 : (i - Turns) * 5), 0)));
+            Assert.Equal((i, i == Turns + 10), (i, Assert.Single(eyes.Now(Start + (uint)i, Him()).Others).GoesFromHim));
+        }
+    }
+
     [Fact]
     public void AHitIsNotLostWhenTurnsAre()
     {
