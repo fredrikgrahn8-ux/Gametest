@@ -2,6 +2,7 @@ using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Places;
 using Gametest.Logic.Things;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
 
@@ -304,6 +305,49 @@ public class CoverInTheCellTests
         }
 
         Assert.True(can > 300 && cannot > 300 && notInSight > 100, $"{can} {cannot} {notInSight}");
+    }
+
+    // The pointer says of a player what the cell does: nobody whom it hides has a name under the pointer, and everybody whom it shows can be clicked.
+    [Fact]
+    public void WhomTheCellTellsOfAsSeenCanBePointedAt()
+    {
+        var (can, cannot, oldLines) = (0, 0, 0);
+        foreach (var (ground, car, one, two) in Pairs(33))
+        {
+            var cell = New(ground, Ours, car);
+            cell.Join(One, one, "abc");
+            cell.Join(Two, two, "abc");
+            var sees = Sees(cell.Tick(Start + 1), One, Two);
+            var solids = SolidWorld.Of(false, false, car);
+            Assert.True(sees == IsPointedAt(solids, ground, one, two), $"{one} {two}: the cell says {sees}");
+            (can, cannot) = sees ? (can + 1, cannot) : (can, cannot + 1);
+            oldLines += Pointing.IsInSight(solids, ground, (one.XCm, one.ZCm), (two.XCm, two.ZCm)) == sees ? 0 : 1;
+        }
+
+        Assert.True(can > 300 && cannot > 300 && oldLines > 10, $"{can} {cannot} {oldLines}");
+    }
+
+    [Theory]
+    [InlineData("at the corner of K1", 1_000, 600, -960, 1_240, true)]
+    [InlineData("and from it", -960, 1_240, 1_000, 600, true)]
+    [InlineData("behind the middle of K1", -500, 2_600, -500, 1_130, false)]
+    public void AtACornerHeIsPointedAtAndBehindTheHullHeIsNot(string where, int fromX, int fromZ, int toX, int toZ, bool isIt)
+    {
+        var (one, two) = (At(fromX, fromZ), At(toX, toZ));
+        Assert.Equal((where, isIt), (where, Sees(AtTheCar(one, two, 0).Tick(Start + 1), One, Two)));
+        Assert.Equal((where, isIt), (where, IsPointedAt(SolidWorld.Of(false, false, true), Ground.SmallWorld, one, two)));
+    }
+
+    // Outside the small world nobody knows the ground, and the cell asks of what is solid alone.
+    [Fact]
+    public void OutsideTheSmallWorldThePointerDoesAsTheCellDoes() =>
+        Assert.True(IsPointedAt(SolidWorld.Of(false, false, true), Ground.SmallWorld, new(CoarseMap.HalfSizeCm, 0, 0), new(CoarseMap.HalfSizeCm + 300, 0, 0)));
+
+    // The pointer is on him, and nothing that is drawn is in the way: what is left is what the character sees.
+    private static bool IsPointedAt(SolidWorld solids, Ground ground, State one, State two)
+    {
+        var him = GuiPointed.Standing(Two, new(0, 0, -10));
+        return Pointing.At(new(0, 1.5f, 0), new(0, 0, -1), 0.002f, [him], (_, _) => 0, (_, _) => 1, _ => Pointing.IsInSight(solids, ground, (one.XCm, one.ZCm), (two.XCm, two.ZCm), Ours.Reach)) == him.What;
     }
 
     [Fact]

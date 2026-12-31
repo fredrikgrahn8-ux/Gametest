@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Rules.Camera;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Solids;
@@ -350,13 +351,26 @@ public partial class Match
 
         // As the server judges it, and past the ground and the walls as they are drawn: the camera is high behind the character, and sees over what hides from it.
         // To the server the silo is solid down to the ground. Whoever it tells of all the same is seen between the legs, and there what is drawn alone is asked.
+        // In a world with a fight a player is judged as the server judges there, by the one rule and all that is solid to it.
         bool CharacterSees(PointedBox box)
         {
             var solids = SolidWorld.Of((welcome?.Silo ?? false) && !(silo.HasLegs && box.What.Kind == PointedKind.Player), welcome?.Outpost ?? false, welcome?.Car ?? false);
             var stands = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
             var eyes = OwnFeet() + ((LiesThere ? LyingEyesMetres : EyesMetres) * Vector3.Up);
+            if (box.What.Kind == PointedKind.Player && fight is not null)
+            {
+                return SeesInAFight(fight.Figures.Reach);
+            }
+
             return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z))))
                 && Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);
+
+            bool SeesInAFight(CoverReach reach)
+            {
+                var all = SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false);
+                return Pointing.IsInSight(all, Ground.SmallWorld, stands, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z)), reach)
+                    && Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);
+            }
         }
     }
 

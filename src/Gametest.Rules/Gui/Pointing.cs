@@ -1,6 +1,7 @@
 using System.Numerics;
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Places;
 using Gametest.Rules.Solids;
 
 namespace Gametest.Rules.Gui;
@@ -169,9 +170,23 @@ public static class Pointing
     public static bool IsInSight(SolidWorld solids, Ground? ground, (int XCm, int ZCm) own, (int XCm, int ZCm) other)
     {
         ArgumentNullException.ThrowIfNull(solids);
-        static bool IsKnown((int XCm, int ZCm) at) => Math.Max(Math.Abs(at.XCm), Math.Abs(at.ZCm)) <= CoarseMap.HalfSizeCm;
         return (ground is null || (IsKnown(own) && IsKnown(other) && Sightline.Clear(ground, own.XCm, own.ZCm, other.XCm, other.ZCm)))
             && !solids.Between(ground, own.XCm, own.ZCm, other.XCm, other.ZCm);
+    }
+
+    /// <summary>
+    /// Whether another player is in sight in a world with a fight, by the one rule that the server judges by there (<see cref="SolidWorld.Hides"/>): past a corner that one of the two
+    /// stands at, and hidden from both or from neither.
+    /// </summary>
+    /// <param name="solids">All that is solid in the world, as the server has it.</param>
+    /// <param name="ground">The ground, or null for level ground. It is known within the small world, and is not asked about when either stands outside.</param>
+    /// <param name="own">Where the character stands, in centimetres.</param>
+    /// <param name="other">Where the other does.</param>
+    /// <param name="reach">How close one stands to have cover, by the fight's figures.</param>
+    public static bool IsInSight(SolidWorld solids, Ground? ground, (int XCm, int ZCm) own, (int XCm, int ZCm) other, CoverReach reach)
+    {
+        ArgumentNullException.ThrowIfNull(solids);
+        return !solids.Hides(IsKnown(own) && IsKnown(other) ? ground : null, own.XCm, own.ZCm, other.XCm, other.ZCm, reach);
     }
 
     /// <summary>Whether something is seen from a character's eyes, past the ground and the walls as they are drawn: the upper part, the middle or the lower part of a box round it.</summary>
@@ -183,6 +198,9 @@ public static class Pointing
     public static bool IsSeenFrom(Vector3 eyes, Pointed what, IReadOnlyList<PointedBox> boxes, Func<float, float, float> groundAt, Func<Vector3, Vector3, float> free) =>
         boxes.Where(b => b.What == what).Any(box => new[] { UpperPart, 0.5f, LowerPart }.Any(share => box.Foot + (share * box.HighMetres * Vector3.UnitY) is var to
             && (Meets(eyes, Vector3.Normalize(to - eyes), 0, box) is not { } met || IsClear(eyes, met.Aim, box.IsSolid, groundAt, free))));
+
+    // Whether the ground is known there: within the small world.
+    private static bool IsKnown((int XCm, int ZCm) at) => Math.Max(Math.Abs(at.XCm), Math.Abs(at.ZCm)) <= CoarseMap.HalfSizeCm;
 
     // How far along the way the box is met, and where: on its side, or for one that looks smaller than the pointer's reach, by that help, in the middle of what is so small.
     // A box that the camera is inside is not looked at.

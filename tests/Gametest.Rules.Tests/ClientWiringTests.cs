@@ -588,6 +588,16 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("car", under.Replace("welcome?.Car", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
+    // In a world with a fight a player is asked about as the server asks, with its own figures and with all that is solid to it. All else is asked about as in every world.
+    [Fact]
+    public void InAFightAPlayerIsPointedAtByTheServersRule() => InOrder(
+        InMouse("private Pointed IsUnder(Vector2 at)"),
+        [
+            "if (box.What.Kind == PointedKind.Player && fight is not null)", "return SeesInAFight(fight.Figures.Reach);", "return Pointing.IsInSight(solids, Ground.SmallWorld, stands, ",
+            "bool SeesInAFight(CoverReach reach)", "SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)",
+            "return Pointing.IsInSight(all, Ground.SmallWorld, stands, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z)), reach)",
+        ]);
+
     [Fact]
     public void NobodyWalksInAWorldThatIsGone()
     {
