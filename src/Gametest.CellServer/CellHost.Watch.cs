@@ -5,7 +5,8 @@ using Gametest.Rules.Protocol;
 namespace Gametest.CellServer;
 
 // The one who keeps watch where one practises (Cell.Watch.cs), at the cell server that owns his first post. He is a member of the cell, and a
-// player of nobody's: the report, the load, the bookings and the saves are of cell.Steered, and TellPlayersAsync sends nothing with his number.
+// player of nobody's: the report, the load and the bookings are of cell.Steered, the cell leaves him out of its saves itself (Cell.Saves), and
+// TellPlayersAsync sends nothing with his number.
 public sealed partial class CellHost
 {
     // After the turn's messages and before the fight, in every turn, also in one where he is not here. A map taken in this turn counts at once: he is not

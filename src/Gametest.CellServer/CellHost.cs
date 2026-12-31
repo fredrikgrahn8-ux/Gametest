@@ -1603,6 +1603,11 @@ public sealed partial class CellHost
                         else if (result == UpdateResult.TakenUp)
                         {
                             TookUp(envelope.PlayerId, turn);
+                            if (cell.WatchBeforeTo(envelope.PlayerId) is { } before)
+                            {
+                                toPlayers.Add((envelope.PlayerId, true, before));
+                            }
+
                             AddTestInfo(envelope.PlayerId, toPlayers);
                             AddJob(envelope.PlayerId, toPlayers);
                         }

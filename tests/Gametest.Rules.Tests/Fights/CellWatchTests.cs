@@ -311,6 +311,27 @@ public partial class CellWatchTests
         }
     }
 
+    // Only whoever was somewhere else before he was born here may still have another one in sight. Whoever comes by a hand-over comes
+    // from a server that runs, and that tells its own (KeepWatch). One who is no member, or where nobody keeps watch, is told nothing.
+    [Theory]
+    [InlineData(Way.Save, 20, true)]
+    [InlineData(Way.Save, 21, true)]
+    [InlineData(Way.Save, 22, false)]
+    [InlineData(Way.HandOver, 20, false)]
+    public void WhoComesFromASaveOfBeforeHisBirthIsToldThatTheOldOneHasGone(Way way, uint madeAfter, bool isTold)
+    {
+        var before = WithAMarkOn(Watch.Id, madeAfter);
+        var cell = New();
+        cell.KeepWatch(Start + 21, isMine: true);
+        Run(cell, Start + 21, Start + 24);
+        Assert.Null(cell.WatchBeforeTo(1));
+        Comes(cell, before, way, Start + madeAfter);
+        Assert.Equal(isTold ? new PlayerLeft(Watch.Id) : null, cell.WatchBeforeTo(1));
+
+        cell.KeepWatch(Start + 25, isMine: false);
+        Assert.Null(cell.WatchBeforeTo(1));
+    }
+
     // As when both come in one turn, and the messages are taken first.
     [Theory]
     [InlineData(Way.Save)]
