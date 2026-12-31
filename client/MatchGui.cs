@@ -520,7 +520,9 @@ public partial class Match
         var said = "kept in";
         if (answer == BoxAnswer.Confirm)
         {
-            foreach (var gone in GuiMatch.ToThrow(sees, asked))
+            var away = GuiMatch.ToThrow(sees, asked);
+            crossing.Throws(away, sees, (long)Time.GetTicksMsec(), asked);
+            foreach (var gone in away)
             {
                 connection?.SendReliable(gone);
             }

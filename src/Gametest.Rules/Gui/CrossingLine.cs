@@ -6,7 +6,7 @@ namespace Gametest.Rules.Gui;
 /// <summary>
 /// What the window sends over between the bag and what is open beside it, one press after the other, and what it has not had the answer to. The
 /// server refuses a player ore while anything of its own is on its way, so ore that is clicked on then waits here for its turn; a thing goes at once.
-/// What lies in a square goes over once, however often it is clicked on. While anything is on its way or waits, nothing is offered or said that hangs on
+/// What lies in a square goes over once, however often it is clicked on. Ore that is thrown away is on its way out of its square too. While anything is on its way or waits, nothing is offered or said that hangs on
 /// what the bag holds (<see cref="BesideHere.TakesAll"/>, <see cref="BesideHere.Stays"/>). The server and the ledger know nothing of it. Not thread-safe.
 /// </summary>
 public sealed class CrossingLine
@@ -20,8 +20,8 @@ public sealed class CrossingLine
     // The things on their way, by id.
     private readonly Dictionary<int, ThingOnItsWay> things = [];
 
-    // The ore on its way, and that which waits, in its order.
-    private OreOnItsWay? ore;
+    // The ore on its way, and that which waits, in its order. One is on its way at a time, but for a throw, which goes at once behind another.
+    private readonly List<OreOnItsWay> ore = [];
     private readonly List<OreClicked> waits = [];
 
     /// <summary>Whether something is on its way or waits.</summary>
@@ -30,7 +30,7 @@ public sealed class CrossingLine
     /// <summary>The things on their way into the bag.</summary>
     public IReadOnlyList<CrateRecipe> ComesOver => [.. things.Where(t => t.Value.IsOut).OrderBy(t => t.Key).Select(t => t.Value.Recipe).OfType<CrateRecipe>()];
 
-    private bool IsAnyOnItsWay => things.Count > 0 || ore is not null;
+    private bool IsAnyOnItsWay => things.Count > 0 || ore.Exists(o => o.IsWaitedFor);
 
     /// <summary>
     /// Something is to go over. A thing goes at once, unless that same one is on its way. Ore goes when nothing is on its way, and else it waits. It
@@ -58,7 +58,7 @@ public sealed class CrossingLine
                     goes.Add(press);
                 }
             }
-            else if (Counts(press, isOut, sees, from) is { Most: > 0 } clicked)
+            else if (Counts(press, isOut, sees, from) is { Of.Most: > 0 } clicked)
             {
                 if (!IsBusy)
                 {
@@ -72,6 +72,22 @@ public sealed class CrossingLine
         }
 
         return goes;
+    }
+
+    /// <summary>A square of the bag is to be thrown away for good, which goes at once.</summary>
+    /// <param name="away">What is sent (<see cref="GuiMatch.ToThrow"/>).</param>
+    /// <param name="sees">What the client knows, as the screen shows it.</param>
+    /// <param name="nowMs">The time.</param>
+    /// <param name="from">The bag's square, by <see cref="Spots"/>.</param>
+    public void Throws(IReadOnlyList<ThrowAway> away, ClientSees sees, long nowMs, int from)
+    {
+        ArgumentNullException.ThrowIfNull(away);
+        ArgumentNullException.ThrowIfNull(sees);
+        EndTheSilent(nowMs);
+        if (away.Sum(a => a.Ore) is > 0 and var goes)
+        {
+            ore.Add(new(new(false, from, goes), sees.Ore, nowMs));
+        }
     }
 
     /// <summary>
@@ -124,22 +140,31 @@ public sealed class CrossingLine
         };
     }
 
-    /// <summary>What came of ore: when it was taken the bag with it comes behind. Else none is on its way, and nothing more is asked for.</summary>
+    /// <summary>
+    /// What came of ore: when it was taken the bag with it comes behind. Else that ore is not on its way, and nothing more is asked for. "One at a
+    /// time" is what a throw hears that comes behind other ore, which is still on its way then.
+    /// </summary>
     /// <param name="told">What the server tells.</param>
     public void Take(Emptied told)
     {
         ArgumentNullException.ThrowIfNull(told);
-        if (told.What == (byte)EmptiedWhat.Took)
+        if (told.What != (byte)EmptiedWhat.Took)
         {
-            ore = ore is { } way ? way with { IsTold = true } : null;
-            return;
-        }
+            if (ore.Count > 0)
+            {
+                ore.RemoveAt(told.What == (byte)EmptiedWhat.OneAtATime ? ore.Count - 1 : 0);
+            }
 
-        ore = null;
-        LetGo();
+            LetGo();
+        }
+        else if (ore is [var way, ..])
+        {
+            ore[0] = way with { IsTold = true };
+        }
     }
 
-    /// <summary>What the bag holds now: a thing that has come or gone is there, and so is ore. A refusal does not say of what it is, and nothing is waited for after it.</summary>
+    /// <summary>What the bag holds now: a thing that has come or gone is there, and so is ore. A refusal does not say of
+    /// what thing it is, and nothing is waited for after it; but it is never of ore, and that which goes out of the bag still goes from its square.</summary>
     /// <param name="now">What the server tells.</param>
     /// <returns>The bag's square that ore has now gone in from, which <see cref="BagSlots.OreGoesFrom"/> is told of; null when that is not what it says.</returns>
     public int? Take(BackpackNow now)
@@ -148,7 +173,12 @@ public sealed class CrossingLine
         if (now.Refusal != 0)
         {
             things.Clear();
-            ore = null;
+            ore.RemoveAll(o => o.Of.IsOut);
+            for (var i = 0; i < ore.Count; i++)
+            {
+                ore[i] = ore[i] with { IsWaitedFor = false };
+            }
+
             LetGo();
             return null;
         }
@@ -159,10 +189,15 @@ public sealed class CrossingLine
             things.Remove(id);
         }
 
-        if (ore is { } way && (way.Clicked.IsOut ? way.IsTold : now.Ore < way.Had))
+        if (ore is [var way, ..] && (way.Of.IsOut ? way.IsTold : now.Ore < way.Had))
         {
-            ore = null;
-            return way.Clicked.From;
+            ore.RemoveAt(0);
+            if (ore is [var behind, ..])
+            {
+                ore[0] = behind with { Had = now.Ore };
+            }
+
+            return way.Of.From;
         }
 
         return null;
@@ -173,11 +208,15 @@ public sealed class CrossingLine
     /// <param name="to">The other.</param>
     public void Moves(int from, int to)
     {
-        OreClicked Follows(OreClicked clicked) => clicked.From == from ? clicked with { From = to } : clicked.From == to ? clicked with { From = from } : clicked;
-        ore = ore is { } way ? way with { Clicked = Follows(way.Clicked) } : null;
+        OreOfSquare Follows(OreOfSquare of) => of.From == from ? of with { From = to } : of.From == to ? of with { From = from } : of;
+        for (var i = 0; i < ore.Count; i++)
+        {
+            ore[i] = ore[i] with { Of = Follows(ore[i].Of) };
+        }
+
         for (var i = 0; i < waits.Count; i++)
         {
-            waits[i] = Follows(waits[i]);
+            waits[i] = waits[i] with { Of = Follows(waits[i].Of) };
         }
     }
 
@@ -189,9 +228,9 @@ public sealed class CrossingLine
     {
         var square = isOut ? null : from;
         var holds = isOut ? OreBeside(sees) : from is not { } spot ? sees.Ore : GuiMatch.LiesAt(sees, spot) is { Kind: null } lies ? lies.Ore : 0;
-        var before = (ore is { } way ? waits.Prepend(way.Clicked) : waits).Where(w => w.IsOut == isOut && w.From == square).Sum(w => w.Most);
+        var before = ore.Select(o => o.Of).Concat(waits.Select(w => w.Of)).Where(o => o.IsOut == isOut && o.From == square).Sum(o => o.Most);
         var asks = isOut && press.Ore < 1 ? holds : press.Ore;
-        return new(press, isOut, square, Math.Min(asks, holds - before));
+        return new(press, new(isOut, square, Math.Min(asks, holds - before)));
     }
 
     // What was clicked on, or what that side holds now when it is less. A press for all of it asks for 0 as before, but not when more has come to lie
@@ -199,16 +238,19 @@ public sealed class CrossingLine
     // the bag has gone, whatever the silo had room for of it.
     private BesidePress Sends(OreClicked clicked, ClientSees sees, long nowMs)
     {
-        var holds = clicked.IsOut ? OreBeside(sees) : sees.Ore;
-        var most = Math.Min(clicked.Most, holds);
-        ore = new(clicked with { Most = clicked.IsOut ? Math.Min(most, GuiMatch.RoomForOre(sees)) : most }, sees.Ore, false, nowMs);
-        return clicked.Press.Ore < 1 && holds <= clicked.Most ? clicked.Press : clicked.Press with { Ore = most };
+        var of = clicked.Of;
+        var holds = of.IsOut ? OreBeside(sees) : sees.Ore;
+        var most = Math.Min(of.Most, holds);
+        ore.Add(new(of with { Most = of.IsOut ? Math.Min(most, GuiMatch.RoomForOre(sees)) : most }, sees.Ore, nowMs));
+        return clicked.Press.Ore < 1 && holds <= of.Most ? clicked.Press : clicked.Press with { Ore = most };
     }
 
     private void EndTheSilent(long nowMs)
     {
         var silent = things.Where(t => nowMs - t.Value.SentAtMs >= SilentMs).Select(t => t.Key).ToArray();
-        var isOreSilent = ore is { } way && nowMs - way.SentAtMs >= SilentMs;
+        bool IsSilent(OreOnItsWay way) => nowMs - way.SentAtMs >= SilentMs;
+        var isOreSilent = ore.Exists(o => o.IsWaitedFor && IsSilent(o));
+        ore.RemoveAll(IsSilent);
         if (silent.Length > 0 || isOreSilent)
         {
             foreach (var id in silent)
@@ -216,18 +258,21 @@ public sealed class CrossingLine
                 things.Remove(id);
             }
 
-            ore = isOreSilent ? null : ore;
             LetGo();
         }
     }
 
     private static int OreBeside(ClientSees sees) => sees.Beside?.Ore ?? 0;
 
-    // A press for ore as it was clicked: out of the silo or in, the bag's square, and how much of what lies there it is.
-    private sealed record OreClicked(BesidePress Press, bool IsOut, int? From, int Most);
+    // Out of the silo or out of the bag, the bag's square, and how much of what lies there it is.
+    private sealed record OreOfSquare(bool IsOut, int? From, int Most);
 
-    // The bag's ore when it was sent, which the answer is read against, and whether the word of it has come, which has the bag behind it.
-    private sealed record OreOnItsWay(OreClicked Clicked, int Had, bool IsTold, long SentAtMs);
+    // A press for ore as it was clicked.
+    private sealed record OreClicked(BesidePress Press, OreOfSquare Of);
+
+    // The bag's ore before it, which the answer is read against; whether the word of it has come, which has the bag behind it; and whether it keeps
+    // others waiting: when a thing has been refused it does not, but it is still known which square it is of.
+    private sealed record OreOnItsWay(OreOfSquare Of, int Had, long SentAtMs, bool IsTold = false, bool IsWaitedFor = true);
 
     private sealed record ThingOnItsWay(bool IsOut, CrateRecipe? Recipe, long SentAtMs);
 }

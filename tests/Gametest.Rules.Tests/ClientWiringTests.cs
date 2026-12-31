@@ -719,7 +719,7 @@ public partial class ClientWiringTests
         InOrder(Body("private void HandInBag("), ["var clicked = bagHand.Clicked(SlotUnderPointer);\n", "bagHand.Up(SlotUnderPointer)", "if (Spots.AnswerOf(clicked) is { } answer)\n        {\n            Answer(answer);\n            return;\n        }", "Spots.TakeAll"]);
         var answer = Body("private void Answer(BoxAnswer answer)");
         Assert.Matches(@"if \(bagHand\.Asked is not \{ \} asked\)\n +\{\n +return;\n +\}", answer);
-        Assert.Matches(@"if \(answer == BoxAnswer\.Confirm\)\n +\{\n +foreach \(var gone in GuiMatch\.ToThrow\(sees, asked\)\)\n +\{\n +connection\?\.SendReliable\(gone\);\n +\}", answer);
+        Assert.Matches(@"if \(answer == BoxAnswer\.Confirm\)\n +\{\n +var away = GuiMatch\.ToThrow\(sees, asked\);\n +crossing\.Throws\(away, sees, \(long\)Time\.GetTicksMsec\(\), asked\);\n +foreach \(var gone in away\)\n +\{\n +connection\?\.SendReliable\(gone\);\n +\}", answer);
         InOrder(answer, ["GuiMatch.ToThrow(", "bagHand.LetGo();", "pointerRests.Shifted((long)Time.GetTicksMsec());"]);
 
         Assert.Single(ClientProject.Code().SelectMany(f => f.Text.Split("GuiMatch.ToThrow(").Skip(1)));

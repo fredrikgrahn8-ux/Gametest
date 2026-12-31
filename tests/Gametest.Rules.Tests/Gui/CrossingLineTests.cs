@@ -424,6 +424,93 @@ public class CrossingLineTests
         Assert.Equal([Out()], line.Look(Sees(475, 525, Tool), 200));
     }
 
+    // The square that the question named is the one that empties when Confirm has been clicked, whatever is clicked on around it: a t throws the square
+    // after it away. The first of the two that is answered is never taken for the other.
+    [Theory]
+    [InlineData("t0a", 560, "1:250 2:60", 0)]
+    [InlineData("t1a", 560, "0:250 2:60", 0)]
+    [InlineData("t2a", 560, "0:250 1:250", 0)]
+    [InlineData("t20aa", 560, "1:250", 250)]
+    [InlineData("t02aa", 560, "1:250", 60)]
+    [InlineData("t2a0a", 560, "1:250", 250)]
+    [InlineData("0t2aa", 560, "1:250", 250)]
+    [InlineData("2t0aa", 560, "1:250", 60)]
+    [InlineData("0at2a", 560, "1:250", 250)]
+    [InlineData("t00aa", 560, "1:250 2:60", 0)]
+    [InlineData("t0p2p1papapa", 750, "", 500)]
+    public void TheSquareThatIsThrownAwayIsTheOneThatEmpties(string course, int ore, string left, int back)
+    {
+        var bag = new AtTheBag(ore, 1_000 - ore);
+        bag.Does(course);
+        Assert.Equal(left, string.Join(' ', bag.Squares.Select(s => $"{s.Key}:{s.Value}")));
+        Assert.Equal(back, bag.Sent.Sum(p => p.Ore));
+        Assert.False(bag.IsBusy);
+    }
+
+    // What has been told of is waited for as ore that goes over is: a click just after Confirm goes when its answer has come, and the square that is
+    // thrown away has no more to give. Things are thrown away by their ids, and ore off a square that is empty is nothing.
+    [Fact]
+    public void AClickJustAfterConfirmWaitsItsTurn()
+    {
+        var sees = Sees(560, 440);
+        line.Throws(GuiMatch.ToThrow(sees, 2), sees, 0, 2);
+        Assert.True(line.IsBusy);
+        Assert.Empty(line.Presses([In(ore: 60)], sees, 50, from: 2));
+        Assert.Empty(line.Presses([In(ore: 250)], sees, 100, from: 0));
+        Assert.Equal(2, line.Take(Bag(500)));
+        Assert.Equal([In(ore: 250)], line.Look(Sees(500, 440), 150));
+        Assert.Equal(0, line.Take(Bag(250)));
+        Assert.False(line.IsBusy);
+
+        line.Throws([new(Torch)], sees, 200, 3);
+        line.Throws([], sees, 200, 4);
+        Assert.False(line.IsBusy);
+    }
+
+    // The ledger is slow, and ore is on its way when Confirm is clicked: the server says "Wait a moment" to the throw at once. That is no answer to the
+    // ore, which still goes from the square that was clicked. When it is the ore that is refused, the throw goes from the one that was asked about.
+    [Fact]
+    public void AThrowTakesNoPlaceOfOreThatIsOnItsWay()
+    {
+        var sees = Sees(560, 440);
+        line.Presses([In(ore: 250)], sees, 0, from: 0);
+        line.Throws(GuiMatch.ToThrow(sees, 2), sees, 50, 2);
+        line.Take(new Emptied((byte)EmptiedWhat.OneAtATime));
+        Assert.True(line.IsBusy);
+        Assert.Equal(0, line.Take(Bag(310)));
+        Assert.False(line.IsBusy);
+
+        line.Presses([In(ore: 250)], sees, 100, from: 0);
+        line.Throws(GuiMatch.ToThrow(sees, 2), sees, 150, 2);
+        line.Take(new Emptied((byte)EmptiedWhat.SomebodyWasFirst));
+        Assert.Equal(2, line.Take(Bag(500)));
+        Assert.False(line.IsBusy);
+
+        // A throw that is refused alone names nothing.
+        line.Throws(GuiMatch.ToThrow(sees, 2), sees, 200, 2);
+        line.Take(new Emptied((byte)EmptiedWhat.OneAtATime));
+        Assert.False(line.IsBusy);
+        Assert.Null(line.Take(Bag(310)));
+    }
+
+    // A tool and then 560 ore, Shift on the first square of ore and at once on the tool, which the silo has no square for. That the thing stays is no answer to the ore: nothing is
+    // waited for, but when the ore has gone it is out of the square that was clicked, which has no more to give meanwhile. After the silence it names none.
+    [Theory]
+    [InlineData(200, true)]
+    [InlineData(CrossingLine.SilentMs, false)]
+    public void AThingThatIsRefusedDoesNotMoveTheOresSquare(long answeredAtMs, bool isNamed)
+    {
+        var sees = Sees(560, 440, Tool);
+        Assert.Equal([In(ore: 250)], line.Presses([In(ore: 250)], sees, 0, from: 1));
+        line.Presses([In(Tool)], sees, 50, from: 0);
+        Assert.Null(line.Take(Bag(560, Tool) with { Refusal = (byte)ThingRefusal.NoSlotBeside }));
+        Assert.False(line.IsBusy);
+        Assert.Empty(line.Presses([In(ore: 250)], sees, 100, from: 1));
+        Assert.Empty(line.Look(sees, answeredAtMs));
+        Assert.Equal(isNamed ? 1 : null, line.Take(Bag(310, Tool)));
+        Assert.Null(line.Take(Bag(250, Tool)));
+    }
+
     // Three seconds from the first: that a second thing was sent later keeps nobody waiting for the first.
     [Fact]
     public void TheSilenceIsEachPressesOwn()
@@ -476,7 +563,10 @@ public class CrossingLineTests
     {
         private readonly BagSlots slots = new();
         private readonly CrossingLine line = new();
-        private int answered;
+
+        // What the server has not answered: how much ore, and whether it goes to the silo.
+        private readonly Queue<(int Ore, bool IsIn)> unanswered = [];
+        private bool throws;
         private long nowMs;
 
         public AtTheBag(int ore, int inside)
@@ -491,11 +581,13 @@ public class CrossingLineTests
 
         public List<BesidePress> Sent { get; } = [];
 
+        public bool IsBusy => line.IsBusy;
+
         public Dictionary<int, int> Squares => slots.Look([], Ore).ToDictionary(s => s.Index, s => s.Ore);
 
         private ClientSees Now => Sees(Ore, Inside) with { Slots = slots.Look([], Ore) };
 
-        // A number is Shift and a click on that square, p a picture, and a the next answer with its picture.
+        // A number is Shift and a click on that square, and after a t it is thrown away; p is a picture, and a the next answer with its picture.
         public void Does(string course)
         {
             foreach (var step in course)
@@ -507,6 +599,13 @@ public class CrossingLineTests
                         break;
                     case 'a':
                         Answer();
+                        break;
+                    case 't':
+                        throws = true;
+                        break;
+                    case var square when throws:
+                        Throws(square - '0');
+                        throws = false;
                         break;
                     default:
                         Click(step - '0');
@@ -520,8 +619,23 @@ public class CrossingLineTests
             nowMs += 50;
             if (StackPress.Of(line.AsItLands(Now, square), square, StackKeys.Shift) == StackDo.Crosses)
             {
-                Sent.AddRange(line.Presses(GuiMatch.ToCross(Now, square), Now, nowMs, square));
+                Sends(line.Presses(GuiMatch.ToCross(Now, square), Now, nowMs, square));
             }
+        }
+
+        // Confirm, when the question is of that square.
+        private void Throws(int square)
+        {
+            nowMs += 50;
+            var away = GuiMatch.ToThrow(Now, square);
+            line.Throws(away, Now, nowMs, square);
+            unanswered.Enqueue((away.Single().Ore, false));
+        }
+
+        private void Sends(IReadOnlyList<BesidePress> presses)
+        {
+            Sent.AddRange(presses);
+            presses.ToList().ForEach(p => unanswered.Enqueue((p.Ore, true)));
         }
 
         public void Moves(int from, int to)
@@ -539,10 +653,10 @@ public class CrossingLineTests
 
         private void Answer()
         {
-            if (answered < Sent.Count)
+            if (unanswered.TryDequeue(out var next))
             {
-                var goes = Math.Min(Math.Min(Sent[answered++].Ore, Ore), Silo.Ore - Inside);
-                (Ore, Inside) = (Ore - goes, Inside + goes);
+                var goes = Math.Min(Math.Min(next.Ore, Ore), next.IsIn ? Silo.Ore - Inside : int.MaxValue);
+                (Ore, Inside) = (Ore - goes, Inside + (next.IsIn ? goes : 0));
                 Hears();
             }
 
@@ -560,7 +674,7 @@ public class CrossingLineTests
         private void Picture()
         {
             nowMs += 50;
-            Sent.AddRange(line.Look(Now, nowMs));
+            Sends(line.Look(Now, nowMs));
         }
     }
 }
