@@ -15,8 +15,17 @@ public static partial class GuiNow
     /// <summary>Whether a square goes over to the other side now, as a whole or in part.</summary>
     /// <param name="state">What the client knows.</param>
     /// <param name="slot">The square.</param>
-    internal static bool MayCross(GuiState state, BagSlotHere slot) =>
-        state.Beside is { } beside && !IsOnItsWay(state, SlotsOf(state), slot) && CrossingOf(state, beside, slot).Goes > 0;
+    internal static bool MayCross(GuiState state, BagSlotHere slot) => MostOver(state, slot) > 0;
+
+    /// <summary>How much of a square may go over to the other side now: of ore, or of the things of a pile. Nothing of what is on its way to the hand or on, and while nothing is open beside the bag.</summary>
+    /// <param name="state">What the client knows.</param>
+    /// <param name="slot">The square, of the bag or beside it.</param>
+    public static int MostOver(GuiState state, BagSlotHere slot)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(slot);
+        return state.Beside is { } beside && !IsOnItsWay(state, SlotsOf(state), slot) ? CrossingOf(state, beside, slot).Goes : 0;
+    }
 
     /// <summary>
     /// Whether a square can be thrown away: it is the bag's own, not on its way to the hand or on, and more lies there than the cell that

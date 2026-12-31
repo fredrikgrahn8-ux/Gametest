@@ -21,6 +21,9 @@ public enum StackDo
 
     /// <summary>It goes straight over to the other side, as a drag there does (<see cref="GuiMatch.ToCross"/>).</summary>
     Crosses,
+
+    /// <summary>It is asked how many of it, which then hang at the pointer until they are laid down (<see cref="StackHand"/>).</summary>
+    Splits,
 }
 
 /// <summary>
@@ -34,18 +37,21 @@ public static class StackPress
     /// <param name="ctrl">Whether Ctrl is.</param>
     public static StackKeys With(bool shift, bool ctrl) => shift == ctrl ? StackKeys.None : shift ? StackKeys.Shift : StackKeys.Ctrl;
 
-    /// <summary>What a click does. What a drag would not move it does not either.</summary>
+    /// <summary>What a click does. What a drag would not move it does not either, and there is nothing to choose where only one may go over.</summary>
     /// <param name="sees">What the client knows, as the screen shows it.</param>
     /// <param name="spot">The square that was clicked, by <see cref="Spots"/>.</param>
     /// <param name="with">What was held when the button went down.</param>
     public static StackDo Of(ClientSees sees, int spot, StackKeys with)
     {
-        if (with != StackKeys.Shift)
+        if (with == StackKeys.None)
         {
             return StackDo.Nothing;
         }
 
         var state = GuiMatch.StateOf(sees);
-        return GuiNow.LiesAt(state, spot) is { } lies && GuiNow.MayCross(state, lies) ? StackDo.Crosses : StackDo.Nothing;
+        var most = GuiNow.LiesAt(state, spot) is { } lies ? GuiNow.MostOver(state, lies) : 0;
+        return with == StackKeys.Shift
+            ? (most > 0 ? StackDo.Crosses : StackDo.Nothing)
+            : most > 1 ? StackDo.Splits : StackDo.Nothing;
     }
 }

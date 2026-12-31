@@ -52,8 +52,9 @@ public static partial class GuiMatch
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
+    /// <param name="count">How much of it: that much ore, or the first so many of a pile; 0 for all.</param>
     /// <returns>The presses; none for a square where nothing lies, and when nothing is open beside the bag.</returns>
-    public static IReadOnlyList<BesidePress> ToCross(ClientSees sees, int spot)
+    public static IReadOnlyList<BesidePress> ToCross(ClientSees sees, int spot, int count = 0)
     {
         ArgumentNullException.ThrowIfNull(sees);
         if (OpenBeside(sees) is not { } open || LiesAt(sees, spot) is not { } lies)
@@ -61,11 +62,11 @@ public static partial class GuiMatch
             return [];
         }
 
-        // Out of the silo the press is for all the ore there is, which is what 0 asks for: how much of it fits the server settles.
+        // Out of the silo a press for no number is for all the ore there is, which is what 0 asks for: how much of it fits the server settles.
         var way = (byte)(Spots.IsInBag(spot) ? BesideDo.In : BesideDo.Out);
         return lies.Kind is null
-            ? [new(way, open.Kind, open.Holder, Ore: Spots.IsInBag(spot) ? lies.Ore : 0)]
-            : [.. lies.Ids.Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
+            ? [new(way, open.Kind, open.Holder, Ore: count > 0 ? Math.Min(count, lies.Ore) : Spots.IsInBag(spot) ? lies.Ore : 0)]
+            : [.. lies.Ids.Take(count > 0 ? count : lies.Ids.Count).Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
     }
 
     /// <summary>Whether a press for ore still moves anything: ore lies on the side it comes from, and the other has room for some.</summary>
