@@ -99,6 +99,18 @@ public sealed class SolidWorld
         return stood.Thing >= 0 ? stood with { Thing = near[stood.Thing] } : stood;
     }
 
+    /// <summary>
+    /// The same for a window, which asks of places that it shows, wherever they are: the ground is asked about when both lie within the small world,
+    /// where it is known, and else only what is solid, as the cell does. The words, the pointer and the shots of a fight all ask here.
+    /// </summary>
+    /// <param name="ground">The ground, or null for level ground.</param>
+    /// <param name="from">Where the one who shoots is, in centimetres.</param>
+    /// <param name="to">Where the one who is shot at is.</param>
+    /// <param name="reach">How close one stands to have cover.</param>
+    /// <returns>The least that anything lets through, what does it, and where.</returns>
+    public Stood Stands(Ground? ground, (int XCm, int ZCm) from, (int XCm, int ZCm) to, CoverReach reach) =>
+        Between(CoarseMap.Reaches(from.XCm, from.ZCm) && CoarseMap.Reaches(to.XCm, to.ZCm) ? ground : null, from.XCm, from.ZCm, to.XCm, to.ZCm, reach);
+
     /// <summary>Whether the two are hidden from each other: by what stands between them, or by the ground.</summary>
     /// <param name="ground">The ground, or null for level ground.</param>
     /// <param name="fromXCm">The first place's x, in centimetres.</param>

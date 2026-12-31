@@ -3578,8 +3578,7 @@ public sealed partial class Cell
     }
 
     // Whether a place lies within the small world, where the ground can be asked about it.
-    private static bool InWorld(State state) =>
-        Math.Abs((long)state.XCm) <= CoarseMap.HalfSizeCm && Math.Abs((long)state.ZCm) <= CoarseMap.HalfSizeCm;
+    private static bool InWorld(State state) => CoarseMap.Reaches(state.XCm, state.ZCm);
 
     // Where the others are told that a member is: as it sent, but in a fight whoever runs faces the way it runs (RunsAhead).
     private State ToldOf(Member member) =>

@@ -12,6 +12,9 @@ namespace Gametest.Rules.Fights;
 /// </summary>
 public sealed class CoverWords
 {
+    // Whom the own word is about while nobody is marked: whoever aims, one after the other. No player has this number.
+    private const int WhoeverAims = -1;
+
     private readonly CoverWord his = new();
     private readonly CoverWord own = new();
 
@@ -30,19 +33,16 @@ public sealed class CoverWords
         var isUp = sees is { Fight: not null, Word: not { Kind: WordKind.Silent }, Suit.Body: not BodyState.Downed };
         return sees with
         {
-            TargetCover = Of(his, marked, him => (me, him)),
-            OwnCover = Of(own, marked != 0 ? marked : GuiMatch.WhoAims(sees)?.Id ?? 0, him => (him, me)),
+            TargetCover = Of(his, marked, marked, him => (me, him)),
+            OwnCover = marked != 0 ? Of(own, marked, marked, him => (him, me)) : Of(own, GuiMatch.WhoAims(sees)?.Id ?? 0, WhoeverAims, him => (him, me)),
         };
 
         // Against one who lies there, or who is not drawn, nothing covers anybody.
-        Covered Of(CoverWord word, int about, Func<(int XCm, int ZCm), ((int XCm, int ZCm) From, (int XCm, int ZCm) To)> line) =>
-            isUp && about != 0 && sees.Others.Any(o => o.Id == about && !o.LiesDown) && drawnAt(about) is { } him
+        Covered Of(CoverWord word, int who, int about, Func<(int XCm, int ZCm), ((int XCm, int ZCm) From, (int XCm, int ZCm) To)> line) =>
+            isUp && who != 0 && sees.Others.Any(o => o.Id == who && !o.LiesDown) && drawnAt(who) is { } him
                 ? word.Look(Between(line(him)), about, sees.NowMs)
                 : word.Look(Covered.Open, 0, sees.NowMs);
 
-        Covered Between(((int XCm, int ZCm) From, (int XCm, int ZCm) To) line) => solids.Between(
-            IsKnown(line.From) && IsKnown(line.To) ? ground : null, line.From.XCm, line.From.ZCm, line.To.XCm, line.To.ZCm, sees.Fight!.Figures.Reach).By;
+        Covered Between(((int XCm, int ZCm) From, (int XCm, int ZCm) To) line) => solids.Stands(ground, line.From, line.To, sees.Fight!.Figures.Reach).By;
     }
-
-    private static bool IsKnown((int XCm, int ZCm) at) => Math.Max(Math.Abs(at.XCm), Math.Abs(at.ZCm)) <= CoarseMap.HalfSizeCm;
 }

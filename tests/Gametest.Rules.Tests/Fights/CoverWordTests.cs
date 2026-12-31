@@ -147,6 +147,52 @@ public class CoverWordTests
         Assert.Equal((Covered.Solid, Covered.Open), Look(301, Third));
     }
 
+    // With nobody marked it is my cover that is spoken of, against whoever aims: another one of them is no other subject.
+    [Fact]
+    public void MyOwnWordWaitsAlsoWhenAnotherAims()
+    {
+        var words = new CoverWords();
+        ((int Id, (int X, int Z) At) Open, (int Id, (int X, int Z) At) PastThePlate) = ((Him, (-1_370, 600)), (Third, East));
+        Covered Look(long ms, int who, int marked = 0) => words.Look(
+            (who == 0 ? Knows(BehindThePlate, Open, PastThePlate) : Aiming(Knows(BehindThePlate, Open, PastThePlate), who, 60)) with { NowMs = ms },
+            marked, Car, Ground.SmallWorld, id => InWorld(id == Him ? Open.At : PastThePlate.At)).OwnCover;
+
+        // That one begins to aim is said at once, and that nobody does any more.
+        Assert.Equal(Covered.Open, Look(0, 0));
+        Assert.Equal(Covered.Thin, Look(50, Third));
+        Assert.Equal(Covered.Open, Look(100, 0));
+        Assert.Equal(Covered.Thin, Look(150, Third));
+
+        // Two who aim with near the same percent, first the one and then the other: it does not flicker.
+        for (var ms = 200; ms < 2_000; ms += 100)
+        {
+            Assert.Equal(Covered.Thin, Look(ms, Him));
+            Assert.Equal(Covered.Thin, Look(ms + 50, Third));
+        }
+
+        Assert.Equal(Covered.Thin, Look(2_000, Him));
+        Assert.Equal(Covered.Thin, Look(2_199, Him));
+        Assert.Equal(Covered.Open, Look(2_200, Him));
+
+        // Whom I mark is another subject.
+        Assert.Equal(Covered.Thin, Look(2_250, Him, marked: Third));
+        Assert.Equal(Covered.Open, Look(2_300, Him));
+    }
+
+    // Against the same one all the time, who walks out from behind the plate between us and back.
+    [Fact]
+    public void MyOwnWordWaitsAsHisDoes()
+    {
+        var words = new CoverWords();
+        Covered Look(long ms, (int X, int Z) his) => words.Look(Knows(BehindThePlate, (Him, his)) with { NowMs = ms }, Him, Car, Ground.SmallWorld, _ => InWorld(his)).OwnCover;
+        Assert.Equal(Covered.Thin, Look(0, East));
+        Assert.Equal(Covered.Thin, Look(100, (-1_370, 600)));
+        Assert.Equal(Covered.Thin, Look(200, East));
+        Assert.Equal(Covered.Thin, Look(300, (-1_370, 600)));
+        Assert.Equal(Covered.Thin, Look(499, (-1_370, 600)));
+        Assert.Equal(Covered.Open, Look(500, (-1_370, 600)));
+    }
+
     private static (Covered His, Covered Own) Said((int X, int Z) me, int marked, params (int Id, (int X, int Z) At)[] others) => Said(me, marked, s => s, others);
 
     private static (Covered His, Covered Own) Said((int X, int Z) me, int marked, Func<ClientSees, ClientSees> with, params (int Id, (int X, int Z) At)[] others)

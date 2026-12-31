@@ -170,7 +170,7 @@ public static class Pointing
     public static bool IsInSight(SolidWorld solids, Ground? ground, (int XCm, int ZCm) own, (int XCm, int ZCm) other)
     {
         ArgumentNullException.ThrowIfNull(solids);
-        return (ground is null || (IsKnown(own) && IsKnown(other) && Sightline.Clear(ground, own.XCm, own.ZCm, other.XCm, other.ZCm)))
+        return (ground is null || (CoarseMap.Reaches(own.XCm, own.ZCm) && CoarseMap.Reaches(other.XCm, other.ZCm) && Sightline.Clear(ground, own.XCm, own.ZCm, other.XCm, other.ZCm)))
             && !solids.Between(ground, own.XCm, own.ZCm, other.XCm, other.ZCm);
     }
 
@@ -186,7 +186,7 @@ public static class Pointing
     public static bool IsInSight(SolidWorld solids, Ground? ground, (int XCm, int ZCm) own, (int XCm, int ZCm) other, CoverReach reach)
     {
         ArgumentNullException.ThrowIfNull(solids);
-        return !solids.Hides(IsKnown(own) && IsKnown(other) ? ground : null, own.XCm, own.ZCm, other.XCm, other.ZCm, reach);
+        return solids.Stands(ground, own, other, reach).By != Covered.Hidden;
     }
 
     /// <summary>
@@ -213,9 +213,6 @@ public static class Pointing
     public static bool IsSeenFrom(Vector3 eyes, Pointed what, IReadOnlyList<PointedBox> boxes, Func<float, float, float> groundAt, Func<Vector3, Vector3, float> free) =>
         boxes.Where(b => b.What == what).Any(box => new[] { UpperPart, 0.5f, LowerPart }.Any(share => box.Foot + (share * box.HighMetres * Vector3.UnitY) is var to
             && (Meets(eyes, Vector3.Normalize(to - eyes), 0, box) is not { } met || IsClear(eyes, met.Aim, box.IsSolid, groundAt, free))));
-
-    // Whether the ground is known there: within the small world.
-    private static bool IsKnown((int XCm, int ZCm) at) => Math.Max(Math.Abs(at.XCm), Math.Abs(at.ZCm)) <= CoarseMap.HalfSizeCm;
 
     // How far along the way the box is met, and where: on its side, or for one that looks smaller than the pointer's reach, by that help, in the middle of what is so small.
     // A box that the camera is inside is not looked at.
