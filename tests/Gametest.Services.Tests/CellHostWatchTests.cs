@@ -72,7 +72,9 @@ public class CellHostWatchTests
         var seen = server.Told<Positions>().SelectMany(p => p.Others).Where(o => o.PlayerId == Watch.Id).Select(o => o.State).ToList();
         Assert.Equal(AtTheCar.FirstPost, seen[0]);
         Assert.Contains(seen, s => s.ZCm > AtTheCar.FirstPost.ZCm + 100);
-        Assert.Contains($"fight: player {Watch.Id} falls", server.Log);
+
+        // He acts before the fight of a turn: that he fell in it he has a turn later, when what the turn told has been sent.
+        Assert.True(server.PublishedBefore("watch: lowers the weapon, from player 2") > server.PublishedBefore($"fight: player {Watch.Id} falls"));
         Assert.Contains(AtTheCar.FirstPost, seen.SkipWhile(s => s.ZCm <= AtTheCar.FirstPost.ZCm + 100));
     }
 
