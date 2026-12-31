@@ -202,8 +202,8 @@ public partial class FightToldTests
         cell.Update(Two, new PlayerState(1, By(half, 1_000, 0)));
 
         Shoots(cell, ++turn);
-        var shot = new ToldShot(One, Two, Burst, None, 0);
-        Assert.Equal([(One, turn, shot), (Three, turn, shot with { Target = 0 })], Told(cell));
+        var shot = new ToldShot(One, Two, Burst, None, 0, Hidden);
+        Assert.Equal([(One, turn, shot), (Three, turn, shot with { Target = 0, By = 0 })], Told(cell));
         Assert.Equal([Two], Heard(cell, turn).Select(h => h.PlayerId));
     }
 
@@ -226,7 +226,7 @@ public partial class FightToldTests
         world.Run(6);
         var fired = Assert.Single(world.Told).Shot;
         Assert.Equal(0, fired.HarmTenths);
-        Assert.Equal([(fired.Turn, One, new ToldShot(One, Two, Burst, None, 0), fired.Turn)], world.SeenBy);
+        Assert.Equal([(fired.Turn, One, new ToldShot(One, Two, Burst, None, 0, Hidden), fired.Turn)], world.SeenBy);
         Assert.Equal([Two], world.HeardBy.Select(h => h.Player));
     }
 
@@ -311,18 +311,24 @@ public partial class FightToldTests
 
         // And whom it was fired at is named to those who see him in that turn, and to nobody else.
         var firedAt = world.Told.ToDictionary(t => (t.Shot.Who, t.Shot.Turn), t => t.Shot.At);
-        var (named, unnamed) = (0, 0);
+        var (named, unnamed, covered) = (0, 0, 0);
         foreach (var (turn, player, shot, firedIn) in seen)
         {
             var target = firedAt[(shot.Shooter, firedIn)];
             var isKnown = player == target || world.InSightOf[(turn, player)].Contains(target);
             Assert.Equal((player, turn, isKnown ? target : 0), (player, turn, shot.Target));
-            Assert.True(isKnown || shot.Heft == None, $"seed {seed}: player {player} is told what {shot} did");
+            Assert.True(isKnown || (shot.Heft, shot.By) == (None, 0), $"seed {seed}: player {player} is told what {shot} did");
+            Assert.True(shot.By != Hidden || shot.Heft == None, $"seed {seed}: {shot} got through what hides");
+            covered += shot.By == 0 ? 0 : 1;
             (named, unnamed) = (named + (isKnown ? 1 : 0), unnamed + (isKnown ? 0 : 1));
         }
 
-        Assert.True(named > 1_000 && unnamed > 100, $"hardly tried: {named} with him and {unnamed} without");
-        Assert.All(world.SeenBy.Where(s => s.Shot.Shooter == 0), s => Assert.True(s.Player == s.Shot.Target || world.InSightOf[(s.Turn, s.Player)].Contains(s.Shot.Target)));
+        Assert.True(named > 1_000 && unnamed > 100 && covered > 100, $"hardly tried: {named} with him and {unnamed} without, {covered} at one who had cover");
+        Assert.All(world.SeenBy.Where(s => s.Shot.Shooter == 0), s => Assert.True(s.Shot.By == 0 && (s.Player == s.Shot.Target || world.InSightOf[(s.Turn, s.Player)].Contains(s.Shot.Target))));
+
+        // What took of it is told alike to all who are told of it, wherever they are, once its harm is known to be taken.
+        Assert.All(
+            world.SeenBy.Where(s => s.Shot is { Shooter: not 0, Target: not 0, Heft: not None }).GroupBy(s => (s.Shot.Shooter, s.FiredIn)), told => Assert.Single(told.Select(s => s.Shot.By).Distinct()));
 
         static int SideOf(int id) => id % 2 == 0 ? East : West;
     }
@@ -331,7 +337,7 @@ public partial class FightToldTests
     public void NoReceiverIsToldTheHarmOrTheSeed()
     {
         Assert.Equal(["Turn", "Shots"], Fields(typeof(ShotsTold)));
-        Assert.Equal(["Shooter", "Target", "Ability", "Heft", "Ago"], Fields(typeof(ToldShot)));
+        Assert.Equal(["Shooter", "Target", "Ability", "Heft", "Ago", "By"], Fields(typeof(ToldShot)));
 
         static string[] Fields(Type type) => [.. type.GetConstructors().Single(c => c.GetParameters().Length > 1).GetParameters().Select(p => p.Name!)];
     }

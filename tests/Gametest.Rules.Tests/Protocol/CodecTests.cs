@@ -26,7 +26,7 @@ public class CodecTests
         new PressAbility(byte.MaxValue, byte.MaxValue),
         new PressAnswer(7, 0, 12),
         new PressAnswer(byte.MaxValue, 8, ushort.MaxValue),
-        new ShotsTold(9, [new ToldShot(1, 2, 1, 3, 0), new ToldShot(0, int.MaxValue, byte.MaxValue, 0, byte.MaxValue)]),
+        new ShotsTold(9, [new ToldShot(1, 2, 1, 3, 0, 2), new ToldShot(0, int.MaxValue, byte.MaxValue, 0, byte.MaxValue, byte.MaxValue)]),
         new ShotsTold(uint.MaxValue, []),
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
@@ -242,11 +242,11 @@ public class CodecTests
     [Fact]
     public void TheShotsAtANeighboursPlayersSurviveARoundTripAndAreRefusedWhenTheyCannotBe()
     {
-        var shot = new FightShot(1, 2, 3, 4, 5, 1, 3);
-        FightShot[] shots = [shot, new(int.MaxValue, uint.MaxValue, uint.MaxValue, 4, 100_000, 2, 1), shot with { HarmTenths = 0 }, shot with { HarmTenths = 0, Heft = 0 }];
+        var shot = new FightShot(1, 2, 3, 4, 5, 1, 3, 2);
+        FightShot[] shots = [shot, new(int.MaxValue, uint.MaxValue, uint.MaxValue, 4, 100_000, 2, 1, 1), shot with { HarmTenths = 0, By = 3 }, shot with { HarmTenths = 0 }, shot with { HarmTenths = 0, Heft = 0 }];
         Assert.Equal(shots, Sent(shots)!.Shots);
         var bytes = Codec.EncodeInternal(new ShadowCopies(1, [], 2, [], shots));
-        Assert.Equal([1, 2, 3, 4, 5, 1, 3], ((object[])((object[])((object[])MessagePackSerializer.Deserialize<object>(bytes)!)[4])[0]).Select(Convert.ToInt32));
+        Assert.Equal([1, 2, 3, 4, 5, 1, 3, 2], ((object[])((object[])((object[])MessagePackSerializer.Deserialize<object>(bytes)!)[4])[0]).Select(Convert.ToInt32));
 
         Assert.Null(Sent(null)!.Shots);
         var old = (object[])MessagePackSerializer.Deserialize<object>(bytes)!;
@@ -255,7 +255,7 @@ public class CodecTests
         FightShot[] wrong =
         [
             shot with { Who = 0 }, shot with { Who = -1 }, shot with { At = 0 }, shot with { At = -1 }, shot with { HarmTenths = -1 }, shot with { HarmTenths = 100_001 },
-            shot with { Ability = 0 }, shot with { Ability = 4 }, shot with { Heft = 4 },
+            shot with { Ability = 0 }, shot with { Ability = 4 }, shot with { Heft = 4 }, shot with { By = 4 },
         ];
         Assert.All(wrong, w => Assert.Null(Sent([shot, w])));
 
@@ -818,10 +818,10 @@ public class CodecTests
         Assert.Equal([50, 2, 7], NumbersOf(new PressAbility(2, 7)));
         Assert.Equal([51, 7, 6, 300], NumbersOf(new PressAnswer(7, 6, 300)));
 
-        var told = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new ShotsTold(900, [new ToldShot(5, 6, 1, 3, 2)])))!;
+        var told = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new ShotsTold(900, [new ToldShot(5, 6, 1, 3, 2, 1)])))!;
         var (turn, shots) = (((object[])told[1])[0], (object[])((object[])told[1])[1]);
         Assert.Equal([52, 900], new[] { told[0], turn }.Select(n => Convert.ToInt32(n, CultureInfo.InvariantCulture)));
-        Assert.Equal([5, 6, 1, 3, 2], ((object[])Assert.Single(shots)).Select(n => Convert.ToInt32(n, CultureInfo.InvariantCulture)));
+        Assert.Equal([5, 6, 1, 3, 2, 1], ((object[])Assert.Single(shots)).Select(n => Convert.ToInt32(n, CultureInfo.InvariantCulture)));
 
         static int[] NumbersOf(IMessage message)
         {

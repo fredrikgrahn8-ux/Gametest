@@ -1,4 +1,5 @@
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using MessagePack;
 
 namespace Gametest.Rules.Protocol;
@@ -53,16 +54,21 @@ public sealed record ShotsTold(
 /// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
 /// <param name="Heft">
 /// Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte. It is said only of harm that the target's own server
-/// has taken from the target. 0 is all else: it struck something solid, or nobody took it, or its server has not said so in time.
+/// has taken from the target. 0 is all else: what stands between took all of it, or nobody took it, or its server has not said so in time.
 /// </param>
 /// <param name="Ago">How many turns before <see cref="ShotsTold.Turn"/> it was fired.</param>
+/// <param name="By">
+/// How the target was covered against the shooter in the turn it was fired, a <see cref="Covered"/> as a byte: what stands between took none
+/// of it, some, most or all. It is said to whoever is told both of them, and else it is 0, as for a shot whose harm nobody has said to be taken.
+/// </param>
 [MessagePackObject]
 public readonly record struct ToldShot(
     [property: Key(0)] int Shooter,
     [property: Key(1)] int Target,
     [property: Key(2)] byte Ability,
     [property: Key(3)] byte Heft,
-    [property: Key(4)] byte Ago);
+    [property: Key(4)] byte Ago,
+    [property: Key(5)] byte By = 0);
 
 /// <summary>
 /// A shot, for another cell server: with its harm for the one where the player it hits stands, which takes it from that player, and
@@ -81,6 +87,10 @@ public readonly record struct ToldShot(
 /// Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte. Without harm it says that the harm has been taken, and
 /// 0 that there was none, or that the sender does not know whether it will be.
 /// </param>
+/// <param name="By">
+/// How the target was covered against the shooter in the turn it was fired, a <see cref="Covered"/> as a byte, by the server it was fired on,
+/// which has taken it off the harm. No other reckons it. 0 also when the sender does not know whether the harm will be taken.
+/// </param>
 [MessagePackObject]
 public readonly record struct FightShot(
     [property: Key(0)] int Who,
@@ -89,12 +99,14 @@ public readonly record struct FightShot(
     [property: Key(3)] int At,
     [property: Key(4)] int HarmTenths,
     [property: Key(5)] byte Ability,
-    [property: Key(6)] byte Heft)
+    [property: Key(6)] byte Heft,
+    [property: Key(7)] byte By = 0)
 {
-    /// <summary>Whether it can be a shot: players, harm, ability and heft are such as there are.</summary>
+    /// <summary>Whether it can be a shot: players, harm, ability, heft and cover are such as there are.</summary>
     /// <returns>Whether it can.</returns>
     public bool IsValid() =>
-        Who > 0 && At > 0 && HarmTenths is >= 0 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft);
+        Who > 0 && At > 0 && HarmTenths is >= 0 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft)
+        && Enum.IsDefined((Covered)By);
 }
 
 /// <summary>One shot, as two servers know that they speak of the same: nobody fires twice in a turn.</summary>
