@@ -2,8 +2,7 @@
   "menu": [
     { "in": "powershell", "do": "klistra in raden och tryck [Enter].", "run": "$PLAY", "until": "Vänta tills spelets meny syns." },
     {
-      "in": "first", "do": "i menyn, det enda fönstret än så länge: tryck [Enter].", "until": "Vänta tills båda fönstren står bredvid varandra.",
-      "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+      "in": "first", "do": "i menyn, det enda fönstret än så länge: tryck [Enter].", "until": "Vänta tills båda fönstren står bredvid varandra."
     }
   ],
   "way-in": [

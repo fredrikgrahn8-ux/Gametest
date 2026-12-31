@@ -32,7 +32,8 @@ public partial class CellWatchTests
         var cell = New();
         cell.Join(1, East(3_000), "abc", 1);
 
-        Assert.Empty(cell.KeepWatch(Start + 1, isMine: true));
+        // The players here are told of one who left, whether they had seen him or not.
+        Assert.Equal([(1, new PlayerLeft(Watch.Id))], cell.KeepWatch(Start + 1, isMine: true));
         Assert.Equal([(1, East(3_000)), (Watch.Id, Post)], cell.Members);
         Assert.Equal([(1, East(3_000))], cell.Steered);
         var he = cell.Copies.Single(c => c.PlayerId == Watch.Id);
@@ -235,6 +236,16 @@ public partial class CellWatchTests
     {
         var cell = new Cell(Ground.SmallWorld) { Car = true, Fight = new(Ours with { Opponent = null }, 1, "{}"), Trial = new(new TrialRules(UpAfter, WholeAfter), _ => Post), Watch = Round };
         Assert.Contains("Opponent", Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: true)).Message, StringComparison.Ordinal);
+        Assert.Empty(cell.Members);
+    }
+
+    // He is born at one place and stands up at another's word: they are to be the same.
+    [Fact]
+    public void WhereHeStandsUpIsHisFirstPost()
+    {
+        var cell = new Cell(Ground.SmallWorld) { Car = true, Fight = new(Ours, 1, "{}"), Trial = new(new TrialRules(UpAfter, WholeAfter), _ => Post with { ZCm = Post.ZCm + 1 }), Watch = Round };
+        Assert.Contains("first post", Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: true)).Message, StringComparison.Ordinal);
+        Assert.Contains("first post", Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: false)).Message, StringComparison.Ordinal);
         Assert.Empty(cell.Members);
     }
 

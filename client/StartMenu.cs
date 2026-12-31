@@ -404,8 +404,8 @@ public partial class StartMenu : Control
     /// <summary>
     /// Gives the focus to Start once it is enabled (the cluster found), so a gamepad can press it with <c>ui_accept</c>
     /// and move from it with <c>ui_up</c>, <c>ui_down</c>, <c>ui_left</c> and <c>ui_right</c>. Before that it goes to
-    /// the manual address field if that is shown, else nowhere; it never lands on a button that starts something other
-    /// than the match. It is left alone once the player has moved it elsewhere.
+    /// the manual address field if that is shown, else nowhere; it never lands on a button that starts anything other
+    /// than the test match with its two windows. It is left alone once the player has moved it elsewhere.
     /// </summary>
     private void FocusFirstButton()
     {

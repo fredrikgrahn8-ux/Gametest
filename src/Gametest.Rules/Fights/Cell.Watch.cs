@@ -45,8 +45,9 @@ public sealed partial class Cell
     public IReadOnlyList<(int PlayerId, State State)> Steered => [.. members.Where(m => !IsWatch(m.Key)).Select(m => (m.Key, m.Value.State))];
 
     /// <summary>
-    /// Sees to it that the one who keeps watch is here when he is this server's, and else is not. It is asked in every turn, before
-    /// <see cref="Steer(uint)"/> and <see cref="RunFight"/>. He is born at his first post, whole and with nobody marked, wherever he was seen until then, and let go
+    /// Sees to it that the one who keeps watch is here when he is this server's, and else is not. It is asked in every turn, after the
+    /// turn's messages and before <see cref="Steer(uint)"/> and <see cref="RunFight"/>: an aim that is let go of here is over before anybody
+    /// can mark the new one. He is born at his first post, whole and with nobody marked, wherever he was seen until then, and let go
     /// as somebody who left: he takes nothing along from server to server. At his birth nobody here has him marked or remembers to have
     /// seen him, and whoever comes here later with a mark from before it has nobody marked. A server where he is not born keeps the
     /// marks on him that it has, and takes those that come to it, but for a hand-over that goes again (<see cref="Adopt"/>). Nothing
@@ -54,8 +55,14 @@ public sealed partial class Cell
     /// </summary>
     /// <param name="turn">The turn.</param>
     /// <param name="isMine">Whether his first post is this server's.</param>
-    /// <returns>The leave message for each player here, when he is let go, and when he is born who was seen in another place.</returns>
-    /// <exception cref="InvalidOperationException">There is a <see cref="Watch"/> in a world without a fight, without his figures in it or without a trial.</exception>
+    /// <returns>
+    /// The leave message for each player here, when he is let go and when he is born: a client may still have him where he was a while ago,
+    /// and would show him gliding to his post.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// There is a <see cref="Watch"/> in a world without a fight, without his figures in it or without a trial, or in one whose trial has him stand up
+    /// anywhere but at his first post.
+    /// </exception>
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> KeepWatch(uint turn, bool isMine)
     {
         if (Watch is not { } world)
@@ -71,6 +78,12 @@ public sealed partial class Cell
         if (Fight.Figures.Opponent is not { } figures)
         {
             throw new InvalidOperationException($"Somebody keeps watch, and the fight has no figures of his ({nameof(FightFigures.Opponent)}).");
+        }
+
+        var post = world.FirstPost;
+        if (StartOf(Trial, Fights.Watch.Place) is var start && start != post)
+        {
+            throw new InvalidOperationException($"Somebody keeps watch, and the trial has him stand up at {start} and not at his first post, {post}.");
         }
 
         var isHere = members.ContainsKey(Fights.Watch.Id);
@@ -92,7 +105,6 @@ public sealed partial class Cell
             return Leave(Fights.Watch.Id);
         }
 
-        var wasSeen = Seen().Any(o => o.PlayerId == Fights.Watch.Id);
         foreach (var member in members.Values)
         {
             member.Forget(Fights.Watch.Id);
@@ -101,8 +113,8 @@ public sealed partial class Cell
         watchBornIn = turn;
         steering = new(turn, figures.SeesLateTurns);
         watchSaid.Add(new(WatchDid.Born, 0));
-        Add(Fights.Watch.Id, new Member(world.FirstPost, null, Fights.Watch.Place, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(turn)));
-        return wasSeen ? [.. Steered.Select(m => (m.PlayerId, new PlayerLeft(Fights.Watch.Id)))] : [];
+        Add(Fights.Watch.Id, new Member(post, null, Fights.Watch.Place, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(turn)));
+        return [.. Steered.Select(m => (m.PlayerId, new PlayerLeft(Fights.Watch.Id)))];
     }
 
     /// <summary>
@@ -234,12 +246,7 @@ public sealed partial class Cell
     private FighterSaved WithoutAnOldMark(FighterSaved he, uint madeIn, bool again)
     {
         var isOld = again || (members.ContainsKey(Fights.Watch.Id) && madeIn <= watchBornIn);
-        if (isOld && IsWatch(he.AimsAt))
-        {
-            he = he with { AimsAt = 0 };
-        }
-
-        return isOld && IsWatch(he.Marked) ? he with { Marked = 0, Lock = 0 } : he;
+        return isOld && IsWatch(he.Marked) ? he with { Marked = 0, Lock = 0, AimsAt = 0 } : he;
     }
 
     // What the tick has made goes to the players, and his to him.
