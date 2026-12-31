@@ -52,6 +52,12 @@ public sealed record OpponentMemory
     public uint? HeavyIn { get; init; }
 
     /// <summary>
+    /// The last turn he was asked in while he took aim, null for none since he got up. After turns that have been left out that is the turn
+    /// the shot goes in, however late that is.
+    /// </summary>
+    public uint? AimsIn { get; init; }
+
+    /// <summary>
     /// Those whom he has fought until one of the two fell, and whom he has not seen outside since. He does not raise the weapon at one of
     /// them, unless that one marks or hits him.
     /// </summary>

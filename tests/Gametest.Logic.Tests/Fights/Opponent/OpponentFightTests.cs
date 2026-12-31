@@ -573,6 +573,17 @@ public class OpponentFightTests
         Assert.Equal(OpponentGoes.Strolls, watch.Next(watch.Off(-1_400)).Goes);
     }
 
+    // The turns stand still while he takes aim, and the shot goes in the first that comes. By then the pause and his own waiting would have been
+    // over long ago: he waits from the shot, and does not fire again on top of it.
+    [Fact]
+    public void AfterALateHeavyHeWaitsAsAfterAny()
+    {
+        var watch = InAFight(@lock: 100);
+        Assert.Equal(Heavy, watch.Go(39, _ => [watch.Off(-1_400)])[38].Presses);
+        watch.Stalls(60);
+        Assert.Equal(AllRound.WaitsTurns, Presses(watch.Go(60, _ => [watch.Off(-1_400)]), Quick)[0]);
+    }
+
     [Fact]
     public void HeLetsOneGoWhoGoes()
     {

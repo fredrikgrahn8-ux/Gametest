@@ -60,6 +60,7 @@ public static class OpponentFight
             {
                 AskedIn = now.Turn,
                 HeavyIn = HeavyIn(now),
+                AimsIn = now.Self.AimsUntil != 0 ? now.Turn : now.Memory.AimsIn,
                 Quiet = [.. now.Memory.Quiet.Where(id => id != now.Sees.HitBy && !now.Others.Any(o => o.Id == id && (Threatens(o) || (now.IsInView(o) && !now.IsInside(o)))))],
             },
         };
@@ -259,7 +260,7 @@ public static class OpponentFight
         return MayPress(turn) && now.Self.LockPercent >= QuickLockPercent ? Presses(goes, FightAbility.ControlledBurst, now.Turn) : goes;
     }
 
-    // What both keys wait for.
+    // What both keys wait for. His own waiting is counted from when the rules let him press, and from the shot of an aim that went later than it was to.
     private static bool MayPress(Turned turn)
     {
         var (now, fight, _, isSeen) = turn;
@@ -267,6 +268,7 @@ public static class OpponentFight
             && fight.HoldsFireAt is null
             && now.Self.Marked == fight.Id
             && now.IsPast(now.Self.ActsFrom, now.Figures.WaitsTurns)
+            && (now.Memory.AimsIn is not { } aims || now.IsPast(aims, now.Figures.WaitsTurns))
             && (now.Memory.Pressed is not { } last || now.IsPast(last.Turn, BetweenPressesTurns));
     }
 
