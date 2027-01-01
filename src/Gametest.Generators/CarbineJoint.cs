@@ -38,6 +38,7 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// How a slot's part meets the rest of the weapon, whatever its frame. A part that keeps to its joint fits every other part of the other slots:
 /// the rooms of two slots do not overlap, and what is between them is the frame's, which fills the sockets. Only a feed or a grip may go into the room of
 /// another slot, and says so (<see cref="CarbinePart.Shares"/>); then <see cref="CarbineFit"/> tells which of that slot's parts it does not go with, and why.
+/// A slot that the frame does not have has no joint: it takes no room, and is nobody's neighbour.
 /// </summary>
 /// <remarks>
 /// <para>In millimetres; R, H, S, B and d are the receiver's length and height, the stock's and the barrel's length and the
@@ -55,12 +56,14 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <item><b>Sight.</b> Stands on the rail: its foot reaches under the teeth's tops, H / 2 + 5.5, and covers all of the
 /// rail that it asks to have bare, which is 16 wide; the teeth are 21.2. Frozen: the sight line. Looking forward along it the eye
 /// meets glass, whose middle is within 1 of the line, or a post at most 8 wide, whose tip is. The room goes to the axis + <see cref="OverTheSight"/>, but over the axis + <see cref="SightBody"/>
-/// there is only what folds up out of the way, as a cap over a lens does: seen along the bore no more than <see cref="ThinOverTheSight"/> of it is in a line, so that it is never a wall beside what is looked at.</item>
+/// there is only what folds up out of the way, as a cap over a lens does: seen along the bore no more than <see cref="ThinOverTheSight"/> of it is in a line, so that it is never a wall beside what is looked at.
+/// One with a line of its own (<see cref="CarbinePart.LowLine"/>) is fixed in the receiver's top instead, down to 1.5 under it, and that line is what is frozen.</item>
 /// <item><b>Muzzle.</b> Goes round the barrel, of radius e, behind where the part says that it ends. Frozen: the muzzle. The part's foremost
 /// point is at x = M.</item>
 /// <item><b>Feed.</b> Goes in where its <see cref="FeedWay"/> says, and so has its socket there: the receiver's underside, its left side, the top over the chamber, or the front of the
 /// stock. It has room under the receiver, forward under the handguard, and to both sides; and more where its way leads. It names the bodies that a hand takes out, and which way: on all of that way they meet nothing
-/// but the well that they sit in, and the hand has room round them. Neither forearm is in it, nor the hand at the handguard. No point of it is frozen.</item>
+/// but the well that they sit in, and the hand has room round them. Neither forearm is in it, nor the hand at the handguard. No point of it is frozen. The one that goes up through the grip has the grip's room alone, and
+/// <see cref="UnderTheGrip"/> more under it for its foot: the hand is round it, and it is nowhere wider than the grip but at that foot.</item>
 /// <item><b>Grip.</b> Begins in the receiver's underside, round its axis. Frozen: the grip hand, whose point is in the middle of the body called <c>grip</c>, fore and aft within 2, with at least 12 to each
 /// side and 18 before and behind it. The rear end of the trigger's guard is inside the grip, or behind it.</item>
 /// </list>
@@ -70,7 +73,7 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <param name="Rooms">All of the part is in these boxes, or in those of the slots whose room it shares.</param>
 /// <param name="Frozen">The frozen point that the part must honour; a feed has none.</param>
 /// <param name="MostTriangles">
-/// The most triangles that the part may cost: its own, and those that the common bodies grow by for it, over the standard's.
+/// The most triangles that the part may cost: its own, and those that the common bodies grow by for it, over the standard's. A rail that the standard's sight does without is the frame's own cost and not the part's.
 /// With <see cref="WeaponFrame.MostOwnTriangles"/> the limits of all the slots make up what a whole weapon may have, whatever is mixed.
 /// </param>
 public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnlyList<CarbineBox> Rooms, CarbinePoint? Frozen, int MostTriangles)
@@ -90,12 +93,24 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
     /// <summary>How much further down than what the hand lies against something else may reach, such as ribs between the fingers.</summary>
     public const double BelowTheHand = 3;
 
+    /// <summary>How much further down than a grip a feed in it may reach, for a foot to take hold of.</summary>
+    public const double UnderTheGrip = 15;
+
+    /// <summary>The slot whose part a feed goes up inside, and has to come out of; null when it goes into none.</summary>
+    internal static CarbineSlot? InsideOf(FeedWay? way) => way switch
+    {
+        FeedWay.BehindGrip => CarbineSlot.Stock,
+        FeedWay.InGrip => CarbineSlot.Grip,
+        _ => null,
+    };
+
     /// <summary>The slots whose room a feed goes into on its way: a tray lies ahead of the sight and on the handguard, and what goes in behind the grip goes into the stock.</summary>
     public static IReadOnlyList<CarbineSlot> SharedBy(FeedWay way) => way switch
     {
         FeedWay.Top => [CarbineSlot.Handguard, CarbineSlot.Sight],
         FeedWay.BehindGrip => [CarbineSlot.Stock, CarbineSlot.Grip],
         FeedWay.Forward => [CarbineSlot.Handguard],
+        FeedWay.InGrip => [CarbineSlot.Grip],
         _ => [],
     };
 
@@ -104,13 +119,29 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
     {
         ArgumentNullException.ThrowIfNull(part);
         var joint = Of(part.Slot, m, part.Feeding?.Way ?? FeedWay.Below);
+        if (part.LowLine is not null)
+        {
+            return joint with { Rooms = [.. joint.Rooms.Select(room => room with { Low = joint.Socket.Low })], Frozen = joint.Frozen! with { Y = part.SightAxis(m) } };
+        }
+
         return part.Slot == CarbineSlot.Grip && part.Shares.Contains(CarbineSlot.Stock) ? joint with { Rooms = [.. joint.Rooms, new(-m.Stock, 1 + Hair, -m.Top - 130, -m.Top - 60 - Hair, 35)] } : joint;
     }
 
     /// <summary>The joint of a slot, for one layout; the way is only asked of a feed.</summary>
+    /// <exception cref="ArgumentException">The weapon has no such slot, or none of those that the way goes into.</exception>
     public static CarbineJoint Of(CarbineSlot slot, CarbineLayout m, FeedWay way = FeedWay.Below)
     {
         ArgumentNullException.ThrowIfNull(m);
+        if (!m.Has(slot))
+        {
+            throw new ArgumentException($"There is no {WeaponFrame.Word(slot)} on this weapon, and so no joint and no room for one.", nameof(slot));
+        }
+
+        if (slot == CarbineSlot.Feed && SharedBy(way).Where(other => !m.Has(other)).Select(WeaponFrame.Word).FirstOrDefault() is { } into)
+        {
+            throw new ArgumentException($"There is no {into} on this weapon, and so no room for a feed that goes into it.", nameof(way));
+        }
+
         var (r, top, axis, d) = (m.Receiver, m.Top, m.SightAxis, m.BarrelRadius);
         var end = m.MuzzleRadius;
         var (butt, hand, sight) = (m.Measures.Butt, m.Measures.SupportHand, m.Measures.SightLine);
@@ -146,16 +177,26 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
             CarbineSlot.Grip => new(
                 slot,
                 new(m.Places.GripX - 23, m.Places.GripX + 23, -top - 1, -top + 9, 13),
-                [
-                    new(1 + Hair, m.Places.FeedX - FeedBehind - Hair, -top - 130, -top + 20, 50),
-                    // Further back it is under the stock.
-                    new(StockLow + Hair, 1 + Hair, -top - 130, -top - 30 - Hair, 50),
-                    new(m.Places.GripX - 115 * m.Lean.Sin - 60, 1 + Hair, -top - 130, -top - 60 - Hair, 50),
-                ],
+                [.. GripRooms(m)],
                 new("grip hand", m.Measures.GripHand.X, m.Measures.GripHand.Y, 2),
                 1000),
             _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "There is no joint for the slot."),
         };
+    }
+
+    private static CarbineBox[] GripRooms(CarbineLayout m)
+    {
+        var (top, foot) = (m.Top, m.Places.GripX - 115 * m.Lean.Sin - 60);
+        return m.Has(CarbineSlot.Stock)
+            ?
+            [
+                new(1 + Hair, m.Places.FeedX - FeedBehind - Hair, -top - 130, -top + 20, 50),
+                // Further back it is under the stock.
+                new(StockLow + Hair, 1 + Hair, -top - 130, -top - 30 - Hair, 50),
+                new(foot, 1 + Hair, -top - 130, -top - 60 - Hair, 50),
+            ]
+            // Without a stock behind it and a magazine ahead of it all that is under the receiver is the grip's.
+            : [new(foot, m.Receiver, -top - 130, -top + 20, 50)];
     }
 
     // How far behind the chamber's middle a feed may begin; from there back it is the grip's.
@@ -174,6 +215,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
             FeedWay.Left => new(x - 30, x + 30, -14, 14, -side - 2, -side + 6),
             FeedWay.Top => new(x, m.Receiver + 30, top - 6, top + 2, 10),
             FeedWay.BehindGrip => new(-70, -8, -0.3 * m.Height, 0.3 * m.Height, 12),
+            FeedWay.InGrip => Of(CarbineSlot.Grip, m).Socket,
             _ => new(x - 36, x + 36, -top - 2, -top + 9, 14),
         };
     }
@@ -183,6 +225,16 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
         var (x, r, top) = (m.Places.FeedX, m.Receiver, m.Top);
         const double wide = 190;
         const double deep = 300;
+        if (way == FeedWay.InGrip)
+        {
+            foreach (var room in GripRooms(m))
+            {
+                yield return room with { Low = room.Low - UnderTheGrip };
+            }
+
+            yield break;
+        }
+
         // Beside and under the receiver, behind the handguard; and further forward under that. A hair is between it and the next slot's.
         var under = -m.BarrelRadius - 35 - Hair;
         yield return new(x - FeedBehind, r - 5 - Hair, -top - deep, top - Hair, wide);

@@ -114,6 +114,12 @@ public partial class HandsView : VBoxContainer
             options = HandsOptions.Read(OS.GetCmdlineUserArgs(), wear);
             (mix, wear) = (options.Line?.Mix ?? mix, options.Wear);
         }
+
+        // The figure here takes a weapon in both hands, so one for one hand is let go and the standard carbine is shown. The target's view takes over what was shown here: whoever goes back to it finds the carbine there, not what they had built.
+        if (mix.Frame.Handling.IsOneHanded)
+        {
+            mix = CarbineMix.Of(CarbineLibrary.Examples[0]);
+        }
     }
 
     /// <summary>Another weapon is shown.</summary>
@@ -122,8 +128,8 @@ public partial class HandsView : VBoxContainer
     /// <summary>The weapon that is shown.</summary>
     internal WeaponFrame Shown => mix.Frame;
 
-    /// <summary>The feed of the weapon that is shown.</summary>
-    internal CarbinePart ShownFeed => mix.Parts[CarbineSlot.Feed];
+    /// <summary>The parts of the weapon that is shown.</summary>
+    internal CarbineParts ShownParts => mix.Parts;
 
     /// <summary>What the carbine is made of, how used it is, and which copy.</summary>
     internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
@@ -262,7 +268,7 @@ public partial class HandsView : VBoxContainer
     {
         var sameWeapon = asked.Frame == mix.Frame;
         var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
-        var sameSliders = sameWeapon && asked.Parts.Feeding.KeepsItsLength == mix.Parts.Feeding.KeepsItsLength;
+        var sameSliders = sameWeapon && CarbineBench.IsTheSame(asked.Parts, mix.Parts);
         mix = asked;
         pickers.Show(mix);
         if (!sameSliders)
@@ -564,7 +570,7 @@ public partial class HandsView : VBoxContainer
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
-        pickers = new MixPickers(mix, () => recipe);
+        pickers = new MixPickers(mix, () => recipe, CarbineLibrary.Frames);
         pickers.Picked += Use;
         pickers.Surprised += () =>
         {

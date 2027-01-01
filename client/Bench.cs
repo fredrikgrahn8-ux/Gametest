@@ -32,7 +32,6 @@ public partial class Bench : Control
     private const string HandsOption = "--bench=hands";
     private const string ThingsOption = "--bench=things";
     private const string PlaceOption = "--bench=place";
-    private const string MagazineSlider = "magazine";
     private const string OutpostOption = "--bench=outpost";
     private const string InterfaceOption = "--bench=interface";
     private const string SoundOption = "--bench=sound";
@@ -534,8 +533,8 @@ public partial class Bench : Control
     /// <summary>The weapon that the sliders are about: the one that is shown, and in the bench's own view, which has only carbines, a carbine.</summary>
     private WeaponFrame Spoken => target?.Shown ?? hands?.Shown ?? CarbineTarget.Frame;
 
-    /// <summary>The name of the shown weapon's feed when that is as long whatever the slider says, or null.</summary>
-    private string? FixedFeed => (target?.ShownFeed ?? hands?.ShownFeed) is { Feeding.KeepsItsLength: true } feed ? feed.Name : null;
+    /// <summary>The parts of the shown weapon; null where no one weapon is shown, or one without parts to choose.</summary>
+    private CarbineParts? ShownParts => target?.ShownParts ?? hands?.ShownParts;
 
     /// <summary>Puts the sliders, their ends and the measures under them on the recipe, all in the shown weapon's own numbers.</summary>
     private void Speak()
@@ -545,18 +544,21 @@ public partial class Bench : Control
         settling = true;
         foreach (var (place, (slider, own)) in CarbineBench.SlidersOf(frame.Range).Zip(size.Numbers()).Index())
         {
+            // What the weapon has not has no row.
+            sliders[place].GetParent<Control>().Visible = CarbineBench.IsFor(slider, frame);
             sliders[place].MinValue = slider.Min;
             sliders[place].MaxValue = slider.Max;
             sliders[place].SetValueNoSignal(own);
             sliders[place].TooltipText = $"{frame.Name}: from {Shown(slider, slider.Min)} to {Shown(slider, slider.Max)}";
-            // Some feeds are as long as they are, and then there is nothing to move and no number to read.
-            var isFixed = slider.Key == MagazineSlider && FixedFeed is not null;
-            sliderValues[place].Text = isFixed ? "one length" : Shown(slider, own);
-            sliders[place].Editable = !isFixed;
-            sliderValues[place].Modulate = new Color(1, 1, 1, isFixed ? 0.45f : 1f);
-            if (isFixed)
+            // Some feeds are as long as they are and some sights as high, and then there is nothing to move and no number to read.
+            var fixedBy = ShownParts is { } parts ? CarbineBench.FixedBy(slider, parts) : null;
+            var only = fixedBy?.Slot == CarbineSlot.Sight ? "one height" : "one length";
+            sliderValues[place].Text = fixedBy is null ? Shown(slider, own) : only;
+            sliders[place].Editable = fixedBy is null;
+            sliderValues[place].Modulate = new Color(1, 1, 1, fixedBy is null ? 1f : 0.45f);
+            if (fixedBy is not null)
             {
-                sliders[place].TooltipText = $"the {FixedFeed} has one length";
+                sliders[place].TooltipText = $"the {fixedBy.Name} has {only}";
             }
         }
 

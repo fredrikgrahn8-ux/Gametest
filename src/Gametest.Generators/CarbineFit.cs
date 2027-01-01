@@ -3,7 +3,7 @@ namespace Gametest.Generators;
 /// <summary>
 /// Which parts can be on one weapon together, on a frame in one size, and why not when they cannot. It is asked of the forms themselves: of what a feed or a grip meets of the other
 /// parts, in the room of the arms and hands that hold the weapon, on the whole way that a hand takes the feed out by, until it is free, and in what the frame must have free. The parts of the
-/// other slots keep each to its own room, and go with each other always: see <see cref="CarbineJoint"/>.
+/// other slots keep each to its own room, and go with each other always: see <see cref="CarbineJoint"/>. First of all it is asked whether the frame has their slots and takes them.
 /// </summary>
 /// <remarks>What has been built for one question is kept for the next, so that a whole list of parts can be asked about while it is opened.</remarks>
 public sealed class CarbineFit
@@ -11,7 +11,7 @@ public sealed class CarbineFit
     private readonly WeaponFrame frame;
     private readonly CarbineLayout layout;
     private readonly Dictionary<CarbinePart, Piece[]> built = [];
-    private readonly Dictionary<(CarbinePart Part, bool Turned), string?> alone = [];
+    private readonly Dictionary<(CarbinePart Part, bool Turned, double Line), string?> alone = [];
     private readonly Dictionary<(CarbinePart Part, bool Turned), string?> inTheArms = [];
 
     /// <summary>For the frame's weapons of this size.</summary>
@@ -27,19 +27,35 @@ public sealed class CarbineFit
     public string? WhyNot(CarbineParts parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
+        if (frame.WhyNotFor(parts) is { } other)
+        {
+            return other;
+        }
+
         var (feed, grip) = (parts[CarbineSlot.Feed], parts[CarbineSlot.Grip]);
         return parts.All.Select(p => p.Refuses(layout, parts)).FirstOrDefault(why => why is not null)
-            ?? InTheArms(parts[CarbineSlot.Stock], Held(parts)) ?? Alone(feed, parts) ?? Alone(grip, parts)
+            ?? parts.All.Select(p => NotTaken(p, parts)).FirstOrDefault(why => why is not null)
+            ?? (parts.Has(CarbineSlot.Stock) ? InTheArms(parts[CarbineSlot.Stock], Held(parts)) : null) ?? Alone(feed, parts) ?? Alone(grip, parts)
             ?? Among(feed, parts);
     }
 
+    /// <summary>Why the frame does not take a part whatever its form is: it goes into a slot that is not there, or has not been tried; or null.</summary>
+    private string? NotTaken(CarbinePart part, CarbineParts parts) =>
+        part.Shares.Where(slot => !parts.Has(slot)).Select(slot => $"the {part.Name} goes into the {WeaponFrame.Word(slot)}, and {parts.HasNo(slot)}").FirstOrDefault()
+        ?? (!CarbineLibrary.Takes(frame, part) ? $"the {part.Name} does not go on the {frame.Name}" : null);
+
     /// <summary>
     /// How a body holds a weapon of these parts: with the hand turned where a part asks for it, and also where an arm is in the way of the feed or the grip as the weapon is held usually, and in the way of
-    /// neither when it is turned.
+    /// neither when it is turned. A hand that holds alone is not turned.
     /// </summary>
     public WeaponHandling Held(CarbineParts parts)
     {
         ArgumentNullException.ThrowIfNull(parts);
+        if (frame.Handling.IsOneHanded)
+        {
+            return frame.Handling;
+        }
+
         var turned = frame.Handling.Turned();
         bool Free(WeaponHandling held) => InTheArms(parts, held) is null;
         return parts.TurnsHand || (!Free(frame.Handling) && Free(turned)) ? turned : frame.Handling;
@@ -47,7 +63,7 @@ public sealed class CarbineFit
 
     /// <summary>Which arm is where some part of these is that the arms come near, or null: the stock, the feed or the grip.</summary>
     private string? InTheArms(CarbineParts parts, WeaponHandling held) =>
-        InTheArms(parts[CarbineSlot.Stock], held) ?? InTheArms(parts[CarbineSlot.Feed], held) ?? InTheArms(parts[CarbineSlot.Grip], held);
+        (parts.Has(CarbineSlot.Stock) ? InTheArms(parts[CarbineSlot.Stock], held) : null) ?? InTheArms(parts[CarbineSlot.Feed], held) ?? InTheArms(parts[CarbineSlot.Grip], held);
 
     private string? InTheArms(CarbinePart part, WeaponHandling held)
     {
@@ -64,13 +80,14 @@ public sealed class CarbineFit
 
     private static (ArmRoom Arm, SolidForm Form)[] Arms(IEnumerable<ArmRoom> rooms) => [.. rooms.Select(a => (a, SolidForm.Rod(a.From, a.To, a.Radius)))];
 
-    /// <summary>What is wrong with a feed or a grip on this frame, whatever it is put together with but for how the hand holds.</summary>
+    /// <summary>What is wrong with a feed or a grip on this frame, whatever it is put together with but for how the hand holds and how high the sight's line goes: that is asked to be free, and a sight may have one of its own.</summary>
     private string? Alone(CarbinePart part, CarbineParts parts)
     {
         var held = Held(parts);
-        if (!alone.TryGetValue((part, held.IsTurned), out var why))
+        var asked = (part, held.IsTurned, parts[CarbineSlot.Sight].SightAxis(layout));
+        if (!alone.TryGetValue(asked, out var why))
         {
-            alone[(part, held.IsTurned)] = why = InTheWay(part, parts, held);
+            alone[asked] = why = InTheWay(part, parts, held);
         }
 
         return why;
@@ -79,7 +96,9 @@ public sealed class CarbineFit
     private string? InTheWay(CarbinePart part, CarbineParts parts, WeaponHandling handling)
     {
         var own = Built(part);
-        var spaces = frame.KeptFree(layout, parts).Where(s => s.For != part.Slot).ToArray();
+        // What is kept free for a slot's part is that part's, and also what goes up inside it: the hand is round both.
+        var inside = CarbineJoint.InsideOf(part.Feeding?.Way);
+        var spaces = frame.KeptFree(layout, parts).Where(s => s.For is not { } slot || (slot != part.Slot && slot != inside)).ToArray();
         foreach (var space in spaces)
         {
             var room = SolidForm.Of(space.Box);
@@ -105,7 +124,7 @@ public sealed class CarbineFit
         }
 
         // On its way out it passes what the weapon always has: the frame, the hand at the grip and its arm, and the line of sight. How far the spine goes is up to the other parts.
-        var bodies = frame.Build(layout, CarbineLibrary.Standard.With(part), CarbineLibrary.AllFinishes[0]).Where(b => b.Name != SpineBody).Select(b => new Piece(b.Name, SolidForm.Of(b.Mesh))).ToArray();
+        var bodies = frame.Build(layout, CarbineParts.FirstOf(frame).With(part), CarbineLibrary.AllFinishes[0]).Where(b => b.Name != SpineBody).Select(b => new Piece(b.Name, SolidForm.Of(b.Mesh))).ToArray();
         var fixedBodies = bodies.Where(b => !frame.FeedSitsIn.Contains(b.Name)).Select(b => new Obstacle($"the {b.Name}", b.Form))
             .Concat(spaces.Where(s => s.For is not null || s.IsLookedThrough).Select(s => new Obstacle(s.Name, SolidForm.Of(s.Box), s.IsLookedThrough)))
             .Concat(Arms(handling.ArmRooms(layout)).Where(a => a.Arm.StaysAtTheGrip).Select(a => new Obstacle(a.Arm.Name, a.Form)));
@@ -120,20 +139,20 @@ public sealed class CarbineFit
         var own = Built(feed);
         // The spine is one piece that the stock and the handguard lengthen.
         var spine = frame.Build(layout, parts, CarbineLibrary.AllFinishes[0]).Single(b => b.Name == SpineBody);
+        var inside = CarbineJoint.InsideOf(feed.Feeding!.Way);
         var others = parts.All.Where(p => p != feed).Select(p => (p.Slot, p.Name, Bodies: Built(p))).Append((CarbineSlot.Stock, SpineBody, [new(SpineBody, SolidForm.Of(spine.Mesh))]));
         foreach (var (slot, name, theirs) in others)
         {
-            // It is fastened to a handguard, a stock or the spine, and runs into it; what it only stands beside it must be clear of.
-            var stays = slot is CarbineSlot.Sight or CarbineSlot.Grip ? own.Where(b => !feed.Feeding!.Moves.Contains(b.Name)).ToArray() : [];
+            // It is fastened to a handguard, a stock, the spine or the grip that it goes up in, and runs into it; what it only stands beside it must be clear of.
+            var stays = slot is CarbineSlot.Sight or CarbineSlot.Grip && slot != inside ? own.Where(b => !feed.Feeding.Moves.Contains(b.Name)).ToArray() : [];
             if (stays.Any(b => theirs.Any(t => t.Form.Meets(b.Form))))
             {
                 return $"the {name} is in the way of the {feed.Name}";
             }
 
-            // Behind the grip it goes up into the stock itself: what it is inside when it sits, it comes out of.
-            var sitsIn = feed.Feeding!.Way == FeedWay.BehindGrip && slot == CarbineSlot.Stock;
-            var seats = sitsIn ? theirs.Where(t => own.Any(b => feed.Feeding.Moves.Contains(b.Name) && b.Form.Meets(t.Form))).ToArray() : [];
-            if ((OnItsWay(feed, own, [.. theirs.Except(seats).Select(t => new Obstacle($"the {name}", t.Form))]) ?? StillIn(feed, own, seats)) is { } why)
+            // Behind the grip it goes up into the stock itself, and in the grip into that: what it is inside when it sits, it comes out of.
+            var seats = slot == inside ? theirs.Where(t => own.Any(b => feed.Feeding.Moves.Contains(b.Name) && b.Form.Meets(t.Form))).ToArray() : [];
+            if ((OnItsWay(feed, own, [.. theirs.Except(seats).Select(t => new Obstacle($"the {name}", t.Form))]) ?? ThroughTheSide(feed, own, seats) ?? StillIn(feed, own, seats)) is { } why)
             {
                 return why;
             }
@@ -171,8 +190,25 @@ public sealed class CarbineFit
     {
         var last = feed.Feeding!.Removal(layout).Places().Last();
         var free = Moving(feed, own).Select(f => f.Moved(last)).ToArray();
-        return seats.FirstOrDefault(s => free.Any(s.Form.Meets)) is { } holds ? $"the {feed.Name} does not come free of the {holds.Name}" : null;
+        return seats.FirstOrDefault(s => free.Any(s.Form.Meets)) is { } holds ? NotFree(feed, holds) : null;
     }
+
+    /// <summary>What of a feed in the grip stands out of its side, so that it could never be drawn out by the foot, or null. The foot itself may be rounded off, and what is there is not asked about.</summary>
+    private string? ThroughTheSide(CarbinePart feed, Piece[] own, Piece[] seats)
+    {
+        const float rounded = 0.012f;
+        if (feed.Feeding!.Way != FeedWay.InGrip || seats.FirstOrDefault(s => s.Name == GripBody) is not { } grip)
+        {
+            return null;
+        }
+
+        var (sin, cos) = layout.Lean;
+        var (from, down) = (CarbineShapes.At(layout.OnGrip(0).X, layout.OnGrip(0).Y), new System.Numerics.Vector3((float)-sin, (float)-cos, 0));
+        var length = grip.Form.Reach(from, down) - rounded;
+        return Moving(feed, own).Where(f => f.Meets(grip.Form)).All(f => grip.Form.Sheathes(f, from, down, length)) ? null : NotFree(feed, grip);
+    }
+
+    private static string NotFree(CarbinePart feed, Piece of) => $"the {feed.Name} does not come free of the {of.Name}";
 
     private static SolidForm[] Moving(CarbinePart feed, Piece[] own) => [.. own.Where(b => feed.Feeding!.Moves.Contains(b.Name)).Select(b => b.Form)];
 

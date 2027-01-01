@@ -28,6 +28,9 @@ public enum FeedWay
 
     /// <summary>Into a socket under the receiver, as a cell.</summary>
     Socket,
+
+    /// <summary>Up through the grip, in the hand that holds it: it goes in and comes out at the grip's foot.</summary>
+    InGrip,
 }
 
 /// <summary>What there is on the receiver's underside, where the frame's own magazine goes in.</summary>

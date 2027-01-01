@@ -23,17 +23,23 @@ public sealed record WeaponSize(
     private static readonly WeaponSize Shortest = new(280, 160, 220, 50, 200, 80, 60, 30);
     private static readonly WeaponSize Longest = new(700, 270, 300, 80, 330, 250, 240, 70);
 
+    // The same for what has neither stock nor handguard: from the muzzle's joint, which is 60 long, and the tube sight's length up.
+    private static readonly WeaponSize ShortestWithout = new(62, 160, 140, 36, 0, 80, 100, 30);
+    private static readonly WeaponSize LongestWithout = new(120, 220, 180, 48, 0, 250, 150, 45);
+
     /// <summary>Refuses a size that the joints and the parts are not made for: see the remarks on <see cref="WeaponFrame"/>.</summary>
+    /// <param name="isLong">Whether the weapon has a stock and a handguard. Without them the stock is nought, and all the limits are others.</param>
     /// <exception cref="ArgumentOutOfRangeException">A number is outside; the message names it, and tells from what to what it may be.</exception>
-    public WeaponSize Checked()
+    public WeaponSize Checked(bool isLong = true)
     {
-        var (own, least, most) = (Numbers(), Shortest.Numbers(), Longest.Numbers());
+        var (own, least, most) = (Numbers(), (isLong ? Shortest : ShortestWithout).Numbers(), (isLong ? Longest : LongestWithout).Numbers());
+        var who = isLong ? "The parts and the joints are made for long weapons: a frame's" : "Without a stock and a handguard a frame's";
         for (var i = 0; i < own.Count; i++)
         {
             if (own[i] < least[i] || own[i] > most[i])
             {
                 throw new ArgumentOutOfRangeException(
-                    Names[i], own[i], $"The parts and the joints are made for long weapons: a frame's {Names[i]} is from {least[i]} to {most[i]}, not {own[i]}.");
+                    Names[i], own[i], $"{who} {Names[i]} is from {least[i]} to {most[i]}, not {own[i]}.");
             }
         }
 

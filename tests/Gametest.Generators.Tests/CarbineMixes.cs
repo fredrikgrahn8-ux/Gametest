@@ -36,6 +36,13 @@ internal static class CarbineMixes
     public static CarbinePart[] In(CarbineSlot slot) =>
         [.. CarbineLibrary.All.Concat(CarbinePlainParts.All).Concat(CarbinePlainFeeds.Feeds).Concat(CarbinePlainFeeds.Grips).Distinct().Where(p => p.Slot == slot)];
 
+    /// <summary>The same for a frame: where it says which parts have been tried on it, those and no others.</summary>
+    public static CarbinePart[] In(WeaponFrame frame, CarbineSlot slot) => frame.Takes is null ? In(slot) : [.. CarbineLibrary.In(frame, slot)];
+
+    /// <summary>Every choice there is on a frame. It is for one that takes few parts.</summary>
+    public static IEnumerable<CarbineParts> EveryOn(WeaponFrame frame) => frame.Slots.Aggregate(
+        (IEnumerable<CarbineParts>)[CarbineParts.FirstOf(frame)], (all, slot) => all.SelectMany(parts => In(frame, slot).Select(parts.With)));
+
     /// <summary>The standard with a part; and a grip that is one piece with the stock on a stock that it can run on into.</summary>
     public static CarbineParts With(CarbinePart part) => (part.Shares.Contains(CarbineSlot.Stock) && part.Slot == CarbineSlot.Grip ? CarbineParts.Stored("stock-wooden") : CarbineLibrary.Standard).With(part);
 

@@ -59,6 +59,9 @@ public partial class TargetView : VBoxContainer
     // How far outside the carbine's bounds the pivot can be moved.
     private const float PanMetres = 0.12f;
 
+    // What can be looked at here alone: the drafts too, which no list elsewhere has.
+    private static readonly IReadOnlyList<WeaponFrame> Weapons = [.. CarbineLibrary.Frames, .. CarbineLibrary.DraftFrames];
+
     private static readonly Basis StartTurn = TargetScene.Turn(TargetScene.StartPitch, TargetScene.StartYaw);
 
     private readonly TargetScene scene = new();
@@ -146,8 +149,8 @@ public partial class TargetView : VBoxContainer
     /// <summary>The weapon that is shown; for the family, whose lengths are the carbine's, the carbine.</summary>
     internal WeaponFrame Shown => showsFamily ? CarbineTarget.Frame : mix.Frame;
 
-    /// <summary>The feed of the weapon that is shown; null for the family.</summary>
-    internal CarbinePart? ShownFeed => showsFamily ? null : mix.Parts[CarbineSlot.Feed];
+    /// <summary>The parts of the weapon that is shown; null for the family.</summary>
+    internal CarbineParts? ShownParts => showsFamily ? null : mix.Parts;
 
     // Today's plain form is a carbine, made from a carbine's recipe.
     private bool HasToday => mix.Frame == CarbineTarget.Frame;
@@ -305,9 +308,11 @@ public partial class TargetView : VBoxContainer
         {
             // .NET translates the code of a part the first time that it is built, which takes longer than to build it. Done
             // beside, while the first carbine is looked at, no click has to wait for it. What is built is let go.
-            var layout = new CarbineLayout(recipe);
-            _ = Task.Run(() => CarbineLibrary.All.Sum(part => part.Build(layout).Count() + part.Wears(layout).Count())
-                + CarbineLibrary.Frames.Sum(frame => frame.Assemble(frame.Range.Usual, CarbineLibrary.Standard).Count));
+            // Each part is built on the first weapon that has it.
+            var measures = recipe;
+            _ = Task.Run(() => Weapons.SelectMany(frame => frame.Slots.SelectMany(slot => CarbineLibrary.In(frame, slot)).Select(part => (Frame: frame, Part: part))).DistinctBy(on => on.Part)
+                .Sum(on => on.Frame.Layout(on.Frame.Range.As(measures)) is var layout ? on.Part.Build(layout).Count() + on.Part.Wears(layout).Count() : 0)
+                + Weapons.Sum(frame => frame.Assemble(frame.Range.Usual, CarbineParts.FirstOf(frame)).Count));
             familyButton.ButtonPressed = options.Line is { IsFamily: true };
         }
     }
@@ -317,7 +322,7 @@ public partial class TargetView : VBoxContainer
     {
         var sameWeapon = asked.Frame == mix.Frame;
         var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
-        var sameSliders = asked.Parts.Feeding.KeepsItsLength == mix.Parts.Feeding.KeepsItsLength;
+        var sameSliders = CarbineBench.IsTheSame(asked.Parts, mix.Parts);
         mix = asked;
         // What was asked for on the command line is no longer waited for.
         warning?.Hide();
@@ -417,7 +422,7 @@ public partial class TargetView : VBoxContainer
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
 
-        pickers = new MixPickers(mix, () => recipe);
+        pickers = new MixPickers(mix, () => recipe, Weapons);
         pickers.Picked += Use;
         pickers.Surprised += Surprise;
         familyButton = new Button { Text = "family", ToggleMode = true, SizeFlagsVertical = SizeFlags.ShrinkEnd };

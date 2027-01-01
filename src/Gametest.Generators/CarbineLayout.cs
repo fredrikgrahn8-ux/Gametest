@@ -41,19 +41,27 @@ public readonly record struct WeaponReach(double Hold, double Guard, double Narr
 /// </summary>
 public sealed class CarbineLayout
 {
+    private readonly bool isLong;
     private readonly WeaponReach reach;
     private readonly double sightHeight;
 
     /// <summary>The layout of a size: where it is held and aimed, how its front is shared out, and where the frame's bodies are that a feed and a grip meet.</summary>
+    /// <param name="size">The size.</param>
+    /// <param name="measures">Where it is held and aimed.</param>
+    /// <param name="reach">How its front is shared out; null for a frame that has no handguard, and so no stock either.</param>
+    /// <param name="places">Where the frame's bodies are.</param>
     /// <exception cref="ArgumentOutOfRangeException">The parts and the joints are not made for it: see the remarks on <see cref="WeaponFrame"/>.</exception>
-    public CarbineLayout(WeaponSize size, CarbineMeasures measures, WeaponReach reach, Func<CarbineLayout, WeaponPlaces> places)
+    public CarbineLayout(WeaponSize size, CarbineMeasures measures, WeaponReach? reach, Func<CarbineLayout, WeaponPlaces> places)
     {
         ArgumentNullException.ThrowIfNull(size);
         ArgumentNullException.ThrowIfNull(measures);
         ArgumentNullException.ThrowIfNull(places);
-        var r = size.Checked();
-        this.reach = reach.Checked(r);
-        Measures = measures;
+        isLong = reach is not null;
+        var r = size.Checked(isLong);
+        // Where no hand holds round the barrel no more of it has to be bare than the muzzle's joint takes, and that the size has been asked about.
+        this.reach = reach?.Checked(r) ?? default;
+        // Without a stock the butt is the receiver's rear, and the other hand, if there is one, goes where the first is.
+        Measures = isLong ? measures : measures with { Butt = new Point2(0, 0), SupportHand = measures.GripHand };
         Receiver = r.ReceiverMm;
         Barrel = r.BarrelMm;
         BarrelRadius = r.BarrelDiameterTenthMm / 20.0;
@@ -81,6 +89,9 @@ public sealed class CarbineLayout
     /// <summary>Where the hands, the butt and the sight line are; for the carbine these are its frozen measures.</summary>
     public CarbineMeasures Measures { get; }
 
+    /// <summary>Whether there is such a slot: what has no handguard has no stock either, and all the others are always there.</summary>
+    public bool Has(CarbineSlot slot) => isLong || slot is not (CarbineSlot.Stock or CarbineSlot.Handguard);
+
     /// <summary>Where the frame's own bodies are, for the feed and the grip that go on them.</summary>
     public WeaponPlaces Places { get; }
 
@@ -100,7 +111,7 @@ public sealed class CarbineLayout
     public double MuzzleRadius => BarrelRadius - reach.Narrows;
 
     /// <summary>Its outer radius at x, from the handguard's end on. It narrows evenly between the longest handguard and the longest muzzle.</summary>
-    public double BarrelRadiusAt(double x) => BarrelRadius - reach.Narrows * Math.Clamp((x - NarrowsFrom) / (NarrowsTo - NarrowsFrom), 0, 1);
+    public double BarrelRadiusAt(double x) => reach.Narrows == 0 ? BarrelRadius : BarrelRadius - reach.Narrows * Math.Clamp((x - NarrowsFrom) / (NarrowsTo - NarrowsFrom), 0, 1);
 
     /// <summary>Where the barrel begins to narrow, if it does.</summary>
     public double NarrowsFrom => GuardFront + 45;
@@ -118,10 +129,10 @@ public sealed class CarbineLayout
     public double Stock { get; }
 
     /// <summary>Where the cheek lies: so far behind the receiver, on top of the stock.</summary>
-    public double CheekX => -0.7 * Stock;
+    public double CheekX => Only(CarbineSlot.Stock, -0.7 * Stock);
 
     /// <summary>The front of a butt pad of usual thickness.</summary>
-    public double Butt => -Stock + 16;
+    public double Butt => Only(CarbineSlot.Stock, -Stock + 16);
 
     /// <summary>The magazine's length.</summary>
     public double Magazine { get; }
@@ -142,16 +153,16 @@ public sealed class CarbineLayout
     internal (double X, double Y) OnGrip(double down, double ahead = 0) => (Places.GripX - down * Lean.Sin + ahead * Lean.Cos, -Top - down * Lean.Cos - ahead * Lean.Sin);
 
     /// <summary>The rear of the band on the receiver's front. It reaches back over the receiver, so that no barrel shows between them.</summary>
-    public double GuardBack => Receiver - 3;
+    public double GuardBack => Only(CarbineSlot.Handguard, Receiver - 3);
 
     /// <summary>The front of a handguard of usual length.</summary>
-    public double GuardFront => Receiver + reach.Guard * Barrel;
+    public double GuardFront => Only(CarbineSlot.Handguard, Receiver + reach.Guard * Barrel);
 
     /// <summary>From the bore to the inside of what is under and over the barrel.</summary>
     public double BarrelClear => BarrelRadius + 3;
 
     /// <summary>The spine's top at the handguard's front: lower than on the receiver, but thick enough over the barrel.</summary>
-    public double SpineFront => Math.Max(Top - 5, BarrelClear + 8);
+    public double SpineFront => Only(CarbineSlot.Handguard, Math.Max(Top - 5, BarrelClear + 8));
 
     /// <summary>
     /// The usual underside of a handguard at x. It passes the support hand's point, and rises to the front just so much
@@ -171,4 +182,8 @@ public sealed class CarbineLayout
 
     /// <summary>The spine's top at x over the barrel, where a handguard lengthens it all the way.</summary>
     public double SpineTop(double x) => Top + (SpineFront - Top) * (x - GuardBack) / (GuardFront - GuardBack);
+
+    /// <summary>A place on a slot's part: whoever asks for it where there is no such slot is told so, and gets no number.</summary>
+    /// <exception cref="InvalidOperationException">There is none.</exception>
+    private double Only(CarbineSlot slot, double place) => Has(slot) ? place : throw new InvalidOperationException($"There is no {WeaponFrame.Word(slot)} on this weapon, and so nowhere on it.");
 }

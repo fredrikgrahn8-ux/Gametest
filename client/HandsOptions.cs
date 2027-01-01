@@ -78,6 +78,11 @@ internal sealed record HandsOptions
                 throw new FormatException("the figure holds one carbine, not the family");
             }
 
+            if (line?.Mix.WhyNotInBothHands is { } why)
+            {
+                throw new FormatException(why);
+            }
+
             var condition = Given(ConditionOption) is { } used ? (float)Number(used) : line?.Condition ?? usual.Condition;
             var asked = Given(ViewOption);
             var view = asked is ShoulderView or PlayerView ? null : asked?.Split(',').Select(Number).ToArray();

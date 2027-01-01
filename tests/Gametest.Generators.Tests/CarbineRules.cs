@@ -23,6 +23,7 @@ internal sealed class CarbineRules
     private readonly WeaponFrame frame;
     private readonly WeaponSize size;
     private readonly CarbineLayout layout;
+    private readonly CarbineParts first;
     private readonly List<Piece> pieces = [];
     private readonly Dictionary<string, Body> bodies = [];
     private readonly Dictionary<(int, int), Pair> pairs = [];
@@ -31,7 +32,7 @@ internal sealed class CarbineRules
     private readonly Dictionary<CarbinePart, string[]> judged = [];
     private readonly Dictionary<CarbinePart, (Body Body, MeshGeometry.Solid[] Places)[]> ways = [];
     private readonly Dictionary<(CarbinePart Feed, Body Other), string> passed = [];
-    private readonly Dictionary<(CarbinePart Stock, CarbinePart Feed, CarbinePart Grip), string[]> held = [];
+    private readonly Dictionary<(CarbinePart? Stock, CarbinePart Feed, CarbinePart Grip), string[]> held = [];
     private readonly MeshGeometry.Solid[] still;
 
     /// <summary>The rules for the carbine of a recipe.</summary>
@@ -44,8 +45,10 @@ internal sealed class CarbineRules
     {
         (this.frame, this.size) = (frame, size);
         layout = frame.Layout(size);
+        // The standard's parts, on whatever has all the slots.
+        first = CarbineParts.FirstOf(frame);
         // What the frame has whatever the parts are.
-        still = [.. CarbineMixes.In(CarbineSlot.Feed).Select(feed => (IEnumerable<Body>)Common(CarbineLibrary.Standard.With(feed))).Aggregate((all, some) => all.Intersect(some))
+        still = [.. CarbineMixes.In(frame, CarbineSlot.Feed).Select(feed => (IEnumerable<Body>)Common(first.With(feed))).Aggregate((all, some) => all.Intersect(some))
             .Where(b => b.Name is not ("spine" or "barrel" or "rail")).Select(b => b.Solid)];
     }
 
@@ -60,7 +63,7 @@ internal sealed class CarbineRules
             .. parts.All.SelectMany(Judged),
             .. common.SelectMany(b => b.Faults),
             .. Whole(all),
-            .. Measures(all, common.Single(b => b.Name == "spine")),
+            .. Measures(all, common),
             .. TakenOut(parts, common),
             .. Held(parts),
             .. Joined([.. all.SelectMany(b => b.Pieces)]),
@@ -88,7 +91,7 @@ internal sealed class CarbineRules
     private Body[] Common(CarbineParts parts)
     {
         var key = string.Join(' ', parts.All.SelectMany(p => p.Spine(layout)))
-            + $" {parts[CarbineSlot.Sight].BareRail:R} {parts[CarbineSlot.Muzzle].BarrelBehindMuzzle:R} {parts.Feeding.Well} {parts.Feeding.HasPort}";
+            + $" {parts[CarbineSlot.Sight].BareRail:R} {parts[CarbineSlot.Sight].LowLine:R} {parts[CarbineSlot.Muzzle].BarrelBehindMuzzle:R} {parts.Feeding.Well} {parts.Feeding.HasPort}";
         if (!commons.TryGetValue(key, out var common))
         {
             commons[key] = common = [.. frame.Build(layout, parts, CarbineLibrary.AllFinishes[0]).Select(Known)];
@@ -99,14 +102,21 @@ internal sealed class CarbineRules
 
     /// <summary>
     /// What is wrong with the frame itself, with the standard's parts and as it gives way for each sort of feed: with what it costs and where it wears. It is asked once for a size, and not with
-    /// every choice of parts.
+    /// every choice of parts. Where the standard's sight does without a rail it is asked with one too, and with the sight that covers the least of it.
     /// </summary>
-    public string[] FrameFaults() => [.. CarbineMixes.In(CarbineSlot.Feed).DistinctBy(f => (f.Feeding!.Well, f.Feeding.HasPort, f.Feeding.Cases))
-        .SelectMany(feed => JudgeFrame(CarbineLibrary.Standard.With(feed)).Select(f => $"{frame.Name} for the {feed.Name}: {f}: {size}"))];
+    public string[] FrameFaults() => [.. CarbineMixes.In(frame, CarbineSlot.Feed).DistinctBy(f => (f.Feeding!.Well, f.Feeding.HasPort, f.Feeding.Cases))
+        .SelectMany(feed => Railed().Prepend(first[CarbineSlot.Sight]).SelectMany(sight => JudgeFrame(first.With(feed).With(sight))).Select(f => $"{frame.Name} for the {feed.Name}: {f}: {size}"))];
+
+    private IEnumerable<CarbinePart> Railed() => first[CarbineSlot.Sight].LowLine is null ? [] : CarbineMixes.In(frame, CarbineSlot.Sight).Where(s => s.LowLine is null).OrderBy(s => s.BareRail).Take(1);
 
     private IEnumerable<string> JudgeFrame(CarbineParts parts)
     {
         var own = Common(parts);
+        foreach (var slot in Enum.GetValues<CarbineSlot>().Where(slot => layout.Has(slot) != frame.Slots.Contains(slot)))
+        {
+            yield return $"says one thing of its {slot} and its layout another";
+        }
+
         if (Triangles(own) > frame.MostOwnTriangles)
         {
             yield return $"costs {Triangles(own)} triangles of {frame.MostOwnTriangles}";
@@ -147,10 +157,22 @@ internal sealed class CarbineRules
         }
     }
 
-    private IEnumerable<string> Measures(Body[] all, Body spine)
+    private IEnumerable<string> Measures(Body[] all, Body[] common)
     {
         var measures = layout.Measures;
+        var spine = common.Single(b => b.Name == "spine");
         var (min, max) = (all.Min(b => b.Solid.Box.Min.X), all.Max(b => b.Solid.Box.Max.X));
+        if (!frame.Slots.Contains(CarbineSlot.Stock))
+        {
+            // Then the length goes from the receiver's rear, though a grip that leans may go behind that: and there, at the bore's height, is what a stock's butt is else asked for.
+            var way = common.Min(b => MeshGeometry.Crossings(b.Solid, new Vector3(-1, 0.0003f, 0.0002f), Vector3.UnitX).DefaultIfEmpty(9).Min());
+            min = measures.Butt.X * Millimetre;
+            if (MathF.Abs(way - 1 - min) > 1e-5f)
+            {
+                yield return $"the receiver's rear is at {(way - 1) * 1000:F1} mm and not {measures.Butt.X}";
+            }
+        }
+
         if (MathF.Abs(max - min - measures.OverallLengthMm * Millimetre) > 2e-6f)
         {
             yield return $"it is {(max - min) * 1000} mm long and not {measures.OverallLengthMm}";
@@ -231,10 +253,13 @@ internal sealed class CarbineRules
         var joint = CarbineJoint.Of(part, layout);
         CarbineBox[] rooms = [.. joint.Rooms, .. part.Shares.SelectMany(slot => CarbineJoint.Of(slot, layout).Rooms)];
         var own = Own(part);
-        var around = Common(CarbineLibrary.Standard.With(part));
+        var around = Common(first.With(part));
         // Those that a part may lengthen, and which it then answers for.
         var common = around.Where(b => b.Name is "spine" or "barrel").ToArray();
-        var cost = Triangles(own) + Math.Max(0, Triangles(around) - Triangles(Common(CarbineLibrary.Standard)));
+        // A rail that the standard does without is the frame's own cost: see FrameFaults.
+        var standard = Common(first);
+        var grown = Triangles(around.Where(b => b.Name != "rail" || standard.Any(s => s.Name == "rail"))) - Triangles(standard);
+        var cost = Triangles(own) + Math.Max(0, grown);
         if (cost > joint.MostTriangles)
         {
             yield return $"costs {cost} triangles of {joint.MostTriangles}";
@@ -264,7 +289,8 @@ internal sealed class CarbineRules
             yield return "leads the spine out of the slot's room";
         }
 
-        foreach (var space in frame.KeptFree(layout, CarbineLibrary.Standard.With(part)).Where(s => s.For != part.Slot))
+        // The hand is round what goes up in the grip as it is round that.
+        foreach (var space in frame.KeptFree(layout, first.With(part)).Where(s => s.For != part.Slot && !(IsInTheGrip(part) && s.For == CarbineSlot.Grip)))
         {
             var room = new MeshGeometry.Solid(CarbinePlainParts.Box(space.Box));
             Body[] near = [.. own.Concat(common).Where(b => !space.Holds.Contains(b.Name) && MeshGeometry.Meet(b.Solid, room))];
@@ -326,7 +352,7 @@ internal sealed class CarbineRules
 
         // A handguard and a grip are held and a stock has a cheek on top of it.
         var hand = new Vector3((float)(joint.Frozen?.X ?? 0), (float)(joint.Frozen?.Y ?? 0), 0) * Millimetre;
-        var cheek = new Vector3((float)layout.CheekX, (float)layout.Top, 0) * Millimetre;
+        var cheek = part.Slot == CarbineSlot.Stock ? new Vector3((float)layout.CheekX, (float)layout.Top, 0) * Millimetre : default;
         var hands = wears.Where(w => w.Cause == WearCause.Hands).ToArray();
         if ((part.Slot is CarbineSlot.Handguard or CarbineSlot.Grip && !hands.Any(w => w.Strength > 0.99f && w.Distance(hand) < 6.1f * Millimetre))
             || (part.Slot == CarbineSlot.Stock && !hands.Any(w => w.Strength > 0.5f && w.Distance(cheek) < 12 * Millimetre)))
@@ -334,6 +360,8 @@ internal sealed class CarbineRules
             yield return "is not worn where it is held";
         }
     }
+
+    private static bool IsInTheGrip(CarbinePart part) => part.Feeding?.Way == FeedWay.InGrip;
 
     // What the parts of these slots begin inside.
     private static readonly Dictionary<CarbineSlot, string> Bands = new() { [CarbineSlot.Stock] = "stock band", [CarbineSlot.Handguard] = "handguard band" };
@@ -473,7 +501,7 @@ internal sealed class CarbineRules
             if (!passed.TryGetValue((feed, other), out var fault))
             {
                 var isSeat = frame.FeedSitsIn.Contains(other.Name) || Own(feed).Contains(other)
-                    || (feeding.Way == FeedWay.BehindGrip && moving.Any(m => MeshGeometry.Meet(m.Places[0], other.Solid)));
+                    || ((feeding.Way == FeedWay.BehindGrip || (IsInTheGrip(feed) && Own(parts[CarbineSlot.Grip]).Contains(other))) && moving.Any(m => MeshGeometry.Meet(m.Places[0], other.Solid)));
                 passed[(feed, other)] = fault = moving.Any(m => m.Places.Skip(isSeat ? m.Places.Length - 1 : 0).Any(at => MeshGeometry.Meet(at, other.Solid))) ? $"{other.Name} is in the way of taking out the {feed.Name}" : "";
             }
 
@@ -483,7 +511,12 @@ internal sealed class CarbineRules
             }
         }
 
-        foreach (var space in frame.KeptFree(layout, parts).Where(s => s.For is not null || s.IsLookedThrough))
+        if (IsInTheGrip(feed) && StandsOutOfTheGrip([.. moving.Select(m => m.Places[0])], Own(parts[CarbineSlot.Grip]).Single(b => b.Name == "grip").Solid) is { } at)
+        {
+            yield return at == NotInIt ? $"the {feed.Name} is not in the grip" : $"the {feed.Name} is wider than the grip {at} mm down";
+        }
+
+        foreach (var space in frame.KeptFree(layout, parts).Where(s => (s.For is { } slot && !(IsInTheGrip(feed) && slot == CarbineSlot.Grip)) || s.IsLookedThrough))
         {
             var room = new MeshGeometry.Solid(CarbinePlainParts.Box(space.Box));
             if (moving.Any(m => m.Places.Any(at => MeshGeometry.Meet(at, room))))
@@ -493,17 +526,47 @@ internal sealed class CarbineRules
         }
     }
 
+    private const int NotInIt = 0;
+
+    /// <summary>How far down a grip something in it comes out through its side, looking outward from the grip's axis all round; null when it does nowhere. Close to the foot, which may be round, it is not asked;
+    /// but where the axis is not in the grip even close under the receiver, it is <see cref="NotInIt"/>.</summary>
+    private int? StandsOutOfTheGrip(MeshGeometry.Solid[] inside, MeshGeometry.Solid grip)
+    {
+        const int ways = 24;
+        var (sin, cos) = ((float)layout.Lean.Sin, (float)layout.Lean.Cos);
+        for (var down = 3; ; down += 6)
+        {
+            // A little beside the middle, where edges meet.
+            var from = new Vector3((float)(layout.Places.GripX - down * sin), (float)(-layout.Top - down * cos), 0.13f) * Millimetre;
+            if (!MeshGeometry.Inside(grip, from - 12 * Millimetre * new Vector3(sin, cos, 0)))
+            {
+                return down == 3 ? NotInIt : null;
+            }
+
+            for (var i = 0; i < ways; i++)
+            {
+                var (aside, ahead) = MathF.SinCos(2 * MathF.PI * (i + 0.37f) / ways);
+                var way = new Vector3(ahead * cos, -ahead * sin, aside);
+                float Out(MeshGeometry.Solid solid) => MeshGeometry.Crossings(solid, from, way).DefaultIfEmpty(0).Max();
+                if (inside.Max(Out) > Out(grip))
+                {
+                    return down;
+                }
+            }
+        }
+    }
+
     /// <summary>What of a stock, a feed or a grip is where the arms and the hand at the handguard are; and of what is taken out, where the arm at the grip is.</summary>
     private string[] Held(CarbineParts parts)
     {
-        var key = (Stock: parts[CarbineSlot.Stock], Feed: parts[CarbineSlot.Feed], Grip: parts[CarbineSlot.Grip]);
+        var key = (Stock: parts.Has(CarbineSlot.Stock) ? parts[CarbineSlot.Stock] : null, Feed: parts[CarbineSlot.Feed], Grip: parts[CarbineSlot.Grip]);
         if (!held.TryGetValue(key, out var faults))
         {
             var moving = ways[key.Feed];
             var beside = Own(key.Feed).Concat(Own(key.Grip).Where(b => b.Name != "grip")).ToArray();
             var hold = new CarbineFit(frame, size).Held(parts);
             // The stock is asked about the arm that it passes at rest, and no more.
-            (ArmRoom Arm, Body[] Beside)[] asked = [.. hold.ArmRooms(layout).Select(arm => (arm, beside)), .. hold.RoomsBesideTheStock(layout).Select(arm => (arm, Own(key.Stock)))];
+            (ArmRoom Arm, Body[] Beside)[] asked = [.. hold.ArmRooms(layout).Select(arm => (arm, beside)), .. hold.RoomsBesideTheStock(layout).Select(arm => (arm, key.Stock is { } stock ? Own(stock) : []))];
             held[key] = faults = [.. asked.SelectMany(a =>
             {
                 var arm = a.Arm;

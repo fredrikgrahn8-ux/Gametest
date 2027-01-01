@@ -12,6 +12,12 @@ public sealed record WeaponHandling
     /// <summary>The carbine's.</summary>
     public static WeaponHandling Usual { get; } = new();
 
+    /// <summary>
+    /// A weapon that is held in one hand, with the arm out: there is no left arm, and no shoulder that a butt would lie against. The elbow is where it is on a figure that aims with its forearm in line with the bore; it has
+    /// not been read off one that holds such a weapon. The hand is high on the grip, close under the barrel, and all its fingers find room.
+    /// </summary>
+    public static WeaponHandling OneHanded { get; } = new() { IsOneHanded = true, GripLower = -0.014f, Arms = [Out("aiming", new(-320, -75, 65))] };
+
     // About 34 degrees further than usual: tried in the figure's hands with a feed behind the grip.
     private const float TurnedOut = 0.5f;
 
@@ -20,6 +26,9 @@ public sealed record WeaponHandling
 
     /// <summary>Whether the hand is laid further out than usual: see <see cref="Turned"/>.</summary>
     public bool IsTurned { get; private init; }
+
+    /// <summary>Whether the right hand alone holds it. Of <see cref="Arms"/> only the right elbow is then asked for, and the hand is never <see cref="Turned"/>.</summary>
+    public bool IsOneHanded { get; init; }
 
     /// <summary>How far down along the grip from the measures' point the palm holds, in metres.</summary>
     public float GripLower { get; init; }
@@ -80,6 +89,16 @@ public sealed record WeaponHandling
         const double fist = 45;
         var (grip, hand) = (m.Measures.GripHand, m.Measures.SupportHand);
         var (right, left) = (new Vector3(grip.X, grip.Y, 0), new Vector3(hand.X, hand.Y, 0));
+        if (IsOneHanded)
+        {
+            foreach (var pose in Arms)
+            {
+                yield return new($"the right forearm, {pose.Name},", right + BehindThePalm * Vector3.Normalize(pose.Usual.RightElbow), right + pose.Usual.RightElbow, Sleeve) { StaysAtTheGrip = true };
+            }
+
+            yield break;
+        }
+
         yield return new("the left hand", left - 10 * Vector3.UnitX, left + 10 * Vector3.UnitX, fist);
         foreach (var pose in Arms)
         {
@@ -96,6 +115,11 @@ public sealed record WeaponHandling
     public IEnumerable<ArmRoom> RoomsBesideTheStock(CarbineLayout m)
     {
         ArgumentNullException.ThrowIfNull(m);
+        if (IsOneHanded)
+        {
+            yield break;
+        }
+
         var right = new Vector3(m.Measures.GripHand.X, m.Measures.GripHand.Y, 0);
         yield return new($"the right forearm, {Arms[0].Name},", right + RightWrist, right + Arms[0].Usual.RightElbow, 0.75 * Sleeve);
         yield return UpperArm(right);
@@ -103,6 +127,11 @@ public sealed record WeaponHandling
 
     // An arm in its sleeve, and wider than that.
     private const double Sleeve = 60;
+
+    // Where the forearm of a hand that holds alone begins: behind the hand and its wrist, for what comes out of the grip passes there.
+    private const float BehindThePalm = 125;
+
+    private static ArmPose Out(string name, Vector3 elbow) => new(name, new(default, elbow, default), new(default, elbow, default));
 
     // So far from the point that is held, and no forearm goes further forward.
     private Vector3 RightWrist => IsTurned ? new Vector3(-68, -28, 76) : new Vector3(-100, -20, 30);

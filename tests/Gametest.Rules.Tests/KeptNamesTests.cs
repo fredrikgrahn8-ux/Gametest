@@ -48,6 +48,7 @@ public class KeptNamesTests
     [InlineData("LandOutpost.cs")]
     [InlineData("LandPeople.cs")]
     [InlineData("LandAlbum.cs", "private void Stand(string[] words)")]
+    [InlineData("LandAlbum.Sidearm.cs")]
     [InlineData("LandFilm.cs", "public override void _Ready()", "private void Put(int which")]
     [InlineData("LandQuality.cs")]
     [InlineData("LandStart.cs")]
