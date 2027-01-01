@@ -40,6 +40,8 @@ internal sealed partial class LandAlbum : Node3D
     // No figure crouches yet: one that stands so deep in the ground is as low as one who does.
     private const float LowMetres = 0.78f;
 
+    private static readonly NodePath nameOverHead = "Id";
+
     // What takes a minute a frame without a graphics card, by its names in the land.
     private static readonly string[] leftOutOfStill = ["Plants", "Fjord", "Beyond"];
 
@@ -264,7 +266,7 @@ internal sealed partial class LandAlbum : Node3D
             Put(i, ground.WorldCm(feet.X) / 100.0, ground.WorldCm(feet.Z) / 100.0, 180 - Mathf.RadToDeg(Mathf.Atan2(-turned.X, -turned.Z)), true);
         }
 
-        people.ForEach(p => p.GetNode<Label3D>("Id").Visible = false);
+        people.ForEach(p => p.GetNode<Label3D>(nameOverHead).Visible = false);
         walks.Clear();
         (view, wanted, standsClose) = (null, null, true);
     }
