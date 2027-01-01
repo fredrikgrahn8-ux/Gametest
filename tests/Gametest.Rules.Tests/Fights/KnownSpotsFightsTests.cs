@@ -29,11 +29,26 @@ public class KnownSpotsFightsTests(ITestOutputHelper output)
         Assert.True(took is >= 8 and <= 28, Says(fights));
     }
 
+    // He stands at a spot and for his long burst, and else he is on his way. Of all his turns in the forty fights, from when he begins to fight; in one
+    // fight alone it may be fewer.
+    [Fact]
+    public void HeMovesForMostOfTheFights()
+    {
+        var fights = InTheOpen(Fights, Each(18));
+        var (moves, turns) = (fights.Sum(f => f.Moves), fights.Sum(f => f.Fought));
+        var least = fights.MinBy(f => f.Moves / (double)f.Fought)!;
+        var says = string.Create(
+            CultureInfo.InvariantCulture,
+            $"he moves in {moves} of {turns} turns, {100.0 * moves / turns:0} %; in the fight in which he moves least in {least.Moves} of {least.Fought}; {Says(fights)}");
+        output.WriteLine(says);
+        Assert.True(fights.All(f => f.Fought > 0) && fights.Any(f => f.Took) && moves * 2 >= turns, says);
+    }
+
     [Fact]
     public void WhoWalksRoundHimLosesNoTime()
     {
         var (with, without) = (InTheOpen(Fights, WalksRound(Each(18))), InTheOpen(Fights, WalksRound(Each(18)), hasSpots: false));
-        Assert.True(with.Count(f => f.IsWon) >= 38 && Middle(with) <= Middle(without) + 4, $"{Says(with)}; without spots {Says(without)}");
+        Assert.True(with.Any(f => f.Took) && with.Count(f => f.IsWon) >= 38 && Middle(with) <= Middle(without) + 4, $"{Says(with)}; without spots {Says(without)}");
     }
 
     // Only the fights in which he takes cover both when one stands where one is and when one walks round him.
@@ -53,7 +68,7 @@ public class KnownSpotsFightsTests(ITestOutputHelper output)
     public void WhoStandsStillWaitsALittle()
     {
         var (with, without) = (InTheOpen(Fights, Each(18)), InTheOpen(Fights, Each(18), hasSpots: false));
-        Assert.True(with.Count(f => f.IsWon) >= 30 && Middle(with) <= Middle(without) + 6, $"{Says(with)}; without spots {Says(without)}");
+        Assert.True(with.Any(f => f.Took) && with.Count(f => f.IsWon) >= 30 && Middle(with) <= Middle(without) + 6, $"{Says(with)}; without spots {Says(without)}");
     }
 
     // From where one begins, in the west and outside what he keeps, while he walks the two legs on that side.
@@ -148,7 +163,7 @@ public class KnownSpotsFightsTests(ITestOutputHelper output)
 
     private static Ended ToTheEnd(Fight fight, Acts acts, bool goesIn = false)
     {
-        var stands = -1;
+        var (stands, moves, fought) = (-1, 0, 0);
         while (!fight.HeFell && !fight.YouFell && fight.Turns < 3_000)
         {
             stands += stands >= 0 || !goesIn || fight.GoesIn() ? 1 : 0;
@@ -158,12 +173,18 @@ public class KnownSpotsFightsTests(ITestOutputHelper output)
                 acts(fight, stands);
             }
 
+            var was = fight.Him;
             fight.Run();
+            if (fight.Said.Any(s => s.Said.Did == WatchDid.Fights))
+            {
+                fought++;
+                moves += Cell.DistanceCm(was, fight.Him) > 0 ? 1 : 0;
+            }
         }
 
         return new(
             fight.HeFell, fight.YouFell, (fight.Turn - fight.FirstShot) / 10.0, fight.Left,
-            [.. fight.Said.Where(s => s.Said.Did == WatchDid.TakesCover).Select(s => s.Said.At!)], fight.Said.Count(s => s.Said.Did == WatchDid.ComesRound));
+            [.. fight.Said.Where(s => s.Said.Did == WatchDid.TakesCover).Select(s => s.Said.At!)], fight.Said.Count(s => s.Said.Did == WatchDid.ComesRound), moves, fought);
     }
 
     // Where he is on his round in one of the fights when they are spread over two legs in a row.
@@ -181,7 +202,7 @@ public class KnownSpotsFightsTests(ITestOutputHelper output)
         CultureInfo.InvariantCulture,
         $"of {fights.Count} the player wins {fights.Count(f => f.IsWon)}; {fights.Min(f => f.Seconds):0.0} to {fights.Max(f => f.Seconds):0.0} s, the middle one {Middle(fights):0.0}, with {fights.Select(f => f.IsWon ? f.Left : 0).Order().ElementAt(fights.Count / 2):0} of 360 left; he takes cover in {fights.Count(f => f.Took)}, {fights.Sum(f => f.Spots.Count)} times, and comes round {fights.Sum(f => f.ComesRound)} times");
 
-    private sealed record Ended(bool HeFalls, bool YouFall, double Seconds, double Left, IReadOnlyList<string> Spots, int ComesRound)
+    private sealed record Ended(bool HeFalls, bool YouFall, double Seconds, double Left, IReadOnlyList<string> Spots, int ComesRound, int Moves, int Fought)
     {
         // Where both fall nobody has won.
         public bool IsWon => this is { HeFalls: true, YouFall: false };
