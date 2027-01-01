@@ -77,7 +77,8 @@ internal static class PistolScaleGrip
     private const double Half = 13;
 
     // Down the axis from the receiver's underside: the length fore and aft, and half the thickness with the scales on. Round the palm it is the carbine's.
-    private static readonly (double Down, double Length, double Out)[] Rings = [(5, 45, 14.6), (30, 46, 16), (58, 47.4, 17.4), (84, 48.6, 17.6), (97, 48, 16.4)];
+    // They begin under the magazine's catch, which is in the steel.
+    private static readonly (double Down, double Length, double Out)[] Rings = [(18, 45.5, 15.4), (30, 46, 16), (58, 47.4, 17.4), (84, 48.6, 17.6), (97, 48, 16.4)];
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
@@ -98,7 +99,7 @@ internal static class PistolScaleGrip
             CoarseCrease);
         yield return new("grip scales", Join([Scale(1), Scale(-1)]), Treatment.MouldedForTheHand) { Finished = FinishedAs.Grip, Along = along };
         Mesh Screw(double down) => Round(Axis.Z, (On(down).X, On(down).Y, 0), 8, (-17.9, 3.6), (17.9, 3.6));
-        yield return new("grip screws", Join([Screw(20), Screw(75)]), Treatment.PlatedSteel);
+        yield return new("grip screws", Join([Screw(28), Screw(75)]), Treatment.PlatedSteel);
     }
 
     private static WearPlace[] Wears(CarbineLayout m) => CarbineWear.BothSides(
@@ -106,7 +107,7 @@ internal static class PistolScaleGrip
 }
 
 /// <summary>
-/// A magazine that goes up through the grip. Round the grip's foot is a wide mouth, so that a gloved hand finds the way; behind the guard is the catch, a button that is pressed from either side; and what the hand takes hold of and
+/// A magazine that goes up through the grip. Round the grip's foot is a wide mouth, so that a gloved hand finds the way; behind the guard is the catch, a ribbed button that is pressed from either side; and what the hand takes hold of and
 /// strikes home is a thick foot.
 /// </summary>
 internal static class PistolGripMagazine
@@ -130,6 +131,9 @@ internal static class PistolGripMagazine
     private const double Thick = 20;
     private const double Foot = 11;
 
+    // How far the catch's middle is ahead of the grip's axis, where the thumb comes to it.
+    private const double CatchAhead = 11;
+
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (sin, cos) = m.Lean;
@@ -143,14 +147,16 @@ internal static class PistolGripMagazine
             On(m.Magazine - Foot, 47, 28, 4), On(m.Magazine - 7.6, 53, 33, 6), On(m.Magazine - 2.5, 53, 33, 6), On(m.Magazine, 47, 28, 5)), Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
         // It steps out from either grip at once, so that its edge is one straight line round it.
         yield return new("magazine well", Boxed(fore, side, 2, On(83.4, 44, 28, 8), On(84, 51.6, 36, 10), On(95, 54, 36.6, 10), On(98, 51.5, 33.5, 9)), Treatment.PaintedDark);
-        var (x, y) = m.OnGrip(12, 16);
-        yield return new("magazine catch", Round(Axis.Z, (x, y, 0), 8, (-15.4, 5), (15.4, 5)), Treatment.TreatedSteel);
+        // Flat and oblong, with ribs across it for a glove.
+        Mesh Rib(double ahead) => Boxed(fore, side, 1, On(6.8, 2, 33.8, 0, ahead), On(13.2, 2, 33.8, 0, ahead));
+        yield return new("magazine catch", Join(
+            [Boxed(fore, side, 1, On(6, 16, 32.4, 2, CatchAhead), On(14, 16, 32.4, 2, CatchAhead)), Rib(CatchAhead - 4.5), Rib(CatchAhead), Rib(CatchAhead + 4.5)]), Treatment.TreatedSteel);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
         var ((x, y), (sin, cos)) = (m.OnGrip(m.Magazine - 3), m.Lean);
-        var (rim, (catchX, catchY)) = (m.OnGrip(96), m.OnGrip(12, 16));
+        var (rim, (catchX, catchY)) = (m.OnGrip(96), m.OnGrip(10, CatchAhead));
         return
         [
             CarbineWear.Touch("magazine foot", At(x - 20 * cos, y + 20 * sin), At(x + 20 * cos, y - 20 * sin), 16, 0.7),

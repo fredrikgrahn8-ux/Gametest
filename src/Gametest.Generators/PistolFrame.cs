@@ -20,7 +20,7 @@ internal static class PistolFrame
     // The guard: so much is free under the receiver and ahead of the trigger inside it, and so thick is the bar that it is bent of.
     private const double Under = 40;
     private const double Ahead = 38;
-    private const double Bar = 5;
+    private const double Bar = 7;
     private const double GuardUnder = Under + Bar / 2;
     private const double GuardFront = TriggerX + 5 + Ahead + Bar / 2;
 
@@ -41,7 +41,7 @@ internal static class PistolFrame
         Slots = [CarbineSlot.Sight, CarbineSlot.Muzzle, CarbineSlot.Feed, CarbineSlot.Grip],
         First = new Dictionary<CarbineSlot, string>
         {
-            [CarbineSlot.Sight] = "sight-irons", [CarbineSlot.Muzzle] = "muzzle-flush", [CarbineSlot.Feed] = "feed-grip", [CarbineSlot.Grip] = "grip-plain",
+            [CarbineSlot.Sight] = "sight-irons", [CarbineSlot.Muzzle] = "muzzle-slim", [CarbineSlot.Feed] = "feed-grip", [CarbineSlot.Grip] = "grip-plain",
         },
         Takes = new HashSet<string>
         {
@@ -78,7 +78,7 @@ internal static class PistolFrame
     };
 
     // The guard ends behind in the grip's front, before it comes to the magazine that is in there.
-    private static (double X, double Y) GuardRear(CarbineLayout m) => (GripX - 27 * m.Lean.Sin + 20 * m.Lean.Cos, -m.Top - 27 * m.Lean.Cos - 20 * m.Lean.Sin);
+    private static (double X, double Y) GuardRear(CarbineLayout m) => (GripX - 28 * m.Lean.Sin + 20 * m.Lean.Cos, -m.Top - 28 * m.Lean.Cos - 20 * m.Lean.Sin);
 
     /// <summary>Where it is held and aimed, and about what it weighs.</summary>
     private static CarbineMeasures Measures(WeaponSize s)

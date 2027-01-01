@@ -135,7 +135,7 @@ public static class CarbineLibrary
     [
         // The first is what the frame has at first.
         new("pistol", CarbineParts.FirstOf(PistolFrame.Frame), FindFinish("finish-dark-grey")) { Frame = PistolFrame.Frame },
-        new("pistol mended", CarbineParts.StoredOn(PistolFrame.Frame, "sight-trestle", "muzzle-slim", "grip-scales"), FindFinish("finish-sand")) { Frame = PistolFrame.Frame },
+        new("pistol mended", CarbineParts.StoredOn(PistolFrame.Frame, "sight-trestle", "muzzle-rings", "grip-scales"), FindFinish("finish-sand")) { Frame = PistolFrame.Frame },
         new("pistol guarded", CarbineParts.StoredOn(PistolFrame.Frame, "sight-guarded", "muzzle-square"), FindFinish("finish-green")) { Frame = PistolFrame.Frame },
     ];
 

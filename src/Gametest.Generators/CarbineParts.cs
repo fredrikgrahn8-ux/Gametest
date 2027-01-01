@@ -174,6 +174,8 @@ public sealed record CarbinePart
             BareRail = bareRail,
             EyeRelief = eyeRelief,
             LowLine = lowLine,
+            // It stands in for "a line of sight too low for that stock", which nobody has measured: today's stocks are all too high for any low line. Whoever makes a short weapon with a low stock asks here how high the cheek
+            // comes over the line instead.
             Refuses = (_, parts) => lowLine is not null && parts.Has(CarbineSlot.Stock) ? $"nobody can look along the {name} with a stock at the shoulder" : null,
         };
     }

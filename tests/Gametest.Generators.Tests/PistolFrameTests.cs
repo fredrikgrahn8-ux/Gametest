@@ -52,6 +52,56 @@ public class PistolFrameTests
             Assert.True((bodies[own.Name].Box.Max.Z - bodies[own.Name].Box.Min.Z) / Millimetre <= 36, own.Name));
     }
 
+    /// <summary>
+    /// From side to side with all that there is on it, the knob too: it is the room that a sheath and a hip have to reckon with. Each limit alone would let it be wider, so it is asked as what it is.
+    /// </summary>
+    [Theory]
+    [InlineData("pistol", 47.8f)]
+    [InlineData("pistol mended", 47.8f)]
+    [InlineData("pistol guarded", 53f)]
+    public void SoWideItIsWithItsKnob(string name, float wide)
+    {
+        var bodies = Bodies(PartsOf(name)).Values;
+        Assert.Equal(wide, (bodies.Max(b => b.Box.Max.Z) - bodies.Min(b => b.Box.Min.Z)) / Millimetre, 0.1f);
+    }
+
+    /// <summary>A long smooth sleeve on so short a barrel is taken for what makes a shot quieter, and that is a thing of its own: each has a muzzle that lets the gas out, or shows the barrel.</summary>
+    [Fact]
+    public void NoneOfThemLooksSilenced() =>
+        Assert.Equal(["muzzle-slim", "muzzle-rings", "muzzle-square"], Three.Select(e => e.Parts[CarbineSlot.Muzzle].Key));
+
+    /// <summary>It is a bar and no wire, and what it is thicker by goes outward: 40 under the body and 38 ahead of the trigger are still free in it.</summary>
+    [Fact]
+    public void TheGuardIsSturdy() => Assert.All(WeaponSizes.Some(Pistol), size =>
+    {
+        var (m, guard) = (Pistol.Layout(size), new[] { Bodies(First, size)["trigger guard"] });
+        var (trigger, under) = ((float)m.Places.TriggerX, (float)-m.Top);
+        var below = Along(guard, new Vector3(trigger + 15, under - 100, 0.2f), Vector3.UnitY)!.Value;
+        Assert.InRange(below.Last - below.First, 6.9f, 8f);
+        Assert.Equal(40, 100 - below.Last, 0.1f);
+        var ahead = Along(guard, new Vector3(trigger + 5, under - 15, 0.2f), Vector3.UnitX)!.Value;
+        Assert.InRange(ahead.Last - ahead.First, 6.9f, 8f);
+        Assert.Equal(38, ahead.First, 0.1f);
+    });
+
+    /// <summary>The magazine's catch is a button for a gloved thumb, longer than it is high and with ribs across it, so that nobody takes it for one of the screws; and it is in no scale's way.</summary>
+    [Fact]
+    public void TheMagazineCatchIsNoScrew() => Assert.All(WeaponSizes.Some(Pistol), size =>
+    {
+        var m = Pistol.Layout(size);
+        var own = CarbineLibrary.Find("feed-grip").Build(m).Single(b => b.Name == "magazine catch").Mesh;
+        float Far(double along, double down)
+        {
+            var way = new Vector3((float)((along * m.Lean.Cos) - (down * m.Lean.Sin)), (float)((-along * m.Lean.Sin) - (down * m.Lean.Cos)), 0);
+            return MeshAssert.Positions(own).Max(p => Vector3.Dot(p, way)) - MeshAssert.Positions(own).Min(p => Vector3.Dot(p, way));
+        }
+
+        Assert.True(Far(1, 0) > 1.7f * Far(0, 1), $"it is {Far(1, 0) / Millimetre} long and {Far(0, 1) / Millimetre} high: {size}");
+        Assert.True(MeshGeometry.Pieces(own).Length >= 4, $"it has no ribs: {size}");
+        var scales = new MeshGeometry.Solid(CarbineLibrary.Find("grip-scales").Build(m).Single(b => b.Name == "grip scales").Mesh);
+        Assert.False(MeshGeometry.Meet(new MeshGeometry.Solid(own), scales), $"it goes into a scale: {size}");
+    });
+
     /// <summary>Round the palm, from under the guard to where the hand ends: as thick and as deep as the carbine's own to 3 mm, and to 6 with the scales.</summary>
     [Fact]
     public void TheGripIsTheCarbines()
@@ -396,7 +446,7 @@ public class PistolFrameTests
         Assert.DoesNotContain(CarbineLibrary.All, CarbineLibrary.DraftParts.Contains);
         Assert.Equal(Three, CarbineLibrary.DraftExamples);
         Assert.DoesNotContain(CarbineLibrary.Examples, Three.Contains);
-        Assert.Equal("pistol mended: frame-pistol, sight-trestle, muzzle-slim, feed-grip, grip-scales, finish-sand", new CarbineLine(CarbineMix.Of(Three[1]), CarbineBench.Middle(), null, null).Write());
+        Assert.Equal("pistol mended: frame-pistol, sight-trestle, muzzle-rings, feed-grip, grip-scales, finish-sand", new CarbineLine(CarbineMix.Of(Three[1]), CarbineBench.Middle(), null, null).Write());
         Assert.Same(Three[0], CarbineLine.Read("pistol").Mix.Example);
     }
 }
