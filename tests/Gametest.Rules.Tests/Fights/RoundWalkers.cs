@@ -86,14 +86,14 @@ internal sealed class RoundWalkers
         long Way() => _walked * FootSpeeds.StrollCmPerSecond / Wire.ClientTurnsPerSecond;
     }
 
-    /// <summary>One of them is told what the tick has made for it.</summary>
-    public void Sees(int id, WorldState told) => _eyes[id - _firstId].Take(told);
+    /// <summary>One of them is told what the tick has made for it, and of the shots of the same turn that it may know of.</summary>
+    public void Sees(int id, WorldState told, ShotsTold? shots) => _eyes[id - _firstId].Take(told, shots);
 
     /// <summary>One of them is asked what it wants, as the cell asks the one it steers.</summary>
-    public void Think(uint turn, int id, int lockPerMille, int marked)
+    public void Think(uint turn, int id, Fighter he)
     {
         var (i, at) = (id - _firstId, At(id));
-        var self = new OpponentSelf(at.XCm, at.ZCm, at.HeadingCentiDegrees, IsDown: false, OnlyWalks: false, lockPerMille / 10, marked);
+        var self = new OpponentSelf(at.XCm, at.ZCm, at.HeadingCentiDegrees, IsDown: false, OnlyWalks: false, he.Lock / 100, he.Marked ?? 0, he.GoesAt, he.ActsFrom, he.ReadyFrom(FightAbility.CoveringFire));
         var (_, memory) = OpponentMind.Next(_eyes[i].Now(turn, self), _memories[i], Round, _figures);
         _memories[i] = memory;
         Thoughts += memory.Knows.Count > 0 ? 1 : 0;

@@ -17,6 +17,15 @@ public class FightFileTests
     private const string Rests = ", \"onlyWalksRestSeconds\": 1.5";
     private const string Pulse = ",\n    \"coolingPulse\": { \"kind\": \"reply\", \"harm\": 0, \"heat\": -20, \"recoverySeconds\": 9, \"goesWhenOverheated\": true }";
 
+    // What the plan says of him.
+    private static readonly string AsPlanned = Ours[..Ours.IndexOf("\"opponent\"", StringComparison.Ordinal)] + """
+        "opponent": {
+          "post": { "standsSeconds": 6, "seesDegrees": 200, "looksSeconds": 4, "looksAgainSeconds": 12, "raisesWithinMetres": 40, "lowersBeyondMetres": 42, "keepsWithinMetres": 36 },
+          "grades": { "first": { "seesLateSeconds": 1.2, "warnsSeconds": 5, "warnsAtLeastSeconds": 3, "warnsUntilMetres": 10, "waitsSeconds": 2.4, "standsBeforeAimSeconds": 0.8, "heavyEverySeconds": 16, "looksForSeconds": 3, "givesUpSeconds": 14, "quietSeconds": 15 } }
+        }
+        }
+        """;
+
     [Fact]
     public void AFileBecomesWholeUnits()
     {
@@ -103,24 +112,33 @@ public class FightFileTests
         }
     }
 
-    // What the plan says of him, and what our own file does: neither is asked of the game's, whose figures may be turned.
+    // What the plan says, and what our own file does: neither is asked of the game's, whose figures may be turned.
     [Fact]
     public void TheOpponentsFiguresAreRead()
     {
-        var said = Ours[..Ours.IndexOf("\"opponent\"", StringComparison.Ordinal)] + """
-            "opponent": {
-              "post": { "standsSeconds": 6, "seesDegrees": 200, "looksSeconds": 4, "looksAgainSeconds": 12, "raisesWithinMetres": 40, "lowersBeyondMetres": 42, "keepsWithinMetres": 36 },
-              "grades": { "first": { "seesLateSeconds": 1.2 } }
-            }
-            }
-            """;
-        Assert.Equal((60, 200, 40, 120, 4_000, 4_200, 3_600, 12), Said(said));
+        Assert.Equal((60, 200, 40, 120, 4_000, 4_200, 3_600, 12), Said(AsPlanned));
         Assert.Equal((50, 180, 30, 100, 3_000, 3_300, 2_500, 9), Said(Ours));
 
         static (int, int, int, int, int, int, int, int) Said(string json)
         {
             var his = FightFile.Parse(json).Opponent!;
             return (his.StandsTurns, his.SeesDegrees, his.LooksTurns, his.LooksAgainTurns, his.RaisesWithinCm, his.LowersBeyondCm, his.KeepsWithinCm, his.SeesLateTurns);
+        }
+    }
+
+    // How he fights, read off the same two.
+    [Fact]
+    public void TheFiguresOfTheFirstGradeAreRead()
+    {
+        Assert.Equal((12, 50, 30, 1_000, 24, 8, 160, 30, 140, 150), Said(AsPlanned));
+        Assert.Equal((9, 450, 400, 800, 20, 6, 130, 25, 110, 120), Said(Ours));
+
+        static (int, int, int, int, int, int, int, int, int, int) Said(string json)
+        {
+            var his = FightFile.Parse(json).Opponent!;
+            return (
+                his.SeesLateTurns, his.WarnsTurns, his.WarnsAtLeastTurns, his.WarnsUntilCm, his.WaitsTurns,
+                his.StandsBeforeAimTurns, his.HeavyEveryTurns, his.LooksForTurns, his.GivesUpTurns, his.QuietTurns);
         }
     }
 
@@ -137,6 +155,15 @@ public class FightFileTests
     [InlineData("grades")]
     [InlineData("first")]
     [InlineData("seesLateSeconds")]
+    [InlineData("warnsSeconds")]
+    [InlineData("warnsAtLeastSeconds")]
+    [InlineData("warnsUntilMetres")]
+    [InlineData("waitsSeconds")]
+    [InlineData("standsBeforeAimSeconds")]
+    [InlineData("heavyEverySeconds")]
+    [InlineData("looksForSeconds")]
+    [InlineData("givesUpSeconds")]
+    [InlineData("quietSeconds")]
     public void AMissingOrMisspeltNameOfHisIsRefused(string name)
     {
         ABadFileIsRefusedByName($"\"{name}\"", $"\"{name}s\"", $"'{name}s'");
@@ -166,6 +193,24 @@ public class FightFileTests
     [InlineData("\"keepsWithinMetres\": 25", "\"keepsWithinMetres\": 25.001", "opponent.post.keepsWithinMetres")]
     [InlineData("\"seesLateSeconds\": 0.9", "\"seesLateSeconds\": 10.1", "SeesLateTurns")]
     [InlineData("\"seesLateSeconds\": 0.9", "\"seesLateSeconds\": 0.95", "opponent.grades.first.seesLateSeconds")]
+    [InlineData("\"warnsSeconds\": 45", "\"warnsSeconds\": -0.1", "WarnsTurns")]
+    [InlineData("\"warnsSeconds\": 45", "\"warnsSeconds\": 45.05", "opponent.grades.first.warnsSeconds")]
+    [InlineData("\"warnsAtLeastSeconds\": 40", "\"warnsAtLeastSeconds\": -0.1", "WarnsAtLeastTurns")]
+    [InlineData("\"warnsAtLeastSeconds\": 40", "\"warnsAtLeastSeconds\": 40.05", "opponent.grades.first.warnsAtLeastSeconds")]
+    [InlineData("\"warnsUntilMetres\": 8", "\"warnsUntilMetres\": 0", "WarnsUntilCm")]
+    [InlineData("\"warnsUntilMetres\": 8", "\"warnsUntilMetres\": 8.001", "opponent.grades.first.warnsUntilMetres")]
+    [InlineData("\"waitsSeconds\": 2", "\"waitsSeconds\": -0.1", "WaitsTurns")]
+    [InlineData("\"waitsSeconds\": 2", "\"waitsSeconds\": 2.05", "opponent.grades.first.waitsSeconds")]
+    [InlineData("\"standsBeforeAimSeconds\": 0.6", "\"standsBeforeAimSeconds\": -0.1", "StandsBeforeAimTurns")]
+    [InlineData("\"standsBeforeAimSeconds\": 0.6", "\"standsBeforeAimSeconds\": 0.65", "opponent.grades.first.standsBeforeAimSeconds")]
+    [InlineData("\"heavyEverySeconds\": 13", "\"heavyEverySeconds\": -0.1", "HeavyEveryTurns")]
+    [InlineData("\"heavyEverySeconds\": 13", "\"heavyEverySeconds\": 13.05", "opponent.grades.first.heavyEverySeconds")]
+    [InlineData("\"looksForSeconds\": 2.5", "\"looksForSeconds\": 0", "LooksForTurns")]
+    [InlineData("\"looksForSeconds\": 2.5", "\"looksForSeconds\": 2.55", "opponent.grades.first.looksForSeconds")]
+    [InlineData("\"givesUpSeconds\": 11", "\"givesUpSeconds\": 0", "GivesUpTurns")]
+    [InlineData("\"givesUpSeconds\": 11", "\"givesUpSeconds\": 11.05", "opponent.grades.first.givesUpSeconds")]
+    [InlineData("\"quietSeconds\": 12", "\"quietSeconds\": 0", "QuietTurns")]
+    [InlineData("\"quietSeconds\": 12", "\"quietSeconds\": 12.05", "opponent.grades.first.quietSeconds")]
     public void AFigureOfHisOutsideItsLimitsIsRefused(string was, string becomes, params string[] named) => ABadFileIsRefusedByName(was, becomes, named);
 
     // Else he would raise and lower by turns at one who stands between the two.
@@ -181,4 +226,15 @@ public class FightFileTests
     // It says no value: a turned figure breaks no test.
     [Fact]
     public void TheGamesOwnFileIsWhole() => Assert.NotNull(FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json")));
+
+    // Else he would raise the weapon at somebody who is still getting well, or is that himself.
+    [Theory]
+    [InlineData("fight-alone.json")]
+    [InlineData("fight-car.json")]
+    public void HeIsQuietForLongerThanItTakesToBeWholeAgain(string preset)
+    {
+        var his = FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json")).Opponent!;
+        var trial = Preset.Parse(ClientProject.RepoFile("cluster", "presets", preset)).Trial!;
+        Assert.True(his.QuietTurns > trial.WholeAfterTurns, $"{his.QuietTurns} turns of quiet, and whole after {trial.WholeAfterTurns}");
+    }
 }

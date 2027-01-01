@@ -39,6 +39,8 @@ public sealed partial class CellHost
         {
             toPlayers.Add((playerId, true, answer));
         }
+
+        LogTheWatchsAnswers();
     }
 
     // Its own window says so before it asks; one that asks anyway is told once a second.

@@ -118,8 +118,7 @@
           "until": "Du ser honom gå. Han är liten på det här hållet, och ibland skymd av den höga lådan rakt fram.",
           "relies": [
             "alone"
-          ],
-          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+          ]
         },
         {
           "in": "alone",

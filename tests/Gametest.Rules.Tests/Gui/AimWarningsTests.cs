@@ -4,7 +4,7 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Gui;
 
-// That somebody aims is said for four seconds from when an aim begins, however long it lasts.
+// That somebody aims is said for eight seconds from when an aim begins, however long it lasts.
 public class AimWarningsTests
 {
     private readonly AimWarnings warnings = new();
@@ -22,13 +22,13 @@ public class AimWarningsTests
     }
 
     [Fact]
-    public void AWarningStandsForFourSecondsAndGoes()
+    public void AWarningStandsForEightSecondsAndGoes()
     {
         Assert.True(warnings.Look([7], 0));
-        Assert.True(Aim(50, 3_999, 7));
-        Assert.True(warnings.Look([7], 3_999));
-        Assert.False(warnings.Look([7], 4_000));
-        Assert.False(Aim(4_050, 60_000, 7));
+        Assert.True(Aim(50, 7_999, 7));
+        Assert.True(warnings.Look([7], 7_999));
+        Assert.False(warnings.Look([7], 8_000));
+        Assert.False(Aim(8_050, 60_000, 7));
         Assert.False(warnings.Look([7], 60_000));
     }
 
@@ -41,16 +41,16 @@ public class AimWarningsTests
 
         Assert.False(Aim(13_000, 16_000));
         Assert.True(warnings.Look([7], 16_000)); // gone for 3 000 ms
-        Assert.True(warnings.Look([7], 19_999));
-        Assert.False(warnings.Look([7], 20_000));
+        Assert.True(warnings.Look([7], 23_999));
+        Assert.False(warnings.Look([7], 24_000));
 
-        // Behind something while it still stands, and out again: it is said for what is left of the four seconds, and not meanwhile.
+        // Behind something while it still stands, and out again: it is said for what is left of the eight seconds, and not meanwhile.
         Assert.False(warnings.Look([], 25_000));
         Assert.True(warnings.Look([7], 30_000));
         Assert.False(warnings.Look([], 30_050));
         Assert.True(warnings.Look([7], 32_999));
-        Assert.True(warnings.Look([7], 33_999));
-        Assert.False(warnings.Look([7], 34_000));
+        Assert.True(warnings.Look([7], 37_999));
+        Assert.False(warnings.Look([7], 38_000));
     }
 
     [Fact]
@@ -59,13 +59,13 @@ public class AimWarningsTests
         Assert.True(warnings.Look([7], 0));
         Assert.False(Aim(50, 10_000, 7));
         Assert.True(warnings.Look([7, 8], 10_000));
-        Assert.True(Aim(10_050, 14_000, 7, 8));
-        Assert.True(warnings.Look([7, 8], 13_999));
-        Assert.False(warnings.Look([7, 8], 14_000));
+        Assert.True(Aim(10_050, 18_000, 7, 8));
+        Assert.True(warnings.Look([7, 8], 17_999));
+        Assert.False(warnings.Look([7, 8], 18_000));
 
         // Nor does it begin anew that one of them stops.
-        Assert.False(warnings.Look([8], 14_050));
-        Assert.False(warnings.Look([7, 8], 14_100));
+        Assert.False(warnings.Look([8], 18_050));
+        Assert.False(warnings.Look([7, 8], 18_100));
     }
 
     [Fact]
@@ -94,13 +94,13 @@ public class AimWarningsTests
         // One who comes nearer than that begins to aim then.
         Assert.False(warnings.Look(Sees(0, At(7, 101, 50))));
         Assert.True(warnings.Look(Sees(9_000, At(7, 99, 50))));
-        Assert.True(warnings.Look(Sees(12_999, At(7, 99, 50))));
-        Assert.False(warnings.Look(Sees(13_000, At(7, 99, 50))));
+        Assert.True(warnings.Look(Sees(16_999, At(7, 99, 50))));
+        Assert.False(warnings.Look(Sees(17_000, At(7, 99, 50))));
     }
 
     // Nobody can read it behind the start screen: whoever aims when the land comes into sight begins to then.
     [Fact]
-    public void TheFourSecondsDoNotRunBehindTheStartScreen()
+    public void TheEightSecondsDoNotRunBehindTheStartScreen()
     {
         for (var ms = 0; ms < 24_000; ms += 50)
         {
@@ -108,19 +108,19 @@ public class AimWarningsTests
         }
 
         Assert.True(warnings.Look(Sees(24_000, At(7, 20, 50))));
-        Assert.True(warnings.Look(Sees(27_999, At(7, 20, 50))));
-        Assert.False(warnings.Look(Sees(28_000, At(7, 20, 50))));
+        Assert.True(warnings.Look(Sees(31_999, At(7, 20, 50))));
+        Assert.False(warnings.Look(Sees(32_000, At(7, 20, 50))));
 
         // Nobody aims when it goes, and somebody does so soon after that he would not have been new.
-        Assert.False(warnings.Look(Sees(30_000, At(8, 20, 50)), isCovered: true));
-        Assert.False(warnings.Look(Sees(30_050)));
-        Assert.True(warnings.Look(Sees(31_000, At(8, 20, 50))));
-        Assert.True(warnings.Look(Sees(34_999, At(8, 20, 50))));
-        Assert.False(warnings.Look(Sees(35_000, At(8, 20, 50))));
+        Assert.False(warnings.Look(Sees(34_000, At(8, 20, 50)), isCovered: true));
+        Assert.False(warnings.Look(Sees(34_050)));
+        Assert.True(warnings.Look(Sees(35_000, At(8, 20, 50))));
+        Assert.True(warnings.Look(Sees(42_999, At(8, 20, 50))));
+        Assert.False(warnings.Look(Sees(43_000, At(8, 20, 50))));
 
         // Covered again with somebody who has aimed for long: he is new when it goes.
-        Assert.False(warnings.Look(Sees(35_050, At(8, 20, 50)), isCovered: true));
-        Assert.True(warnings.Look(Sees(35_100, At(8, 20, 50))));
+        Assert.False(warnings.Look(Sees(43_050, At(8, 20, 50)), isCovered: true));
+        Assert.True(warnings.Look(Sees(43_100, At(8, 20, 50))));
     }
 
     // Whoever aims at one who stands up begins to, however short a while one lay there; and nobody is told who lies there.
@@ -129,20 +129,20 @@ public class AimWarningsTests
     {
         ClientSees Of(long nowMs, BodyState body) => Sees(nowMs, At(7, 20, 50)) with { Suit = new(body == BodyState.Healthy ? 100 : 0, body) };
         Assert.True(warnings.Look(Of(0, BodyState.Healthy)));
-        Assert.False(warnings.Look(Of(5_000, BodyState.Damaged)));
-        warnings.Look(Of(5_050, BodyState.Downed));
-        Assert.True(warnings.Look(Of(5_100, BodyState.Healthy)));
-        Assert.True(warnings.Look(Of(9_049, BodyState.Healthy)));
-        Assert.False(warnings.Look(Of(9_100, BodyState.Healthy)));
+        Assert.False(warnings.Look(Of(9_000, BodyState.Damaged)));
+        warnings.Look(Of(9_050, BodyState.Downed));
+        Assert.True(warnings.Look(Of(9_100, BodyState.Healthy)));
+        Assert.True(warnings.Look(Of(17_049, BodyState.Healthy)));
+        Assert.False(warnings.Look(Of(17_100, BodyState.Healthy)));
 
         // So it is where the trial says it, whatever the condition was last.
         var trial = new TrialFacts();
-        trial.Take(new TrialNow((byte)TrialState.Down, 60), 10_000);
-        warnings.Look(Of(10_000, BodyState.Downed) with { Trial = trial });
+        trial.Take(new TrialNow((byte)TrialState.Down, 60), 20_000);
         warnings.Look(Of(20_000, BodyState.Downed) with { Trial = trial });
-        trial.Take(new TrialNow((byte)TrialState.Waits, 40), 20_050);
-        Assert.True(warnings.Look(Of(20_100, BodyState.Healthy) with { Trial = trial }));
-        Assert.False(warnings.Look(Of(24_100, BodyState.Healthy) with { Trial = trial }));
+        warnings.Look(Of(30_000, BodyState.Downed) with { Trial = trial });
+        trial.Take(new TrialNow((byte)TrialState.Waits, 40), 30_050);
+        Assert.True(warnings.Look(Of(30_100, BodyState.Healthy) with { Trial = trial }));
+        Assert.False(warnings.Look(Of(38_100, BodyState.Healthy) with { Trial = trial }));
     }
 
     private static OtherSeen TakesAim(int id, double seconds, int aims = 50) => At(id, 20, aims) with { TakesAimSeconds = seconds };
@@ -169,10 +169,10 @@ public class AimWarningsTests
         Assert.False(warnings.Look(Sees(20_000)));
         Assert.False(warnings.Look(Sees(23_000)));
         Assert.True(warnings.Look(Sees(23_050, At(7, 20, 50))));
-        Assert.False(warnings.Look(Sees(27_050, At(7, 20, 50))));
+        Assert.False(warnings.Look(Sees(31_050, At(7, 20, 50))));
     }
 
-    // It is read of him alone: another who begins to aim while he is named is told of when he is done, for what is left of the four seconds.
+    // It is read of him alone: another who begins to aim while he is named is told of when he is done, for what is left of the eight seconds.
     [Fact]
     public void AnotherWhoBeginsToAimMeanwhileIsStillToldOf()
     {
@@ -183,8 +183,8 @@ public class AimWarningsTests
         }
 
         Assert.True(warnings.Look(Sees(1_250, At(7, 20, 50), At(8, 20, 50))));
-        Assert.True(warnings.Look(Sees(4_049, At(7, 20, 50), At(8, 20, 50))));
-        Assert.False(warnings.Look(Sees(4_050, At(7, 20, 50), At(8, 20, 50))));
+        Assert.True(warnings.Look(Sees(8_049, At(7, 20, 50), At(8, 20, 50))));
+        Assert.False(warnings.Look(Sees(8_050, At(7, 20, 50), At(8, 20, 50))));
     }
 
     // Of two who take aim one is named at a time, and only who has been is read.

@@ -14,6 +14,15 @@ public class OpponentFiguresTests
         LowersBeyondCm = 1,
         KeepsWithinCm = 1,
         SeesLateTurns = 1,
+        WarnsTurns = 1,
+        WarnsAtLeastTurns = 1,
+        WarnsUntilCm = 1,
+        WaitsTurns = 1,
+        StandsBeforeAimTurns = 1,
+        HeavyEveryTurns = 1,
+        LooksForTurns = 1,
+        GivesUpTurns = 1,
+        QuietTurns = 1,
     };
 
     [Theory]
@@ -25,6 +34,15 @@ public class OpponentFiguresTests
     [InlineData(nameof(OpponentFigures.LowersBeyondCm), 1, 100_000)]
     [InlineData(nameof(OpponentFigures.KeepsWithinCm), 1, 100_000)]
     [InlineData(nameof(OpponentFigures.SeesLateTurns), 0, 100)]
+    [InlineData(nameof(OpponentFigures.WarnsTurns), 0, 36_000)]
+    [InlineData(nameof(OpponentFigures.WarnsAtLeastTurns), 0, 36_000)]
+    [InlineData(nameof(OpponentFigures.WarnsUntilCm), 1, 100_000)]
+    [InlineData(nameof(OpponentFigures.WaitsTurns), 0, 36_000)]
+    [InlineData(nameof(OpponentFigures.StandsBeforeAimTurns), 0, 36_000)]
+    [InlineData(nameof(OpponentFigures.HeavyEveryTurns), 0, 36_000)]
+    [InlineData(nameof(OpponentFigures.LooksForTurns), 1, 36_000)]
+    [InlineData(nameof(OpponentFigures.GivesUpTurns), 1, 36_000)]
+    [InlineData(nameof(OpponentFigures.QuietTurns), 1, 36_000)]
     public void AFigureOutsideItsLimitsIsRefusedByItsName(string name, int least, int most)
     {
         Assert.Equal(least, Said(least));
@@ -41,7 +59,16 @@ public class OpponentFiguresTests
             nameof(OpponentFigures.RaisesWithinCm) => (Any with { RaisesWithinCm = value }).RaisesWithinCm,
             nameof(OpponentFigures.LowersBeyondCm) => (Any with { LowersBeyondCm = value }).LowersBeyondCm,
             nameof(OpponentFigures.KeepsWithinCm) => (Any with { KeepsWithinCm = value }).KeepsWithinCm,
-            _ => (Any with { SeesLateTurns = value }).SeesLateTurns,
+            nameof(OpponentFigures.SeesLateTurns) => (Any with { SeesLateTurns = value }).SeesLateTurns,
+            nameof(OpponentFigures.WarnsTurns) => (Any with { WarnsTurns = value }).WarnsTurns,
+            nameof(OpponentFigures.WarnsAtLeastTurns) => (Any with { WarnsAtLeastTurns = value }).WarnsAtLeastTurns,
+            nameof(OpponentFigures.WarnsUntilCm) => (Any with { WarnsUntilCm = value }).WarnsUntilCm,
+            nameof(OpponentFigures.WaitsTurns) => (Any with { WaitsTurns = value }).WaitsTurns,
+            nameof(OpponentFigures.StandsBeforeAimTurns) => (Any with { StandsBeforeAimTurns = value }).StandsBeforeAimTurns,
+            nameof(OpponentFigures.HeavyEveryTurns) => (Any with { HeavyEveryTurns = value }).HeavyEveryTurns,
+            nameof(OpponentFigures.LooksForTurns) => (Any with { LooksForTurns = value }).LooksForTurns,
+            nameof(OpponentFigures.GivesUpTurns) => (Any with { GivesUpTurns = value }).GivesUpTurns,
+            _ => (Any with { QuietTurns = value }).QuietTurns,
         };
     }
 }

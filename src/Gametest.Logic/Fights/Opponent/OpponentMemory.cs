@@ -30,10 +30,63 @@ public sealed record OpponentMemory
     /// <summary>Those he has noticed lately.</summary>
     public IReadOnlyList<OpponentKnows> Knows { get; init; } = [];
 
+    /// <summary>The turn he was last asked in.</summary>
+    public uint AskedIn { get; init; }
+
+    /// <summary>
+    /// The turn the weapon was seen to go up in at the one he warns, by his mark and lock in the rules and not by what he wants; null when it
+    /// is not up, and in a fight. It is later by the turns that count for no warning (<see cref="OpponentFight.WarnsAtOnceTurns"/>).
+    /// </summary>
+    public uint? WeaponUpSince { get; init; }
+
+    /// <summary>For how many turns since the weapon went up he has seen the one he warns inside what he keeps and not going from him.</summary>
+    public int WarnedTurns { get; init; }
+
+    /// <summary>The fight he is in, null for none.</summary>
+    public OpponentFighting? Fight { get; init; }
+
+    /// <summary>The last key he pressed and the turn he did it in, whatever came of it; null for none.</summary>
+    public (FightAbility Ability, uint Turn)? Pressed { get; init; }
+
+    /// <summary>The turn he pressed his last heavy shot in, of those that began; null for none. He keeps it when he falls.</summary>
+    public uint? HeavyIn { get; init; }
+
+    /// <summary>
+    /// The turn from which he might press again if the pause after his last late shot were counted from when it went, 0 for none since he got up.
+    /// A shot is late when the turn it was to go in has been left out; the rules count its pause from when it was to go.
+    /// </summary>
+    public uint ActsFrom { get; init; }
+
+    /// <summary>
+    /// Those whom he has fought until one of the two fell. He does not raise the weapon at one of them until he has seen that one outside, it
+    /// marks or hits him, or the quiet has lasted its time (<see cref="OpponentFigures.QuietTurns"/>).
+    /// </summary>
+    public IReadOnlyList<OpponentQuiet> Quiet { get; init; } = [];
+
+    /// <summary>Whether it is quiet between him and somebody, since one of the two fell.</summary>
+    /// <param name="id">The other's number.</param>
+    public bool IsQuietFor(int id)
+    {
+        foreach (var quiet in Quiet)
+        {
+            if (quiet.Id == id)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The memory of one who has just been born, or has got up: he has noticed nobody, and a post he is at he has just come to.</summary>
     /// <param name="turn">The turn.</param>
-    public static OpponentMemory Begins(uint turn) => new() { AtPostSince = turn };
+    public static OpponentMemory Begins(uint turn) => new() { AtPostSince = turn, AskedIn = turn };
 }
+
+/// <summary>Somebody whom the opponent lets be, for one of the two fell.</summary>
+/// <param name="Id">The other's number.</param>
+/// <param name="FellIn">The turn of the fall, as far as he knows.</param>
+public readonly record struct OpponentQuiet(int Id, uint FellIn);
 
 /// <summary>
 /// What the opponent remembers of one whom he has noticed. It is forgotten when he has not noticed that one for as long as he looks again
@@ -45,3 +98,57 @@ public sealed record OpponentMemory
 /// <param name="LookedIn">The turn he last began to look at the other, null for not yet.</param>
 /// <param name="WaitsSince">The turn from which the other is to be looked at, null when that is done.</param>
 public readonly record struct OpponentKnows(int Id, uint NoticedIn, int TowardsCentiDegrees, uint? LookedIn, uint? WaitsSince);
+
+/// <summary>What the opponent remembers of the fight he is in. Every time in it is the number of a turn, as in <see cref="OpponentMemory"/>.</summary>
+/// <param name="Id">Whom he fights.</param>
+/// <param name="Since">The turn it began in.</param>
+public sealed record OpponentFighting(int Id, uint Since)
+{
+    /// <summary>The turn he last saw the other in, null for not yet in this fight.</summary>
+    public uint? SeenIn { get; init; }
+
+    /// <summary>Where the other was when he last saw that one; before that, where he was told that the one who hit him was.</summary>
+    public (int XCm, int ZCm) SeenAt { get; init; }
+
+    /// <summary>Whether he has heard the other since he last saw that one.</summary>
+    public bool HasHeardSince { get; init; }
+
+    /// <summary>The turn from which the other has been outside what he keeps, as far as he has seen; null when the other was inside.</summary>
+    public uint? OutsideSince { get; init; }
+
+    /// <summary>The turn the other last hit him in, null for not in this fight.</summary>
+    public uint? HitIn { get; init; }
+
+    /// <summary>The turn the other last fired in, null for not in this fight.</summary>
+    public uint? FiredIn { get; init; }
+
+    /// <summary>The turn from which the other has been going from him, null when it does not.</summary>
+    public uint? AwaySince { get; init; }
+
+    /// <summary>
+    /// Where the other was when he last saw that one while he holds his fire, and how much nearer its own steps have brought it since it was
+    /// farthest off; null when he does not hold it.
+    /// </summary>
+    public (int XCm, int ZCm, int NearerCm)? HoldsFireAt { get; init; }
+
+    /// <summary>Whether a quick shot of his has gone in this fight.</summary>
+    public bool HasFired { get; init; }
+
+    /// <summary>The leg of the round that he goes to and fro on, null when he takes the one that he comes to.</summary>
+    public int? Leg { get; init; }
+
+    /// <summary>Whether he goes the other way round.</summary>
+    public bool Back { get; init; }
+
+    /// <summary>The turn he last turned back in because he had lost sight of the other, null for not yet.</summary>
+    public uint? TurnedIn { get; init; }
+
+    /// <summary>Whether he goes round to find the other.</summary>
+    public bool Searches { get; init; }
+
+    /// <summary>The turn he began to go in, null while he stands.</summary>
+    public uint? GoesSince { get; init; }
+
+    /// <summary>The turn he stopped in for his heavy shot, null when he has not.</summary>
+    public uint? StopsSince { get; init; }
+}

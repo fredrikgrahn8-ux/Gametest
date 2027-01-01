@@ -1,3 +1,5 @@
+using System.Globalization;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Fights.Opponent;
 using Gametest.Rules.Protocol;
 
@@ -14,6 +16,22 @@ public static class Watch
 
     /// <summary>The number of his place in the preset, by which others tell who he is. No player's place has it (<see cref="World.Join"/>).</summary>
     public const byte Place = byte.MaxValue;
+
+    /// <summary>What the log says of an answer to a press of his, or to his aim, which has the number 0 (<see cref="Cell.WatchAnswers"/>).</summary>
+    /// <param name="answer">The answer, as a window would get it.</param>
+    /// <returns>The line, without whose it is.</returns>
+    public static string Line(PressAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        var why = (FightRefusal)answer.Why;
+        return (answer.Number, why) switch
+        {
+            (0, FightRefusal.None) => "his aim begins over",
+            (0, _) => $"his aim comes to nothing: {why}",
+            (_, FightRefusal.None) => string.Create(CultureInfo.InvariantCulture, $"press {answer.Number} goes"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"press {answer.Number} is refused: {why}, {answer.TurnsLeft} turns left"),
+        };
+    }
 }
 
 /// <summary>What a cell goes by where somebody keeps watch.</summary>
@@ -55,9 +73,46 @@ public enum WatchDid
 
     /// <summary>What he sent of where he goes was refused, and he stands where he stood. It is said once until something of his is taken again.</summary>
     Refused,
+
+    /// <summary>He begins to fight somebody.</summary>
+    Fights,
+
+    /// <summary>He presses the key of an ability. What came of it is said by its answer (<see cref="Cell.WatchAnswers"/>).</summary>
+    Presses,
+
+    /// <summary>He lets one who goes from him go, with the weapon up, and fires no more.</summary>
+    HoldsFire,
+
+    /// <summary>He fights that one no more, and both stand.</summary>
+    GivesUp,
+
+    /// <summary>He fights that one no more, for one of them fell, and does not raise the weapon at it until it has been outside, begins again, or has been let be for long enough.</summary>
+    Quiet,
 }
 
 /// <summary>One thing that the one who keeps watch has done.</summary>
 /// <param name="Did">What.</param>
 /// <param name="Whom">At whom, by the player's number; 0 for what is at nobody.</param>
-public readonly record struct WatchSaid(WatchDid Did, int Whom);
+/// <param name="Ability">What he pressed; null for all else.</param>
+/// <param name="Number">His own number of the press, by which its answer is known; 0 for all else.</param>
+public readonly record struct WatchSaid(WatchDid Did, int Whom, FightAbility? Ability = null, byte Number = 0)
+{
+    /// <summary>What the log says of it. A thing that has no line here is said by its name: a word that is missing stops no server.</summary>
+    /// <returns>The line, without whose it is.</returns>
+    public string Line() => Did switch
+    {
+        WatchDid.Born => "born",
+        WatchDid.LetGo => "let go",
+        WatchDid.Looks => string.Create(CultureInfo.InvariantCulture, $"looks at player {Whom}"),
+        WatchDid.Raises => string.Create(CultureInfo.InvariantCulture, $"raises the weapon at player {Whom}"),
+        WatchDid.Lowers => string.Create(CultureInfo.InvariantCulture, $"lowers the weapon, from player {Whom}"),
+        WatchDid.AtPost => "comes to a post",
+        WatchDid.Refused => "a step of his is refused",
+        WatchDid.Fights => string.Create(CultureInfo.InvariantCulture, $"fights player {Whom}"),
+        WatchDid.Presses => string.Create(CultureInfo.InvariantCulture, $"press {Number}, {Ability} at player {Whom}"),
+        WatchDid.HoldsFire => string.Create(CultureInfo.InvariantCulture, $"holds his fire at player {Whom}, who goes"),
+        WatchDid.GivesUp => string.Create(CultureInfo.InvariantCulture, $"gives up player {Whom}"),
+        WatchDid.Quiet => string.Create(CultureInfo.InvariantCulture, $"lets player {Whom} be, for one of them fell"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{Did}, player {Whom}"),
+    };
+}

@@ -68,6 +68,7 @@ public static class FightFile
     private static OpponentFigures Opponent(SaidPost post, SaidGrade first)
     {
         const string Post = "opponent.post";
+        const string First = "opponent.grades.first";
         if (post.LowersBeyondMetres <= post.RaisesWithinMetres)
         {
             throw Refused(string.Create(
@@ -84,7 +85,16 @@ public static class FightFile
             RaisesWithinCm = Centimetres(post.RaisesWithinMetres, $"{Post}.raisesWithinMetres"),
             LowersBeyondCm = Centimetres(post.LowersBeyondMetres, $"{Post}.lowersBeyondMetres"),
             KeepsWithinCm = Centimetres(post.KeepsWithinMetres, $"{Post}.keepsWithinMetres"),
-            SeesLateTurns = Turns(first.SeesLateSeconds, "opponent.grades.first.seesLateSeconds"),
+            SeesLateTurns = Turns(first.SeesLateSeconds, $"{First}.seesLateSeconds"),
+            WarnsTurns = Turns(first.WarnsSeconds, $"{First}.warnsSeconds"),
+            WarnsAtLeastTurns = Turns(first.WarnsAtLeastSeconds, $"{First}.warnsAtLeastSeconds"),
+            WarnsUntilCm = Centimetres(first.WarnsUntilMetres, $"{First}.warnsUntilMetres"),
+            WaitsTurns = Turns(first.WaitsSeconds, $"{First}.waitsSeconds"),
+            StandsBeforeAimTurns = Turns(first.StandsBeforeAimSeconds, $"{First}.standsBeforeAimSeconds"),
+            HeavyEveryTurns = Turns(first.HeavyEverySeconds, $"{First}.heavyEverySeconds"),
+            LooksForTurns = Turns(first.LooksForSeconds, $"{First}.looksForSeconds"),
+            GivesUpTurns = Turns(first.GivesUpSeconds, $"{First}.givesUpSeconds"),
+            QuietTurns = Turns(first.QuietSeconds, $"{First}.quietSeconds"),
         };
     }
 
@@ -172,5 +182,7 @@ public static class FightFile
 
     private sealed record SaidGrades(SaidGrade First);
 
-    private sealed record SaidGrade(decimal SeesLateSeconds);
+    private sealed record SaidGrade(
+        decimal SeesLateSeconds, decimal WarnsSeconds, decimal WarnsAtLeastSeconds, decimal WarnsUntilMetres, decimal WaitsSeconds,
+        decimal StandsBeforeAimSeconds, decimal HeavyEverySeconds, decimal LooksForSeconds, decimal GivesUpSeconds, decimal QuietSeconds);
 }

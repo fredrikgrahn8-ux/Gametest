@@ -5,7 +5,8 @@ namespace Gametest.Logic.Tests.Fights.Opponent;
 
 /// <summary>
 /// The watch on the car's own round, by figures of the tests' own. Every place is said from the car's middle. The test plays the cell: he
-/// goes 17 cm a turn, and faces at once where he wants to, but where a test says how fast his body turns.
+/// goes 17 cm a turn, and faces at once where he wants to, but where a test says how fast his body turns. His warning lasts for as long as it
+/// can here, so that it is never over and he never fights: how he does that is in <see cref="OpponentFightTests"/>.
 /// </summary>
 public class OpponentMindTests
 {
@@ -24,6 +25,15 @@ public class OpponentMindTests
         LowersBeyondCm = 3_300,
         KeepsWithinCm = 2_500,
         SeesLateTurns = 10,
+        WarnsTurns = 36_000,
+        WarnsAtLeastTurns = 36_000,
+        WarnsUntilCm = 1,
+        WaitsTurns = 20,
+        StandsBeforeAimTurns = 6,
+        HeavyEveryTurns = 120,
+        LooksForTurns = 15,
+        GivesUpTurns = 100,
+        QuietTurns = 90,
     };
 
     private static readonly OpponentFigures AllRound = Ours with { SeesDegrees = 360 };
@@ -288,6 +298,21 @@ public class OpponentMindTests
         Assert.DoesNotContain(watch.Memory.Knows, k => k.Id == late.Id);
     }
 
+    // Whoever he has looked at and then not noticed for as long as he remembers anybody is somebody new, also when it is there again in that very turn.
+    [Theory]
+    [InlineData(99, false)]
+    [InlineData(100, true)]
+    public void WhoHasBeenGoneForAsLongIsLookedAtAsNew(int goneFor, bool isLookedAt)
+    {
+        var watch = new Watched(AllRound, OnTheWay);
+        var it = Other(5_900, 600);
+        watch.Go(40, _ => [it]);
+        watch.Go(goneFor - 1, _ => []);
+        var turn = watch.Turn;
+        watch.Next(it);
+        Assert.Equal(isLookedAt, watch.Memory.LooksSince == turn);
+    }
+
     // So does one whom he has looked at, and hears when it is time again.
     [Fact]
     public void WhoIsHeardAgainDuringALookIsLookedAtAfterIt()
@@ -502,13 +527,13 @@ public class OpponentMindTests
         }
     }
 
-    // Watched asks it of every turn in all of the above. Here he is hit, warned, aimed at and has a full lock too.
+    // Watched asks it of every turn in all of the above. Here he is hit, he is not told by whom, and has a full lock too.
     [Fact]
-    public void HeNeverPresses()
+    public void WhileHeWarnsHeNeverPresses()
     {
         var watch = new Watched(Ours, Corner) { IsHit = true };
         watch.Self = watch.Self with { LockPercent = 100 };
-        var goes = watch.Go(300, _ => [Other(1_300, 1_000) with { LocksHim = true, TakesAimAtHim = true }]);
+        var goes = watch.Go(300, _ => [Other(1_300, 1_000) with { HasFired = true }]);
         Assert.All(goes, d => Assert.Equal((OpponentGoes.Stands, He, null), (d.Goes, d.Marks, d.Presses)));
         Assert.All(Scripted(turned: false), d => Assert.Null(d.Presses));
     }

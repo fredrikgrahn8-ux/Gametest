@@ -10,7 +10,8 @@ namespace Gametest.Rules;
 // marked, hit, felled and stood up again by the rules that everybody goes by, and he goes over to a neighbour with the copies.
 //
 // What sets him apart is said here and asked by IsWatch: he is in no save, is handed over to nobody though he may stand on a neighbour's
-// ground, is given nothing, does not let a town's clock go, and what a tick makes for him is kept here (WatchSees) and told to nobody.
+// ground, is given nothing, does not let a town's clock go, and what a tick makes for him, what he is told of shots and what his presses are
+// answered are kept here (WatchSees, WatchIsTold, WatchAnswers) and told to nobody.
 // He has no client: no turn has been heard of him before he is steered for the first time (Steer), and what steers him comes in by the same doors
 // as what a window sends.
 public sealed partial class Cell
@@ -24,6 +25,9 @@ public sealed partial class Cell
     // What has been said of him, and how much of it was there when he was steered last.
     private readonly List<WatchSaid> watchSaid = [];
     private int watchSaidBefore;
+
+    // What the last run of the fight has to answer him.
+    private readonly List<PressAnswer> watchAnswers = [];
 
     // His eyes and what he remembers, while he is here.
     private Steering? steering;
@@ -40,6 +44,12 @@ public sealed partial class Cell
     /// others. Null while he is not here.
     /// </summary>
     public WorldState? WatchSees { get; private set; }
+
+    /// <summary>
+    /// What the one who keeps watch is told of the shots of the turn of the last <see cref="Tick"/>, by the rules that everybody is told by
+    /// (<see cref="ShotsToTell"/>). Null when he is told of none, and while he is not here.
+    /// </summary>
+    public ShotsTold? WatchIsTold { get; private set; }
 
     /// <summary>The <see cref="Members"/> that a player steers: all but the one who keeps watch.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Steered => [.. members.Where(m => !IsWatch(m.Key)).Select(m => (m.Key, m.Value.State))];
@@ -100,7 +110,7 @@ public sealed partial class Cell
 
         if (isHere)
         {
-            (WatchSees, steering) = (null, null);
+            (WatchSees, WatchIsTold, steering) = (null, null, null);
             watchSaid.Add(new(WatchDid.LetGo, 0));
             return Leave(Fights.Watch.Id);
         }
@@ -120,10 +130,10 @@ public sealed partial class Cell
     /// <summary>
     /// The one who keeps watch does what he does in a turn: he is told what is old enough of what <see cref="Tick"/> has made for him
     /// (<see cref="WatchEyes"/>), his mind (<see cref="OpponentMind"/>) says what he wants, and it is asked for as a window asks: a mark by
-    /// <see cref="Mark"/> and <see cref="ClearMark"/>, and one state by <see cref="Update(int, PlayerState)"/>. All that it comes to is for the
-    /// rules to say, and he begins each turn from where they have him. It is asked in every turn, after the turn's messages and
-    /// <see cref="KeepWatch"/> and before <see cref="RunFight"/>; in a turn that has been before he does nothing, and nothing while he is not
-    /// here.
+    /// <see cref="Mark"/> and <see cref="ClearMark"/>, one state by <see cref="Update(int, PlayerState)"/>, and a key by <see cref="Press"/>.
+    /// All that it comes to is for the rules to say, and he begins each turn from where they have him. It is asked in every turn, after the
+    /// turn's messages and <see cref="KeepWatch"/> and before <see cref="RunFight"/>; in a turn that has been before he does nothing, and
+    /// nothing while he is not here.
     /// </summary>
     /// <param name="turn">The turn. Some may have been left out since the last: he goes on from where he was, a second's way at most.</param>
     public void Steer(uint turn)
@@ -145,6 +155,13 @@ public sealed partial class Cell
     /// <returns>Each thing once, until the next <see cref="Steer(uint)"/>.</returns>
     public IReadOnlyList<WatchSaid> WatchToLog() => watchSaid;
 
+    /// <summary>
+    /// What the last <see cref="RunFight"/> has to answer the one who keeps watch, as <see cref="AnswersToTell"/> has it for everybody else. It
+    /// is for the log: what he goes by himself is how his fighter stands.
+    /// </summary>
+    /// <returns>The answers, until the next run.</returns>
+    public IReadOnlyList<PressAnswer> WatchAnswers() => watchAnswers;
+
     private void Steer(uint turn, Steering he, Member member)
     {
         // What he saw where he fell and lay does not go along to his post: he gets up with new eyes, and no message from before that waits in them.
@@ -154,34 +171,80 @@ public sealed partial class Cell
         }
         else if (WatchSees is { } told)
         {
-            he.Eyes.Take(told);
+            he.Eyes.Take(told, WatchIsTold);
         }
 
-        var gone = he.Goes(turn);
-        var self = new OpponentSelf(
-            member.State.XCm, member.State.ZCm, member.State.HeadingCentiDegrees, member.Condition.Body == BodyState.Downed,
-            OnlyWalksTurnsOf(Fights.Watch.Id) > 0, WatchMarks().Quality / 10, WatchMarks().Target);
-        var (does, memory) = OpponentMind.Next(he.Eyes.Now(turn, self), he.Memory, Watch!.Round, Fight!.Figures.Opponent!);
+        he.ComesTo(turn);
+        var before = he.Memory;
+        var (does, memory) = OpponentMind.Next(he.Eyes.Now(turn, WatchKnowsOfHimself(member)), before, Watch!.Round, Fight!.Figures.Opponent!);
         he.Memory = memory;
         MarksAsHeWants(turn, he, does.Marks);
+        SaysHowHeFights(before, memory);
         if (memory.LooksSince == turn)
         {
             watchSaid.Add(new(WatchDid.Looks, memory.LooksAt));
         }
 
-        // He turns first, and goes when he faces the way that he is to go.
+        GoesAsHeWants(he, member, does);
+        if (does.Presses is { } ability)
+        {
+            var number = he.NextPress();
+            watchSaid.Add(new(WatchDid.Presses, does.Marks, ability, number));
+            Press(Fights.Watch.Id, (byte)ability, number, turn);
+        }
+    }
+
+    // What a window shows of oneself, all of it as it is now. The turn he may press again from is handed on as it stands also when it has
+    // passed, for he counts his own waiting from it.
+    private OpponentSelf WatchKnowsOfHimself(Member member)
+    {
+        var he = fighters[Fights.Watch.Id];
+        return new(
+            member.State.XCm, member.State.ZCm, member.State.HeadingCentiDegrees, member.Condition.Body == BodyState.Downed,
+            OnlyWalksTurnsOf(Fights.Watch.Id) > 0, WatchMarks().Quality / 10, WatchMarks().Target,
+            he.GoesAt, he.ActsFrom, he.ReadyFrom(FightAbility.CoveringFire));
+    }
+
+    // A fight that has begun, one that is over, and that he begins to hold his fire in it.
+    private void SaysHowHeFights(OpponentMemory before, OpponentMemory now)
+    {
+        if (before.Fight is { } over && over.Id != now.Fight?.Id)
+        {
+            watchSaid.Add(new(now.IsQuietFor(over.Id) ? WatchDid.Quiet : WatchDid.GivesUp, over.Id));
+        }
+
+        if (now.Fight is not { } fight)
+        {
+            return;
+        }
+
+        if (before.Fight?.Id != fight.Id)
+        {
+            watchSaid.Add(new(WatchDid.Fights, fight.Id));
+        }
+
+        if (fight.HoldsFireAt is not null && before.Fight?.HoldsFireAt is null)
+        {
+            watchSaid.Add(new(WatchDid.HoldsFire, fight.Id));
+        }
+    }
+
+    // On his round he turns first, and goes when he faces the way that he is to go. In a fight he goes whichever way he faces.
+    private void GoesAsHeWants(Steering he, Member member, OpponentDoes does)
+    {
+        var (round, memory) = (Watch!.Round, he.Memory);
         var heading = TurnedTowards(member.State.HeadingCentiDegrees, does.HeadingCentiDegrees);
         var at = member.State with { HeadingCentiDegrees = heading };
-        var comesToAPost = false;
-        if (does.Goes == OpponentGoes.Strolls && heading == member.State.HeadingCentiDegrees)
+        var (comesToAPost, jogs) = (false, does.Goes == OpponentGoes.Jogs);
+        if (does.Goes != OpponentGoes.Stands && (memory.Fight is not null || heading == member.State.HeadingCentiDegrees))
         {
-            var spot = RoundWalk.Step(Watch.Round, memory.Spot, gone, does.Back, stopsAtPosts: true);
-            comesToAPost = RoundWalk.IsAtPost(Watch.Round, spot);
-            var (xCm, zCm) = RoundWalk.At(Watch.Round, spot);
+            var spot = RoundWalk.Step(round, memory.Spot, he.WayCm(jogs ? FootSpeeds.WalkCmPerSecond : FootSpeeds.StrollCmPerSecond), does.Back, stopsAtPosts: true);
+            comesToAPost = RoundWalk.IsAtPost(round, spot);
+            var (xCm, zCm) = RoundWalk.At(round, spot);
             at = new(xCm, zCm, heading);
         }
 
-        var came = Update(Fights.Watch.Id, PlayerState.Of(he.ClientTurn, at, lamp: false, working: false, way: 0, strolls: true));
+        var came = Update(Fights.Watch.Id, PlayerState.Of(he.ClientTurn, at, lamp: false, working: false, way: 0, strolls: !jogs));
         if (came == UpdateResult.Refused)
         {
             if (!he.IsRefused)
@@ -197,8 +260,10 @@ public sealed partial class Cell
         he.IsRefused = came == UpdateResult.Refused;
     }
 
-    // A mark that is refused is asked for again in the next turn, as his mind says, and costs nothing. What is said is what has come of it: also
-    // that the rules have let go of one, as when that one fell.
+    // A mark that is refused is asked for again in the next turn, as his mind says. It is not asked for on one who was not in his last picture, whom a
+    // window could not point at either: it would be refused, and the cell looks through everybody to say so. Whoever he had marked until then he lets go
+    // of all the same, for he no longer means that one, and would stand with the weapon raised there for as long as he cannot mark the other. What is
+    // said is what has come of it: also that the rules have let go of one, as when that one fell.
     private void MarksAsHeWants(uint turn, Steering he, int whom)
     {
         if (whom == 0)
@@ -207,7 +272,11 @@ public sealed partial class Cell
         }
         else if (whom != WatchMarks().Target)
         {
-            Mark(Fights.Watch.Id, turn, whom);
+            var isInHisPicture = WatchSees?.Others.Any(o => o.PlayerId == whom) == true;
+            if (!isInHisPicture || Mark(Fights.Watch.Id, turn, whom) is null)
+            {
+                ClearMark(Fights.Watch.Id);
+            }
         }
 
         var marked = WatchMarks().Target;
@@ -274,6 +343,7 @@ public sealed partial class Cell
         }
 
         WatchSees = states.Where(s => IsWatch(s.PlayerId)).Select(s => s.Message).SingleOrDefault();
+        WatchIsTold = shotsToTell.Count > 0 && members.TryGetValue(Fights.Watch.Id, out var he) ? AllToldTo(Fights.Watch.Id, he, [.. shotsToTell.Select(ToTell)], []) : null;
         return [.. states.Where(s => !IsWatch(s.PlayerId))];
     }
 
@@ -287,6 +357,11 @@ public sealed partial class Cell
         private const uint MostHalves = 2 * Protocol.Protocol.ClientTurnsPerSecond;
 
         private uint halves = 2;
+
+        // What his client had counted to in the turn before.
+        private uint before;
+
+        private uint presses;
 
         public WatchEyes Eyes { get; set; } = new(lateTurns);
 
@@ -303,16 +378,23 @@ public sealed partial class Cell
 
         public uint ClientTurn => halves / 2;
 
-        // The turns until this one have gone. How far the calm walk goes in them, in centimetres: of the whole count, so that nothing is lost by
-        // rounding.
-        public int Goes(uint turn)
+        // The turns until this one have gone.
+        public void ComesTo(uint turn)
         {
-            var before = WayCm();
+            before = ClientTurn;
             halves += SteeredIn is { } last ? (uint)Math.Min((ulong)(turn - last) * HalvesPerTurn, MostHalves) : 0;
             SteeredIn = turn;
-            return (int)(WayCm() - before);
-
-            long WayCm() => (long)ClientTurn * FootSpeeds.StrollCmPerSecond / Protocol.Protocol.ClientTurnsPerSecond;
         }
+
+        // How far one goes in them, in centimetres: of the whole count, so that nothing is lost by rounding.
+        public int WayCm(int cmPerSecond)
+        {
+            return (int)(Of(ClientTurn) - Of(before));
+
+            long Of(uint clientTurns) => (long)clientTurns * cmPerSecond / Protocol.Protocol.ClientTurnsPerSecond;
+        }
+
+        // The number of his next press, from 1. They go round, as a window's do.
+        public byte NextPress() => (byte)((presses++ % byte.MaxValue) + 1);
     }
 }

@@ -60,9 +60,9 @@ public partial class FightToldTests
                 Assert.True(heard == 0 || (who == One && player != One), $"{it}: player {player} hears it");
                 var told = Assert.Single(world.SeenBy, s => s.Player == player);
 
-                // Nor is he who is hit then, by those on the side he goes to: they are told of the shot without him.
+                // Nor is he who is hit then, by those on the side he goes to, for as long as his hand-over is held: they are told of the shot without him.
                 var knowsHim = player is One or Two || world.InSightOf[(told.Turn, player)].Contains(Two);
-                Assert.True(knowsHim || who == Two, $"{it}: player {player} does not see him");
+                Assert.True(knowsHim || (who == Two && heldFor > 0), $"{it}: player {player} does not see him");
                 var shown = new ToldShot(heard == 0 ? One : 0, knowsHim ? Two : 0, Burst, knowsHim ? heft : None, told.Shot.Ago);
                 Assert.Equal((it, player, shown, fired), (it, player, told.Shot, told.FiredIn));
             }
@@ -101,7 +101,7 @@ public partial class FightToldTests
 
     // Four who walk over the line and back while they fire at each other, with copies a turn late or not and hand-overs held for a while:
     // each is told of each shot once, seen or heard, of his own with what it did, and of no harm that nobody took. One who is on his way is
-    // not seen, and then not named either.
+    // not seen on the side he goes to until he has come there, and then not named there either.
     [Fact]
     public void WhoWalksOverTheLineIsToldOfEveryShotOnce()
     {
