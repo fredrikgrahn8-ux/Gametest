@@ -449,7 +449,6 @@ public static partial class GuiWords
         _ => null,
     };
 
-
     /// <summary>What the resting dots are, and what Alt does. It ends with the key, which is the one beside the dots.</summary>
     public const string DotsWhy = "The dots are what you can do: hold [Alt]";
 

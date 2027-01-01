@@ -296,8 +296,9 @@ that the place decides more than the buttons.**
   only before it.
 - **Whoever is hit loses lock.** Taking fire lowers your own lock, so whoever shot first keeps the upper hand
   for a while.
-- **The lock is broken** by cover, smoke, fog, storm and by the target extinguishing its signature. Without a
-  signature there is nothing to mark.
+- **The lock is broken** by smoke, fog, storm and by the target extinguishing its signature. Cover only holds it
+  back: it stands still while the target is hidden, and is lost after about five seconds. Without a signature
+  there is nothing to mark.
 - **The helmet decides when the one being locked learns of it.** Each helmet warns at a certain lock level: a
   simple one at about 50%, a sensor helmet at about 30%. The simple helmet only says that someone is locking.
   The sensor helmet shows direction, distance and how far the lock has come. The sensor helmet transmits, and
