@@ -148,7 +148,7 @@
         },
         {
           "in": "alone",
-          "do": "stå still och vänta på honom. Han kommer från höger, stannar en stund framför lådan och går vidare åt vänster. *När han har gått förbi lådans vänstra ände och går bort från dig*: dra med *höger* musknapp så att du ser honom strax till *vänster* om din egen person. Håll sedan [D] i ungefär tre sekunder, och titta på honom hela tiden. Du joggar då åt sidan utan att vända dig.",
+          "do": "stå still och vänta på honom. Han kommer från höger, stannar en stund framför lådan och går vidare åt vänster. *När han har gått förbi lådans vänstra ände och går bort från dig*, börja direkt, för efter ungefär tio sekunder står lådan mellan er: dra med *höger* musknapp så att du ser honom strax till *vänster* om din egen person. Håll sedan [D] i ungefär tre sekunder, och titta på honom hela tiden. Du joggar då åt sidan utan att vända dig.",
           "until": "Efter ungefär två sekunder stannar han och vänder sig mot dig. Han är liten på det här hållet, men du ser att han vänder sig. Rör dig inte: han tittar en stund och går sedan vidare på sitt varv. Huvudet och kroppen får du se närmare i nästa del.",
           "up": [
             "D"
@@ -212,7 +212,7 @@
         {
           "in": "alone",
           "do": "håll vänster [Ctrl] och [W], och kryp runt änden, in på den sida av lådan som är mot bilen, och tätt längs den till dess andra ände. *Hör du hans steg fortfarande där: vänta tills de tystnar.* Är det tyst: stanna inte, utan kryp förbi änden och ut till *3*. Håll samtidigt *vänster* musknapp och vrid bilden åt höger.",
-          "until": "Han har stannat vid lådan med ryggen mot dig, ungefär tolv meter bort. Du ser honom till höger om din egen person. Kryp då rakt mot honom och se hur nära du kommer. Släpp sedan allt, och titta på hans huvud och kropp när han vänder sig. Hann du inte fram i tid, eller fick han syn på dig för att du räknade för fort: gå ut till *1* igen och ta nästa varv.",
+          "until": "Han har stannat vid lådan med ryggen mot dig, ungefär tolv meter bort. Du ser honom till höger om din egen person. Vänster musknapp vred bara bilden: dra nu med *höger* musknapp mot honom, så att du själv vänder dig dit, och kryp rakt mot honom med [Ctrl] och [W]. Se hur nära du kommer. Släpp sedan allt, och titta på hans huvud och kropp när han vänder sig. Hann du inte fram i tid, eller fick han syn på dig för att du räknade för fort: gå ut till *1* igen och ta nästa varv. Har det inte gått efter *tre* försök: välj *Inte spelad* på mening 3, skriv att du inte hann, och gå vidare. Det är inte du som gör fel: han står bara sex sekunder.",
           "looksWrong": "texten {The salvager hears you} kan komma några sekunder när du kryper in. Den säger att ljudet når honom, men den som kryper vänder han sig inte efter: kryp vidare. Han vänder sig och siktar när du är närmare än ungefär tio meter. Han gör det också när han går vidare, och det gör han efter bara sex sekunder: då får han syn på dig. Båda är rätt, och han skjuter inte. Frågan gäller *medan han stod*.",
           "up": [
             "Ctrl",
