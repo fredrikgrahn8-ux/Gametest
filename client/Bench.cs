@@ -545,6 +545,8 @@ public partial class Bench : Control
         settling = true;
         foreach (var (place, (slider, own)) in CarbineBench.SlidersOf(frame.Range).Zip(size.Numbers()).Index())
         {
+            // What the weapon has not has no row.
+            sliders[place].GetParent<Control>().Visible = CarbineBench.IsFor(slider, frame);
             sliders[place].MinValue = slider.Min;
             sliders[place].MaxValue = slider.Max;
             sliders[place].SetValueNoSignal(own);

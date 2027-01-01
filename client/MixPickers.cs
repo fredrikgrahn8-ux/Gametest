@@ -8,44 +8,51 @@ namespace Gametest.Client;
 /// The lists that a weapon is mixed with: which weapon it is, an example of it, a part for each slot and a finish, all filled from
 /// <see cref="CarbineLibrary"/>, whatever it has. Another weapon begins with its first example; an example sets the others; what is no example is shown as a mix of one's
 /// own. They stand in a row, and in more where it is narrow. What cannot be on the weapon with the rest is grey in its list, and says why where it is pointed at; a list with nothing to choose
-/// between is grey itself.
+/// between is grey itself. A slot that a weapon has nothing in has no list while that one is shown.
 /// </summary>
 internal sealed partial class MixPickers : HFlowContainer
 {
     private readonly OptionButton weapon = new();
     private readonly OptionButton example = new();
     private readonly OptionButton finish = new();
-    private readonly List<OptionButton> parts = [];
+    private readonly List<PartList> parts = [];
     private readonly Button surprise = new() { Text = "surprise me", SizeFlagsVertical = SizeFlags.ShrinkEnd };
     private readonly Func<CarbineRecipe> measures;
+    private readonly IReadOnlyList<WeaponFrame> frames;
     private CarbineMix mix;
     private IReadOnlyList<CarbineExample> examples = [];
 
+    // What was last said of whether anything can be picked; a list that is filled anew has to be told again.
+    private bool isOffered = true;
+    private string whyNot = "";
+
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public MixPickers()
-        : this(CarbineMix.Of(CarbineLibrary.Examples[0]), CarbineBench.Middle)
+        : this(CarbineMix.Of(CarbineLibrary.Examples[0]), CarbineBench.Middle, CarbineLibrary.Frames)
     {
     }
 
     /// <summary>Lists that begin with this mix.</summary>
     /// <param name="mix">The mix.</param>
     /// <param name="measures">The measures that the weapon has when a list is opened: not every part can be on every size.</param>
-    public MixPickers(CarbineMix mix, Func<CarbineRecipe> measures)
+    /// <param name="frames">The weapons that can be chosen.</param>
+    public MixPickers(CarbineMix mix, Func<CarbineRecipe> measures, IReadOnlyList<WeaponFrame> frames)
     {
-        (this.mix, this.measures) = (mix, measures);
+        (this.mix, this.measures, this.frames) = (mix, measures, frames);
         AddThemeConstantOverride("h_separation", 12);
         AddThemeConstantOverride("v_separation", 6);
-        Add("weapon", weapon, CarbineLibrary.Frames.Select(f => f.Name), place => CarbineMix.FirstOf(CarbineLibrary.Frames[place]));
+        Add("weapon", weapon, frames.Select(f => f.Name), place => CarbineMix.FirstOf(frames[place]));
         // The last says only what is shown, and cannot be chosen.
         Add("example", example, [], place => place < examples.Count ? CarbineMix.Of(examples[place]) : null);
         FillExamples();
         foreach (var slot in Enum.GetValues<CarbineSlot>())
         {
-            var offered = CarbineLibrary.In(slot);
-            var picker = new OptionButton();
-            parts.Add(picker);
-            Add(Words(slot), picker, offered.Select(p => p.Name), place => this.mix with { Parts = this.mix.Parts.With(offered[place]) });
+            var list = new PartList(slot, new OptionButton());
+            parts.Add(list);
+            list.Column = Add(Words(slot), list.Picker, [], place => this.mix with { Parts = this.mix.Parts.With(list.Offered[place]) });
         }
+
+        FillParts();
 
         Add("finish", finish, CarbineLibrary.Finishes.Select(f => f.Name), place => this.mix with { Finish = CarbineLibrary.Finishes[place] });
         surprise.Pressed += () => Surprised?.Invoke();
@@ -68,13 +75,14 @@ internal sealed partial class MixPickers : HFlowContainer
         if (another)
         {
             FillExamples();
+            FillParts();
         }
 
-        weapon.Selected = Place(CarbineLibrary.Frames, mix.Frame);
+        weapon.Selected = Place(frames, mix.Frame);
         example.Selected = mix.Example is { } known ? Place(examples, known) : examples.Count;
-        foreach (var (slot, picker) in Enum.GetValues<CarbineSlot>().Zip(parts))
+        foreach (var list in parts.Where(l => l.Offered.Count > 0))
         {
-            picker.Selected = Place(CarbineLibrary.In(slot), mix.Parts[slot]);
+            list.Picker.Selected = Place(list.Offered, mix.Parts[list.Slot]);
         }
 
         finish.Selected = Place(CarbineLibrary.Finishes, mix.Finish);
@@ -96,7 +104,8 @@ internal sealed partial class MixPickers : HFlowContainer
     /// <summary>Whether something can be picked, and if not, the reason that is told where it is pointed at.</summary>
     public void Offer(bool offered, string reason)
     {
-        foreach (var button in parts.Append(weapon).Append(example).Append(finish).Append<Button>(surprise))
+        (isOffered, whyNot) = (offered, reason);
+        foreach (var button in parts.Select(l => l.Picker).Append(weapon).Append(example).Append(finish).Append<Button>(surprise))
         {
             var isOnly = button is OptionButton { ItemCount: 1 };
             button.Disabled = !offered || isOnly;
@@ -116,6 +125,23 @@ internal sealed partial class MixPickers : HFlowContainer
         }
 
         example.SetItemDisabled(examples.Count, true);
+    }
+
+    /// <summary>The parts that the weapon that is shown has to choose between, and no list for a slot that it has not.</summary>
+    private void FillParts()
+    {
+        foreach (var list in parts)
+        {
+            list.Offered = mix.Frame.Slots.Contains(list.Slot) ? CarbineLibrary.In(mix.Frame, list.Slot) : [];
+            list.Column.Visible = list.Offered.Count > 0;
+            list.Picker.Clear();
+            foreach (var part in list.Offered)
+            {
+                list.Picker.AddItem(part.Name);
+            }
+        }
+
+        Offer(isOffered, whyNot);
     }
 
     // What is retired is in no list, and then nothing is chosen in it: -1.
@@ -146,7 +172,7 @@ internal sealed partial class MixPickers : HFlowContainer
         }
     }
 
-    private void Add(string label, OptionButton picker, IEnumerable<string> names, Func<int, CarbineMix?> mixed)
+    private VBoxContainer Add(string label, OptionButton picker, IEnumerable<string> names, Func<int, CarbineMix?> mixed)
     {
         foreach (var name in names)
         {
@@ -170,5 +196,18 @@ internal sealed partial class MixPickers : HFlowContainer
         column.AddChild(over);
         column.AddChild(picker);
         AddChild(column);
+        return column;
+    }
+
+    /// <summary>The list of one slot, and what the weapon that is shown has for it.</summary>
+    private sealed class PartList(CarbineSlot slot, OptionButton picker)
+    {
+        public CarbineSlot Slot => slot;
+
+        public OptionButton Picker => picker;
+
+        public IReadOnlyList<CarbinePart> Offered { get; set; } = [];
+
+        public Control Column { get; set; } = null!;
     }
 }

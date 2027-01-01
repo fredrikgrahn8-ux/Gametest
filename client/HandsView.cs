@@ -114,6 +114,12 @@ public partial class HandsView : VBoxContainer
             options = HandsOptions.Read(OS.GetCmdlineUserArgs(), wear);
             (mix, wear) = (options.Line?.Mix ?? mix, options.Wear);
         }
+
+        // The figure here takes a weapon in both hands. One for one hand that was left in the target's view stays there.
+        if (mix.Frame.Handling.IsOneHanded)
+        {
+            mix = CarbineMix.Of(CarbineLibrary.Examples[0]);
+        }
     }
 
     /// <summary>Another weapon is shown.</summary>
@@ -564,7 +570,7 @@ public partial class HandsView : VBoxContainer
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
-        pickers = new MixPickers(mix, () => recipe);
+        pickers = new MixPickers(mix, () => recipe, CarbineLibrary.Frames);
         pickers.Picked += Use;
         pickers.Surprised += () =>
         {
