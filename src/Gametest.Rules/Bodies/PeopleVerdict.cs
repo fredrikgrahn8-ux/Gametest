@@ -52,7 +52,7 @@ public static class PeopleVerdict
     /// <summary>How much the rise in triangles drawn may differ from what it should be, and those of the two rows with 18 000 from each other.</summary>
     public const double MostMiscounted = 0.02;
 
-    private const string CloseAndPress = "Close other programs, then press the button again.";
+    private const string CloseAndPress = "Close other programs, then press the button again. If it says the same again, send the whole table.";
     private const string NoAnswer = "So this test gives no answer. Close other programs and press the button once more. If it says the same, send the whole table.";
 
     // What is added to each of the twelve from the second row to the third, and from the third to the fourth.
@@ -95,7 +95,7 @@ public static class PeopleVerdict
         }
 
         // More to draw is never that much faster: either the row was not drawn, as when its window is covered, or the one before it was disturbed.
-        foreach (var (less, more) in new[] { (today, fifteen), (fifteen, eighteen), (eighteen, newWay) })
+        foreach (var (less, more) in new[] { (Row(Alone), today), (today, fifteen), (fifteen, eighteen), (eighteen, newWay) })
         {
             var faster = less.AverageMs - more.AverageMs;
             if (Shown(faster) > MostDriftMs)

@@ -147,6 +147,34 @@ public class PeopleVerdictTests
         Assert.Equal(expected == PeopleAnswer.Again, words.StartsWith("RUN IT AGAIN\n", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(21.5, PeopleAnswer.Yes)]
+    [InlineData(21.6, PeopleAnswer.Again)]
+    public void WhenTheTwelveTookLessTimeThanYouAloneItIsRunAgain(double alone, PeopleAnswer expected)
+    {
+        // As when the window is covered from the second row to the last: they are alike, and nothing of them was drawn.
+        var (answer, words) = PeopleVerdict.Of(Rows((Alone, alone, 25)));
+
+        Assert.Equal(expected, answer);
+        Assert.Equal(expected == PeopleAnswer.Again, words.Contains($"than \"{PeopleVerdict.Alone}\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WhoeverIsToldToRunItAgainIsToldWhatToDoIfItSaysTheSame()
+    {
+        (string Why, PeopleRow[] Rows)[] again =
+        [
+            ("not alike", Rows((TodayAgain, 30, 32))), ("faster", Rows((NewWay, 15, 20))),
+            ("both cannot be", Rows((Today, 28.1, 32), (Coarse, 28.1, 32), (TodayAgain, 28.1, 32), (Fifteen, 28, 32), (Eighteen, 27.5, 32), (NewWay, 28, 32))),
+        ];
+        Assert.All(again, a =>
+        {
+            var (answer, words) = PeopleVerdict.Of(a.Rows);
+            Assert.Equal(PeopleAnswer.Again, answer);
+            Assert.EndsWith("If it says the same again, send the whole table.", words, StringComparison.Ordinal);
+        });
+    }
+
     [Fact]
     public void ACoveredWindowGivesNoYes()
     {
