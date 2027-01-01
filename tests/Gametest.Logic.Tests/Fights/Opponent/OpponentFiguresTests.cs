@@ -93,7 +93,15 @@ public class OpponentFiguresTests
         {
             var any = new OpponentCoverFigures
             {
-                HurtPercent = 1, HurtOverTurns = 10, BeyondCm = 1, WithinCm = 100, LooksBeforeTurns = 1, StaysTurns = 10, DrivenOutTurns = 1, RestsTurns = 1, SitsTurns = 10,
+                HurtPercent = 1,
+                HurtOverTurns = 10,
+                BeyondCm = 1,
+                WithinCm = 100,
+                LooksBeforeTurns = 1,
+                StaysTurns = 10,
+                DrivenOutTurns = 1,
+                RestsTurns = 1,
+                SitsTurns = 10,
             };
             return name switch
             {

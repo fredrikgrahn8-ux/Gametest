@@ -638,7 +638,15 @@ public partial class CellWatchTests
         var fights = AsPlanned with { SuitTenths = 20_000 };
         OpponentCoverFigures often = new()
         {
-            HurtPercent = 1, HurtOverTurns = 30, BeyondCm = 500, WithinCm = 2_500, LooksBeforeTurns = 3, StaysTurns = 50, DrivenOutTurns = 20, RestsTurns = 40, SitsTurns = 600,
+            HurtPercent = 1,
+            HurtOverTurns = 30,
+            BeyondCm = 500,
+            WithinCm = 2_500,
+            LooksBeforeTurns = 3,
+            StaysTurns = 50,
+            DrivenOutTurns = 20,
+            RestsTurns = 40,
+            SitsTurns = 600,
         };
         fights = hasSpots ? fights with { Opponent = fights.Opponent! with { Cover = often } } : fights;
         var place = hasSpots ? new WatchCover(TheCar.Spots, [.. TheCar.Place.Things.Select(t => t.Solid)], Ground.SmallWorld, fights.Reach) : null;
