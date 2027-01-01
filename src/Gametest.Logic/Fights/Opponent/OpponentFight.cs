@@ -60,7 +60,7 @@ public static class OpponentFight
             {
                 AskedIn = now.Turn,
                 HeavyIn = HeavyIn(now),
-                AimsIn = now.Self.AimsUntil != 0 ? now.Turn : now.Memory.AimsIn,
+                ActsFrom = now.Self.AimsUntil != 0 && now.Turn > now.Self.AimsUntil ? now.Self.ActsFrom + (now.Turn - now.Self.AimsUntil) : now.Memory.ActsFrom,
                 Quiet = [.. now.Memory.Quiet.Where(id => id != now.Sees.HitBy && !now.Others.Any(o => o.Id == id && (Threatens(o) || (now.IsInView(o) && !now.IsInside(o)))))],
             },
         };
@@ -69,6 +69,12 @@ public static class OpponentFight
     // The turn of his last heavy shot. A press is one when the rules have begun its aim, and that he sees in the turn after it.
     internal static uint? HeavyIn(OpponentMoment now) =>
         now.Memory.Pressed is { Ability: FightAbility.CoveringFire, Turn: var aimed } && Math.Max(now.Self.AimsUntil, now.Self.HeavyFrom) > aimed ? aimed : now.Memory.HeavyIn;
+
+    // Whether he takes an aim that is not of this fight, or of none. The rules begin an aim over at whoever is marked while it lasts, and that one
+    // would have the heavy shot with no warning: so he marks nobody until it has come to nothing. It has in the run of the turn that the shot was to
+    // go in, or of the first after it, and then he is told of no aim.
+    internal static bool HoldsAnOldAim(OpponentMoment now, OpponentFighting? fight) =>
+        now.Self.AimsUntil != 0 && !(fight is not null && now.Memory.Pressed is { } pressed && pressed.Turn >= fight.Since);
 
     internal static (OpponentDoes, OpponentMemory)? Next(OpponentMoment now)
     {
@@ -151,7 +157,8 @@ public static class OpponentFight
 
         // He faces what he sees or hears of it. What has gone silent was in that direction; what has gone out of his sight, at that place.
         var towards = now.Notices(other) ? now.Towards(other) : fight.HasHeardSince ? now.Memory.TowardsCentiDegrees : now.Towards(fight.SeenAt);
-        return new(now with { Memory = now.Memory with { Marks = fight.Id, TowardsCentiDegrees = towards, LooksSince = null } }, fight, other, isSeen);
+        var marks = HoldsAnOldAim(now, fight) ? 0 : fight.Id;
+        return new(now with { Memory = now.Memory with { Marks = marks, TowardsCentiDegrees = towards, LooksSince = null } }, fight, other, isSeen);
     }
 
     // Row 11. It begins when one goes, and lasts until that one fires or has come nearer. How much nearer is what the steps of that one have done,
@@ -260,24 +267,23 @@ public static class OpponentFight
         return MayPress(turn) && now.Self.LockPercent >= QuickLockPercent ? Presses(goes, FightAbility.ControlledBurst, now.Turn) : goes;
     }
 
-    // What both keys wait for. His own waiting is counted from when the rules let him press, and from the shot of an aim that went later than it was to.
+    // What both keys wait for. His own waiting begins when the pause is over, also the pause that a late shot would have had.
     private static bool MayPress(Turned turn)
     {
         var (now, fight, _, isSeen) = turn;
         return isSeen
             && fight.HoldsFireAt is null
             && now.Self.Marked == fight.Id
-            && now.IsPast(now.Self.ActsFrom, now.Figures.WaitsTurns)
-            && (now.Memory.AimsIn is not { } aims || now.IsPast(aims, now.Figures.WaitsTurns))
+            && now.IsPast(Math.Max(now.Self.ActsFrom, now.Memory.ActsFrom), now.Figures.WaitsTurns)
             && (now.Memory.Pressed is not { } last || now.IsPast(last.Turn, BetweenPressesTurns));
     }
 
     private static (OpponentDoes, OpponentMemory) Stands(Turned turn, uint? stopsSince) => (
-        OpponentMind.Stands(turn.Now.Memory.TowardsCentiDegrees, turn.Fight.Id),
+        OpponentMind.Stands(turn.Now.Memory.TowardsCentiDegrees, turn.Now.Memory.Marks),
         turn.Now.Memory with { Fight = turn.Fight with { GoesSince = null, StopsSince = stopsSince } });
 
     private static (OpponentDoes, OpponentMemory) Goes(Turned turn, OpponentGoes how, int heading) => (
-        new(how, turn.Fight.Back, heading, turn.Fight.Id),
+        new(how, turn.Fight.Back, heading, turn.Now.Memory.Marks),
         turn.Now.Memory with { Fight = turn.Fight with { GoesSince = turn.Fight.GoesSince ?? turn.Now.Turn, StopsSince = null } });
 
     private static (OpponentDoes, OpponentMemory) Presses((OpponentDoes Does, OpponentMemory Memory) done, FightAbility ability, uint turn) =>

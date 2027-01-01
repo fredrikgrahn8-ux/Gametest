@@ -166,6 +166,92 @@ public partial class CellWatchTests
         IEnumerable<int> Between(FightAbility from, FightAbility to) => waits.Where(w => (w.From, w.To) == (from, to)).Select(w => w.Turns).Distinct();
     }
 
+    // By figures where his own wait for the next long one is over before the rules have it ready.
+    [Fact]
+    public void HeWaitsForTheHeavyToBeReady()
+    {
+        var watch = new Steered(WithHeavy(Sturdy, h => h with { RecoveryTurns = 230 }));
+        watch.Joins(1, _ => InTheOpen);
+        watch.Run(800);
+
+        Assert.True(Sturdy.Opponent!.HeavyEveryTurns < 200);
+        var heavies = watch.Presses.Where(p => p.Ability == FightAbility.CoveringFire).Select(p => p.Turn).ToList();
+        Assert.True(heavies.Count >= 3, $"{heavies.Count}");
+        Assert.All(heavies.Zip(heavies.Skip(1)), h => Assert.InRange(h.Second - h.First, 230u, 280u));
+        Assert.All(watch.Answers, a => Assert.Equal(0, a.Answer.Why));
+    }
+
+    // While he warns one, another hits him and is gone before he has seen it. He fights that one, whom he can not mark, and his weapon is still up
+    // at the first with a full lock: he fires at nobody.
+    [Fact]
+    public void WhoIsWarnedIsNotShotAtForAnother()
+    {
+        var watch = new Steered(Sturdy);
+        watch.Joins(2, _ => InTheOpen);
+        while (watch.Raised != 2)
+        {
+            watch.Run(1);
+            Assert.True(watch.Turn < Start + 100);
+        }
+
+        watch.Run(8);
+        watch.Joins(1, _ => InTheOpen with { ZCm = InTheOpen.ZCm + 400 });
+        FightsBack(watch, 1, Watch.Id, every: 1);
+        while (!watch.Events.Exists(e => e is { Who: 1, Kind: FightEventKind.Went, HarmTenths: > 0 }))
+        {
+            watch.Run(1);
+            Assert.DoesNotContain(watch.Said, s => s.Did == WatchDid.Fights);
+        }
+
+        watch.Run(6);
+        watch.Acts = null;
+        watch.Leaves(1);
+        watch.Run(50);
+        Assert.Equal([1], watch.Said.Where(s => s.Did == WatchDid.Fights).Select(s => s.Whom));
+        Assert.Equal((2, true), (HimIn(watch.Cell).Marked, HimIn(watch.Cell).Lock > 9_000));
+        Assert.Empty(watch.Presses);
+    }
+
+    // One he fights goes outside and is let go of, now and then in the middle of an aim, and another stands inside. That one is not shot at with the aim
+    // that was for the first: the shot comes to nothing, and the other is marked then, and warned as any.
+    [Fact]
+    public void AnAimForOneIsNotForTheNext()
+    {
+        var held = 0;
+        for (var before = 160; before < 210; before += 2)
+        {
+            var watch = new Steered(WithHeavy(Sturdy, h => h with { AimTurns = 12 }));
+            var goes = uint.MaxValue;
+            watch.Joins(1, turn => FromTheMiddle(3_480 + (turn < goes ? 0 : 10 * (int)Math.Min(turn - goes, 3)), 900));
+            Until(WatchDid.Fights, 1, 200);
+            watch.Joins(2, _ => InTheOpen);
+            watch.Run(before);
+            goes = watch.Turn;
+            var letsGo = Until(WatchDid.GivesUp, 1, 100);
+            var isHeld = HimIn(watch.Cell).GoesAt != 0;
+            held += isHeld ? 1 : 0;
+
+            var raises = Until(WatchDid.Raises, 2, 100);
+            Assert.InRange(raises - letsGo, isHeld ? 2u : 1u, 12u);
+            var fights = Until(WatchDid.Fights, 2, 100);
+            Assert.True(fights >= raises + 50, $"{before}: {raises}, {fights}");
+            Assert.DoesNotContain(watch.Events, e => e.Who == Watch.Id && (e.Kind == FightEventKind.BeganOver || (e.At == 2 && e.Turn < fights)));
+            Assert.Equal(isHeld ? 1 : 0, watch.Events.Count(e => e is { Who: Watch.Id, Kind: FightEventKind.Stopped } && e.Turn >= letsGo));
+
+            uint Until(WatchDid did, int whom, int turns)
+            {
+                for (var i = 0; i < turns && !watch.Said.Exists(s => (s.Did, s.Whom) == (did, whom)); i++)
+                {
+                    watch.Run(1);
+                }
+
+                return watch.Said.First(s => (s.Did, s.Whom) == (did, whom)).Turn;
+            }
+        }
+
+        Assert.InRange(held, 3, 9);
+    }
+
     // Five seconds without a turn, now and then in a fight.
     [Fact]
     public void AStallGivesHimNoExtraPress()
@@ -267,8 +353,10 @@ public partial class CellWatchTests
         watch.Acts = null;
         watch.Leaves(1);
         var (was, slow, fast) = (watch.Him, new List<int>(), new List<int>());
+        var saysThatHeStrolls = new List<bool>();
         watch.Run(150, () =>
         {
+            saysThatHeStrolls.Add(watch.Cell.Copies.Single(c => c.PlayerId == Watch.Id).Strolls);
             (HimIn(watch.Cell).OnlyWalks(watch.Turn) ? slow : fast).Add(Cell.DistanceCm(was, watch.Him));
             was = watch.Him;
         });
@@ -277,6 +365,8 @@ public partial class CellWatchTests
         Assert.All(slow, way => Assert.InRange(way, 0, 24));
         Assert.True(slow.Skip(50).Count(way => way > 0) > 45);
         Assert.InRange(fast.Skip(2).Average(), 44, 52);
+        Assert.All(saysThatHeStrolls[..99], says => Assert.True(says));
+        Assert.All(saysThatHeStrolls[101..], says => Assert.False(says));
         Assert.Equal(hit + 100, HimIn(watch.Cell).OnlyWalksUntil);
         Assert.DoesNotContain(watch.Said, s => s.Did == WatchDid.Refused);
     }

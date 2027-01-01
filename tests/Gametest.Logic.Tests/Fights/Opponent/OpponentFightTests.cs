@@ -574,14 +574,67 @@ public class OpponentFightTests
     }
 
     // The turns stand still while he takes aim, and the shot goes in the first that comes. By then the pause and his own waiting would have been
-    // over long ago: he waits from the shot, and does not fire again on top of it.
+    // over long ago: he waits from the shot, the pause and his own time, as when it goes in time.
     [Fact]
     public void AfterALateHeavyHeWaitsAsAfterAny()
     {
         var watch = InAFight(@lock: 100);
         Assert.Equal(Heavy, watch.Go(39, _ => [watch.Off(-1_400)])[38].Presses);
         watch.Stalls(60);
-        Assert.Equal(AllRound.WaitsTurns, Presses(watch.Go(60, _ => [watch.Off(-1_400)]), Quick)[0]);
+        Assert.Equal(watch.PauseTurns + AllRound.WaitsTurns, Presses(watch.Go(60, _ => [watch.Off(-1_400)]), Quick)[0]);
+    }
+
+    // The rules begin an aim over at whoever he marks while it lasts. He lets go of the one it was for in the middle of it, as that one falls or has
+    // been outside for long, and another stands inside, or the same one comes in again: he marks nobody before the aim is over, and that one is
+    // warned as any. Meanwhile he stands, and looks at the one he let go of.
+    [Theory]
+    [InlineData(true, 8, 0)]
+    [InlineData(false, 8, 6)]
+    [InlineData(false, He, 6)]
+    public void AnAimGoesOverToNobody(bool falls, int next, int letsGoAfter)
+    {
+        var watch = InAFight(@lock: 100);
+        Assert.Equal(Heavy, watch.Go(39, i => [First(i < 5)])[38].Presses);
+        var goes = watch.Go(60, i =>
+        {
+            var inside = watch.Off(-1_400) with { Id = next };
+            return next == He ? [i > letsGoAfter ? inside : First(false)] : [First(false) with { IsDown = falls }, inside];
+        });
+        Assert.All(goes[..letsGoAfter], d => Assert.Equal((OpponentGoes.Stands, He), (d.Goes, d.Marks)));
+        Assert.All(goes[letsGoAfter..12], d => Assert.Equal((OpponentGoes.Stands, 0), (d.Goes, d.Marks)));
+        Assert.All(goes[12..30], d => Assert.Equal((OpponentGoes.Stands, next, null), (d.Goes, d.Marks, d.Presses)));
+        Assert.Equal((OpponentGoes.Strolls, 2), (goes[30].Goes, watch.Fights));
+        Assert.Equal(43, Presses(goes, Quick)[0]);
+        Assert.Empty(Presses(goes, Heavy));
+
+        OpponentOther First(bool isInside) => watch.Off(isInside || falls ? -1_400 : 1_500);
+    }
+
+    // Nor when the turn the shot was to go in has been left out: it goes in the first that comes, after he has said whom he marks.
+    [Fact]
+    public void ALateAimGoesOverToNobody()
+    {
+        var watch = InAFight(@lock: 100);
+        Assert.Equal(Heavy, watch.Go(39, _ => [watch.Off(-1_400)])[38].Presses);
+        Assert.Equal(0, watch.Next(watch.Off(-1_400) with { IsDown = true }).Marks);
+        watch.Stalls(60);
+        Assert.Equal([0, 8, 8], watch.Go(3, _ => [watch.Off(-1_400) with { Id = 8 }]).Select(d => d.Marks));
+    }
+
+    // Who hits him meanwhile he fights from then on, but marks when the aim is over, and fires the quick one first.
+    [Fact]
+    public void WhoHitsHimInAnOldAimIsNotAimedAtWithIt()
+    {
+        var watch = InAFight(@lock: 100);
+        Assert.Equal(Heavy, watch.Go(39, _ => [watch.Off(-1_400)])[38].Presses);
+        Assert.Equal(0, watch.Next(watch.Off(-1_400) with { IsDown = true }).Marks);
+        Assert.Equal((OpponentGoes.Stands, 0), (watch.Next(new Told(HitBy: 8), watch.Off(-1_400) with { Id = 8 }) is var hit ? hit.Goes : default, hit.Marks));
+        Assert.Equal((2, 8), (watch.Fights, watch.Memory.Fight?.Id));
+
+        var goes = watch.Go(60, _ => [watch.Off(-1_400) with { Id = 8 }]);
+        Assert.All(goes[..10], d => Assert.Equal((OpponentGoes.Stands, 0), (d.Goes, d.Marks)));
+        Assert.All(goes[10..], d => Assert.Equal((OpponentGoes.Strolls, 8), (d.Goes, d.Marks)));
+        Assert.Equal((41, 0), (Presses(goes, Quick)[0], Presses(goes, Heavy).Count));
     }
 
     [Fact]

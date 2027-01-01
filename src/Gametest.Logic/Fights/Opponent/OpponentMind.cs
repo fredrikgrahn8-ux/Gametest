@@ -72,9 +72,15 @@ public static class OpponentMind
         ? null
         : BeginsToLook(now with { Memory = now.Memory with { Marks = 0 } }, now.Memory.Marks, now.Memory.TowardsCentiDegrees);
 
-    // Row 4. Of two as near, the one with the lower number. Not one whom he has fought to the end, until that one has been outside (row 15).
+    // Row 4. Of two as near, the one with the lower number. Not one whom he has fought to the end, until that one has been outside (row 15). While an
+    // aim of the fight before lasts it waits, and he goes on looking at the one he let go of.
     private static (OpponentDoes, OpponentMemory)? MarksOneInside(OpponentMoment now)
     {
+        if (OpponentFight.HoldsAnOldAim(now, fight: null))
+        {
+            return null;
+        }
+
         var inside = now.Others
             .Where(o => now.IsInView(o) && !o.IsDown && now.IsWithin(o, now.Figures.RaisesWithinCm) && now.IsInside(o) && !now.Memory.Quiet.Contains(o.Id))
             .OrderBy(now.AwaySquared).ThenBy(o => o.Id)
