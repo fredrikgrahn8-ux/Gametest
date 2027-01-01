@@ -172,7 +172,11 @@ internal sealed partial class GuiLayout
         marks.AddRange(Corners(Part, box, box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f)));
 
         var lines = Lines(item.Why).ToList();
-        var width = lines.Select(l => LineWidth(l.Line)).Append(Width(item.Title, GuiText.Title)).Max();
+
+        // What it is behind comes after how good the lock is, on the same line.
+        var first = Width(item.Title, GuiText.Title);
+        var firstWithFacts = first + (item.Facts.Count == 0 ? 0 : sizes.WordGap + FactsWidth(item.Facts));
+        var width = lines.Select(l => LineWidth(l.Line)).Append(firstWithFacts).Max();
         var after = box.End.X + sizes.KeyGap;
         var toTheRight = after + width <= sizes.Window.X - sizes.EdgeX;
         var y = Math.Clamp(box.Position.Y, sizes.EdgeY, sizes.CardTop);
@@ -182,7 +186,8 @@ internal sealed partial class GuiLayout
         // One who is seen high up in a narrow window has the words under what is said at the top.
         var words = new Rect2(At(width), y, width, title + (sizes.LineOf(GuiText.Small) * lines.Count));
         y = marks.Where(m => m.Part is GuiPart.Notice or GuiPart.Word && m.Box.Intersects(words)).Select(m => m.Box.End.Y + sizes.PartGap).Append(y).Max();
-        Words(Part, "title", item.Title, At(Width(item.Title, GuiText.Title)), y + (title / 2), GuiText.Title);
+        Words(Part, "title", item.Title, At(firstWithFacts), y + (title / 2), GuiText.Title);
+        Facts(Part, item.Facts, At(firstWithFacts) + first + sizes.WordGap, y + (title / 2), "cover ");
         foreach (var (line, i) in lines)
         {
             Sentence(Part, Why(i), line, At(LineWidth(line)), y + title + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));

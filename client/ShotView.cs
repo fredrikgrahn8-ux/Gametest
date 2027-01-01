@@ -7,17 +7,22 @@ namespace Gametest.Client;
 /// <summary>What the shots' picture asks of those who stand there; it is asked anew for each round, since they go on moving.</summary>
 /// <param name="Muzzle">Where a player's muzzle is, in the world; null for one with no weapon in the hands.</param>
 /// <param name="Chest">Where a player's chest is, in the world; null for one who is not there.</param>
-/// <param name="Share">How much of the way from the muzzle to the chest a shot goes, 0 to 1: less than all when something solid stands between.</param>
+/// <param name="Ends">Where one round of a shot ends on its way from the muzzle to the chest: in what stands between; null when it gets there.</param>
 /// <param name="IsSpent">Whether a player's suit is spent.</param>
-internal sealed record ShotStage(Func<int, Vector3?> Muzzle, Func<int, Vector3?> Chest, Func<ShotSeenNow, Vector3, Vector3, double> Share, Func<int, bool> IsSpent)
+internal sealed record ShotStage(Func<int, Vector3?> Muzzle, Func<int, Vector3?> Chest, Func<ShotSeenNow, int, Vector3, Vector3, RoundEnds?> Ends, Func<int, bool> IsSpent)
 {
     /// <summary>Which way a player's barrel points, in the world; null for one with no weapon in the hands.</summary>
     public Func<int, Vector3?> Barrel { get; init; } = _ => null;
 }
 
+/// <summary>Where a round ends that does not get to the one it was fired at.</summary>
+/// <param name="At">The place, in the world.</param>
+/// <param name="Strikes">Whether it strikes a thing there, and sparks: the ground does not.</param>
+internal readonly record struct RoundEnds(Vector3 At, bool Strikes);
+
 /// <summary>
 /// How a shot of a fight looks, the same whoever fires it: a flash at the muzzle for each round, a thin pale line that crosses to the
-/// target, and what comes of it there. It draws and decides nothing: <see cref="ShotsShown"/> says what and when. All of it is made at
+/// target, or to what stands between and is struck, and what comes of it there. It draws and decides nothing: <see cref="ShotsShown"/> says what and when. All of it is made at
 /// the start and used again, and is what it is by the time alone, so nothing is made and nothing is remembered of a shot but where it went.
 /// </summary>
 internal sealed partial class ShotView : Node3D
@@ -46,9 +51,13 @@ internal sealed partial class ShotView : Node3D
 
     private const int BackSparks = 7;
     private const int GrazeSparks = 4;
+    private const int StruckSparks = 6;
     private const int Chips = 6;
     private const int Puffs = 3;
-    private const int StreaksEach = (2 * ShotsShown.MostRounds) + BackSparks;
+
+    // So many rounds may spark on what they strike at a time.
+    private const int StruckAtATime = (ShotsShown.StruckMs / ShotsShown.RoundMs) + 1;
+    private const int StreaksEach = (2 * ShotsShown.MostRounds) + BackSparks + (StruckAtATime * StruckSparks);
 
     // As they are to be on the screen, with the eye's opening taken away (Light): over 1 is brighter than white paper.
     private static readonly Color Pale = new(2.6f, 2.75f, 2.9f);
@@ -199,6 +208,11 @@ internal sealed partial class ShotView : Node3D
             {
                 Fly(from, way.To!.Value, since);
             }
+
+            if (way is { Strikes: true, To: { } struckAt } && since >= ShotsShown.FlightMs)
+            {
+                StrikeThing(struckAt, struckAt.DirectionTo(from), shot.Number + round, (since - ShotsShown.FlightMs) / 1_000f);
+            }
         }
 
         var landed = ageMs - (shot.Fires ? ShotsShown.LandsMs : 0);
@@ -250,7 +264,8 @@ internal sealed partial class ShotView : Node3D
 
         // No two rounds go through the same hole.
         var to = chest + (0.07f * new Vector3(Chance(shot.Number, round) - 0.5f, Chance(shot.Number, round + 7) - 0.5f, Chance(shot.Number, round + 13) - 0.5f));
-        return new(from, from.Lerp(to, (float)stage.Share(shot, from, to)), to);
+        var ends = stage.Ends(shot, round, from, to);
+        return new(from, ends?.At ?? to, to, ends?.Strikes ?? false);
     }
 
     // Where the own flash and line come out past the own body; null when the camera sees the muzzle, or saw it as the shot began.
@@ -369,6 +384,16 @@ internal sealed partial class ShotView : Node3D
         }
     }
 
+    // What strikes a thing: back from it towards where it came from, and up a little, so that it is seen over the thing's edge too.
+    private void StrikeThing(Vector3 at, Vector3 back, long number, float t)
+    {
+        var goes = (back + (0.3f * Vector3.Up)).Normalized();
+        for (var i = 0; i < StruckSparks; i++)
+        {
+            Spark(at, Round(goes, 0.7f, number, 200 + (3 * i)) * (3 + (3 * Chance(number, 230 + i))), 0.16f, 0.006f, t, ShotsShown.StruckMs / 1_000f);
+        }
+    }
+
     // What strikes the own body, which hides its chest from its own camera, and where they begin. They go out to the side, up and down and a little away: never towards the camera.
     private void StrikeOwn(Vector3 chest, Vector3 beside, FightHeft heft, long number, float t)
     {
@@ -470,7 +495,7 @@ internal sealed partial class ShotView : Node3D
     private static float Chance(long number, int which) => (float)(((number * 0.6180339887) + (which * 0.7548776662) + (which * number * 0.3819660113)) % 1);
 
     // Where a round goes, and to where in the marked one's chest it would with nothing between; without a muzzle it is not drawn, and without a target only its flash is.
-    private readonly record struct Way(Vector3? From, Vector3? To, Vector3? Chest);
+    private readonly record struct Way(Vector3? From, Vector3? To, Vector3? Chest, bool Strikes = false);
 
     /// <summary>What is remembered of one shot while it is drawn.</summary>
     private sealed class Place(OmniLight3D light)

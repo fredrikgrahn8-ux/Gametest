@@ -84,7 +84,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// What the last <see cref="RunFight"/> has to answer: each press that went or was refused in it, and each aim that came to nothing.
-    /// A press that waits has no answer yet.
+    /// A press that waits has no answer yet. Those of the one who keeps <see cref="Watch"/> are in <see cref="WatchAnswers"/>.
     /// </summary>
     /// <returns>The answers, each for the one who pressed, until the next run.</returns>
     public IReadOnlyList<(int PlayerId, PressAnswer Answer)> AnswersToTell() => answers;
@@ -294,9 +294,18 @@ public sealed partial class Cell
         }
 
         answers.Clear();
+        watchAnswers.Clear();
         foreach (var (playerId, press, why) in decided)
         {
-            answers.Add((playerId, new(press.Number, (byte)why, TurnsLeft(playerId, press.Ability, turn))));
+            var answer = new PressAnswer(press.Number, (byte)why, TurnsLeft(playerId, press.Ability, turn));
+            if (IsWatch(playerId))
+            {
+                watchAnswers.Add(answer);
+            }
+            else
+            {
+                answers.Add((playerId, answer));
+            }
         }
     }
 

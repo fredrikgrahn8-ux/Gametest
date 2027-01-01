@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Fights.Opponent;
 
 namespace Gametest.Rules.Fights;
 
@@ -65,7 +66,41 @@ public static class FightFile
             [FightAbility.CoveringFire] = Ability(said.Abilities.CoveringFire, "coveringFire"),
             [FightAbility.CoolingPulse] = Ability(said.Abilities.CoolingPulse, "coolingPulse"),
         },
+        Opponent = Opponent(said.Opponent.Post, said.Opponent.Grades.First),
     };
+
+    private static OpponentFigures Opponent(SaidPost post, SaidGrade first)
+    {
+        const string Post = "opponent.post";
+        const string First = "opponent.grades.first";
+        if (post.LowersBeyondMetres <= post.RaisesWithinMetres)
+        {
+            throw Refused(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Post}.lowersBeyondMetres is {post.LowersBeyondMetres}, and it is to be more than {Post}.raisesWithinMetres, which is {post.RaisesWithinMetres}"));
+        }
+
+        return new()
+        {
+            StandsTurns = Turns(post.StandsSeconds, $"{Post}.standsSeconds"),
+            SeesDegrees = Whole(post.SeesDegrees, 1, "degrees", $"{Post}.seesDegrees"),
+            LooksTurns = Turns(post.LooksSeconds, $"{Post}.looksSeconds"),
+            LooksAgainTurns = Turns(post.LooksAgainSeconds, $"{Post}.looksAgainSeconds"),
+            RaisesWithinCm = Centimetres(post.RaisesWithinMetres, $"{Post}.raisesWithinMetres"),
+            LowersBeyondCm = Centimetres(post.LowersBeyondMetres, $"{Post}.lowersBeyondMetres"),
+            KeepsWithinCm = Centimetres(post.KeepsWithinMetres, $"{Post}.keepsWithinMetres"),
+            SeesLateTurns = Turns(first.SeesLateSeconds, $"{First}.seesLateSeconds"),
+            WarnsTurns = Turns(first.WarnsSeconds, $"{First}.warnsSeconds"),
+            WarnsAtLeastTurns = Turns(first.WarnsAtLeastSeconds, $"{First}.warnsAtLeastSeconds"),
+            WarnsUntilCm = Centimetres(first.WarnsUntilMetres, $"{First}.warnsUntilMetres"),
+            WaitsTurns = Turns(first.WaitsSeconds, $"{First}.waitsSeconds"),
+            StandsBeforeAimTurns = Turns(first.StandsBeforeAimSeconds, $"{First}.standsBeforeAimSeconds"),
+            HeavyEveryTurns = Turns(first.HeavyEverySeconds, $"{First}.heavyEverySeconds"),
+            LooksForTurns = Turns(first.LooksForSeconds, $"{First}.looksForSeconds"),
+            GivesUpTurns = Turns(first.GivesUpSeconds, $"{First}.givesUpSeconds"),
+            QuietTurns = Turns(first.QuietSeconds, $"{First}.quietSeconds"),
+        };
+    }
 
     private static FightAbilityFigures Ability(SaidAbility said, string name)
     {
@@ -127,7 +162,7 @@ public static class FightFile
     // not the harm, or a weapon without it would go, heat and do nothing.
     private sealed record Said(
         decimal PauseSeconds, decimal BetweenRepliesSeconds, decimal PressKeptSeconds, decimal SuitPoints, decimal BodyPoints, decimal HarmVariesPercent,
-        SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidCover Cover, SaidAbilities Abilities);
+        SaidHeat Heat, SaidLock Lock, SaidStopped Stopped, SaidCover Cover, SaidAbilities Abilities, SaidOpponent Opponent);
 
     private sealed record SaidHeat(decimal CoolsPerSecond, decimal CostsFrom, decimal CostsPercentAtFull, decimal OverheatedFrom, decimal HeavyHarmPercentWhenOverheated);
 
@@ -144,4 +179,17 @@ public static class FightFile
     private sealed record SaidAbility(
         string Kind, decimal Harm, decimal Heat, decimal RecoverySeconds, decimal AimSeconds = 0, bool GoesWhenOverheated = false,
         decimal OnlyWalksSeconds = 0, decimal OnlyWalksRestSeconds = 0);
+
+    // How he keeps watch, and what sets one grade of him apart from another.
+    private sealed record SaidOpponent(SaidPost Post, SaidGrades Grades);
+
+    private sealed record SaidPost(
+        decimal StandsSeconds, decimal SeesDegrees, decimal LooksSeconds, decimal LooksAgainSeconds,
+        decimal RaisesWithinMetres, decimal LowersBeyondMetres, decimal KeepsWithinMetres);
+
+    private sealed record SaidGrades(SaidGrade First);
+
+    private sealed record SaidGrade(
+        decimal SeesLateSeconds, decimal WarnsSeconds, decimal WarnsAtLeastSeconds, decimal WarnsUntilMetres, decimal WaitsSeconds,
+        decimal StandsBeforeAimSeconds, decimal HeavyEverySeconds, decimal LooksForSeconds, decimal GivesUpSeconds, decimal QuietSeconds);
 }

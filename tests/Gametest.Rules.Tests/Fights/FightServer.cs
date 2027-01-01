@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Fights.Opponent;
+using Gametest.Logic.Places;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 
@@ -26,18 +29,21 @@ internal sealed class FightServer
     private readonly FightFigures? _figures;
     private readonly int _fellsAtMost; // tenths of a point: the most that one shot can do
     private readonly int[] _bytesTo; // by his number, of one turn
+    private readonly RoundWalkers? _walkers;
     private Neighbourhood? _grid;
 
     /// <summary>
     /// A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight. The
-    /// world is the preset's of that name.
+    /// world is the preset's of that name. The walkers are there besides, each with one of the crowd marked. With a round the one who keeps
+    /// watch walks it, whom the cell bears and steers itself.
     /// </summary>
-    public FightServer(FightCrowd crowd, FightFigures? fight = null, string world = "evening")
+    public FightServer(FightCrowd crowd, FightFigures? fight = null, string world = "evening", RoundWalkers? walkers = null, WatchRound? watched = null)
     {
         _crowd = crowd;
+        _walkers = walkers;
         _figures = fight;
         _fellsAtMost = fight is null ? 0 : (int)Math.Ceiling(fight.Abilities.Values.Max(a => a.HarmTenths) * (1 + (fight.HarmVariesPerMille / 1000.0)) * Math.Max(1, fight.OverHarmPerMille / 1000.0));
-        _bytesTo = new int[crowd.People.Keys.Max() + 1];
+        _bytesTo = new int[crowd.People.Keys.Max() + (walkers?.Ids.Count ?? 0) + 1];
         var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", $"{world}.json"));
         _cell = new Cell(Ground.SmallWorld)
         {
@@ -52,8 +58,10 @@ internal sealed class FightServer
             Outpost = preset.Outpost,
             BuoyLine = preset.BuoyLine,
             Distress = preset.Distress,
-            Trial = preset.Trial is { } trial ? new TrialWorld(trial, preset.PlaceFor) : null,
             Fight = fight is null ? null : new(fight, 0x9E37_79B9_7F4A_7C15, "{}"),
+            Watch = watched is null ? null : new(watched),
+            Trial = watched is not null ? new(new TrialRules(60, 100), _ => new WatchWorld(watched).FirstPost)
+                : preset.Trial is { } trial ? new TrialWorld(trial, preset.PlaceFor) : null,
         };
         _clock = WorldClock.Start(preset.Clock, 0);
         _cell.SetDay(_clock, 0);
@@ -71,6 +79,12 @@ internal sealed class FightServer
         {
             LookUp(id);
         }
+
+        foreach (var id in walkers?.Ids ?? [])
+        {
+            _cell.Join(id, walkers!.At(id), "test");
+            MarkForAWalker(id);
+        }
     }
 
     /// <summary>
@@ -79,6 +93,15 @@ internal sealed class FightServer
     /// and cannot be timed apart: to note who sees those that the shots are about. Nor what is heard of them. Both are in the whole turn.
     /// </summary>
     public TimeSpan FightTook { get; private set; }
+
+    /// <summary>How long the walkers' own part of the last turn took (<see cref="StepWalkers"/>), or that of the one who keeps watch (<see cref="SteerTheWatch"/>).</summary>
+    public TimeSpan WalkersTook { get; private set; }
+
+    /// <summary>The numbers that something was sent to in the last <see cref="Turn"/>.</summary>
+    public IReadOnlyList<int> SentTo => [.. Enumerable.Range(0, _bytesTo.Length).Where(id => _bytesTo[id] > 0)];
+
+    /// <summary>What the last tick made for the one who keeps watch.</summary>
+    public WorldState? WatchSees => _cell.WatchSees;
 
     /// <summary>How many bytes the shots of the last <see cref="Turn"/> took, seen and heard, of all that it sent.</summary>
     public long ShotBytes { get; private set; }
@@ -113,6 +136,44 @@ internal sealed class FightServer
 
     /// <summary>Takes his state of a turn, as his client sends it.</summary>
     public UpdateResult Step(uint turn, int id) => _cell.Update(id, new PlayerState(FightCrowd.ClientTurn(turn), _crowd.At(id)));
+
+    /// <summary>
+    /// The walkers go on. Of players it is their states, as their windows send them. Of those who keep watch it is what <c>Cell.Steer</c> does for
+    /// the one that a cell can have: what the last tick made is taken and looked at a little late, the mind is asked, and one state goes in.
+    /// What the mind says is not done, so that both kinds go the same way with the same ones marked, and only what they cost sets them apart.
+    /// </summary>
+    /// <returns>How many of the states were taken.</returns>
+    public int StepWalkers(uint turn)
+    {
+        var from = Stopwatch.GetTimestamp();
+        var taken = 0;
+        foreach (var id in _walkers!.Ids)
+        {
+            if (_walkers.KeepWatch)
+            {
+                _walkers.Think(turn, id, _cell.FighterOf(id)!);
+            }
+
+            taken += _cell.Update(id, PlayerState.Of(FightCrowd.ClientTurn(turn), _walkers.At(id), lamp: false, working: false, way: 0, strolls: true)) == UpdateResult.Updated ? 1 : 0;
+        }
+
+        WalkersTook = Stopwatch.GetElapsedTime(from);
+        return taken;
+    }
+
+    /// <summary>The one who keeps watch is seen to and does what he does in a turn, as the host has it done.</summary>
+    /// <returns>What he did.</returns>
+    public IReadOnlyList<WatchSaid> SteerTheWatch(uint turn)
+    {
+        var from = Stopwatch.GetTimestamp();
+        _cell.KeepWatch(turn, isMine: true);
+        _cell.Steer(turn);
+        WalkersTook = Stopwatch.GetElapsedTime(from);
+        return _cell.WatchToLog();
+    }
+
+    /// <summary>Whom he has marked.</summary>
+    public int? MarkedBy(int id) => _cell.FighterOf(id)?.Marked;
 
     /// <summary>How the server sees him move.</summary>
     public Movement MovementOf(int id) => _cell.MovementOf(id);
@@ -206,6 +267,11 @@ internal sealed class FightServer
         Array.Clear(_bytesTo);
         foreach (var (playerId, reliable, message) in toPlayers)
         {
+            if (IsAWatch(playerId))
+            {
+                continue;
+            }
+
             var payload = Codec.Encode(message);
             _ = Codec.EncodeEnvelope(new Envelope(playerId, reliable, payload, 1, 1));
             bytes += payload.Length;
@@ -251,7 +317,25 @@ internal sealed class FightServer
         {
             _cell.Mark(id, _cell.Turn);
         }
+
+        foreach (var id in _walkers?.Ids ?? [])
+        {
+            if (_cell.FighterOf(id)?.Marked is null)
+            {
+                MarkForAWalker(id);
+            }
+        }
     }
+
+    private void MarkForAWalker(int id)
+    {
+        if (_cell.Mark(id, _cell.Turn, _walkers!.MarksOf(id, _crowd)) is null)
+        {
+            throw new InvalidOperationException($"{id} does not perceive the one that it is to mark");
+        }
+    }
+
+    private bool IsAWatch(int id) => _cell.IsWatch(id) || (_walkers is { KeepWatch: true } && _walkers.Ids.Contains(id));
 
     private bool IsDown(int id) => _cell.LastSeenOf(id)!.Body == (byte)BodyState.Downed;
 
@@ -291,8 +375,15 @@ internal sealed class FightServer
 
         var from = Stopwatch.GetTimestamp();
         var ofShots = new Dictionary<int, int>();
+        var toWatches = new Dictionary<int, ShotsTold>();
         foreach (var (playerId, shots) in _cell.ShotsToTell())
         {
+            if (IsAWatch(playerId))
+            {
+                toWatches[playerId] = shots;
+                continue;
+            }
+
             toPlayers.Add((playerId, true, shots));
             ofShots[playerId] = Codec.Encode(shots).Length;
         }
@@ -307,6 +398,12 @@ internal sealed class FightServer
         var ticked = new HashSet<int>();
         foreach (var (playerId, full) in ticks)
         {
+            if (IsAWatch(playerId))
+            {
+                _walkers!.Sees(playerId, full, toWatches.GetValueOrDefault(playerId));
+                continue;
+            }
+
             ticked.Add(playerId);
             SightAsks += full.Others.Length;
             if (!_outboxes.TryGetValue(playerId, out var outbox))

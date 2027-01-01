@@ -5,8 +5,10 @@ using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Solids;
 using Godot;
 
 namespace Gametest.Client;
@@ -32,6 +34,7 @@ public partial class Match
     private readonly LineAhead lineAhead = new();
     private readonly SuitLine ownSuit = new();
     private readonly AimWarnings aimWarnings = new();
+    private readonly CoverWords coverWords = new();
     private Control oldLines = null!;
     private MatchScreen? screen;
     private bool oldScreen;
@@ -132,6 +135,7 @@ public partial class Match
             var was = sees;
             sees = SeesNow(now);
             sees = sees with { AimWarningStands = aimWarnings.Look(sees, isCovered: start?.IsSeen == false) };
+            sees = coverWords.Look(sees, markHeld.Target?.PlayerId ?? 0, SolidWorld.Of(sees.HasSilo, sees.HasOutpost, welcome?.Car ?? false), Ground.SmallWorld, DrawnAt);
             thingMark.Look(sees, (long)now);
             bagHand.Look(sees);
             if (besideOpen.HasTurned(sees))
@@ -165,6 +169,8 @@ public partial class Match
 
         KeyE(now);
     }
+
+    private (int XCm, int ZCm)? DrawnAt(int playerId) => NodeOf(playerId) is { } node ? (ground.WorldCm(node.Position.X), ground.WorldCm(node.Position.Z)) : null;
 
     // The last of a picture: the frames go where the marked player and the marked thing are seen, by the camera and the players as they then stand,
     // and what is said over one who lies there keeps clear of it. Asked for before them it would trail a picture behind.

@@ -59,6 +59,11 @@ public sealed class CoarseMap
 
     private CoarseMap(int[] heightsCm) => this.heightsCm = heightsCm;
 
+    /// <summary>Whether a place lies within the small world, its edges counted: there the ground can be asked about it, and nowhere else.</summary>
+    /// <param name="xCm">Its x, in centimetres.</param>
+    /// <param name="zCm">Its z, in centimetres.</param>
+    public static bool Reaches(int xCm, int zCm) => xCm is >= -HalfSizeCm and <= HalfSizeCm && zCm is >= -HalfSizeCm and <= HalfSizeCm;
+
     /// <summary>Bakes the coarse map from the planet's seed. The same seed always gives the same map.</summary>
     /// <param name="planet">The planet's base numbers.</param>
     /// <returns>The baked map.</returns>

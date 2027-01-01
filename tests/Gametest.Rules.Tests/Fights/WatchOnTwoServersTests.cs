@@ -75,6 +75,52 @@ public class WatchOnTwoServersTests
         Assert.Equal((1, Watch.Id, (byte)FightHeft.Hit), (told.Shooter, told.Target, told.Heft));
     }
 
+    // He in the east and a player in the west fire at each other. Each shot does its harm once, where the one it hits stands; and he knows from the
+    // shot alone who it is that he has been hit by, for that one was never warned.
+    [Fact]
+    public void HeFightsWhoStandsOnTheOtherServer()
+    {
+        var world = New((server, _) => server == East);
+        var watches = world.Acts;
+        var (pressed, said) = (new List<uint>(), new List<WatchSaid>());
+        world.Acts = server =>
+        {
+            watches!(server);
+            if (server == East)
+            {
+                world[East].Steer(world.Turn);
+                said.AddRange(world[East].WatchToLog());
+                pressed.AddRange(world[East].WatchToLog().Where(s => s.Did == WatchDid.Presses).Select(_ => world.Turn));
+            }
+            else if (world.Turn > TwoServers.Start + 20)
+            {
+                world[West].Mark(1, world.Turn, Watch.Id);
+                if (world.Turn % 25 == 0)
+                {
+                    world[West].Press(1, Burst, 1, world.Turn);
+                }
+            }
+        };
+        world.Run(200);
+
+        Assert.Empty(world.Fell);
+        Assert.True(pressed.Count >= 3);
+        Assert.Contains(said, s => s is { Did: WatchDid.Fights, Whom: 1 });
+        Assert.DoesNotContain(said, s => s.Did == WatchDid.Refused);
+        Assert.DoesNotContain(world.Answers, a => a.Player == Watch.Id);
+        foreach (var (who, at, server) in new[] { (Watch.Id, 1, West), (1, Watch.Id, East) })
+        {
+            var fired = world.Told.Select(t => t.Shot).Where(s => s.Who == who && s.At == at).ToList();
+            var felt = world.Felt.Where(f => f.Shot.Who == who).ToList();
+            Assert.True(fired.Count >= 3);
+            Assert.Equal(fired.SkipLast(1), felt.Select(f => f.Shot).Take(fired.Count - 1));
+            Assert.Equal(felt.Count, felt.Distinct().Count());
+            Assert.All(felt, f => Assert.Equal(server, f.Server));
+            var he = world[server].FighterOf(at)!;
+            Assert.Equal(felt.Sum(f => f.Shot.HarmTenths), Ours.SuitTenths + Ours.BodyTenths - he.SuitTenths - he.BodyTenths);
+        }
+    }
+
     // The new map comes to one server two turns before the other. The new owner has it first, and both have him; or the old one has, and
     // for a while nobody does.
     [Theory]
@@ -83,7 +129,8 @@ public class WatchOnTwoServersTests
     public void WithOneInEachForATurnHeIsSeenOnce(bool newOwnerFirst)
     {
         const uint At = TwoServers.Start + 21;
-        var world = New((server, turn) => server == West ? turn >= (newOwnerFirst ? At : At + 2) : turn < (newOwnerFirst ? At + 2 : At));
+        var left = new List<(uint Turn, int PlayerId, PlayerLeft Message)>();
+        var world = New((server, turn) => server == West ? turn >= (newOwnerFirst ? At : At + 2) : turn < (newOwnerFirst ? At + 2 : At), left: left);
         world.Run(12);
 
         // He stands a little off his post, so that the one who is born is known from him.
@@ -104,13 +151,20 @@ public class WatchOnTwoServersTests
         Assert.Equal(West, world.ServerOf(Watch.Id));
         Assert.Equal(Post, Assert.Single(SeenBy(world, 1)).State);
         Assert.Equal(Post, Assert.Single(SeenBy(world, 2)).State);
+
+        // Those with him who is born and with him who is let go are each told once, also when he has not been seen for a while: nobody is to
+        // see him glide to his post.
+        var (inTheWest, inTheEast) = newOwnerFirst ? (At, At + 2) : (At + 2, At);
+        Assert.Equal([(TwoServers.Start + 1, 2), (inTheWest, 1), (inTheEast, 2)], left.OrderBy(l => (l.Turn > TwoServers.Start + 1, l.PlayerId)).Select(l => (l.Turn, l.PlayerId)));
+        Assert.All(left, l => Assert.Equal(new PlayerLeft(Watch.Id), l.Message));
     }
 
     [Fact]
     public void ADeadServersWatchIsBornInTheOther()
     {
         var isDead = false;
-        var world = New((server, _) => server == (isDead ? West : East));
+        var left = new List<(uint Turn, int PlayerId, PlayerLeft Message)>();
+        var world = New((server, _) => server == (isDead ? West : East), left: left);
         world[West].Join(3, InTheWest with { ZCm = InTheWest.ZCm + 3_000 }, "abc", 3);
         world.Run(12);
         Assert.Equal(Watch.Id, world[West].Mark(1, world.Turn));
@@ -131,12 +185,15 @@ public class WatchOnTwoServersTests
             Assert.Equal((Post, false), SeenBy(world, 1).Select(o => (o.State, o.Marked)).Single());
             Assert.Equal((Post, false), SeenBy(world, 3).Select(o => (o.State, o.Marked)).Single());
         }
+
+        Assert.Equal([(TwoServers.Start + 1, 2), (TwoServers.Start + 46, 1), (TwoServers.Start + 46, 3)], left.Select(l => (l.Turn, l.PlayerId)));
     }
 
     private static Other[] SeenBy(TwoServers world, int player) => [.. world.StateOf(player).Others.Where(o => o.PlayerId == Watch.Id)];
 
     // Player 1 in the west and player 2 in the east, and he with the server whose map says that his first post is its own.
-    private static TwoServers New(Func<int, uint, bool> isHis, bool walks = false)
+    // What the players are told at his births and when he is let go is kept in the list.
+    private static TwoServers New(Func<int, uint, bool> isHis, bool walks = false, List<(uint Turn, int PlayerId, PlayerLeft Message)>? left = null)
     {
         var world = new TwoServers(
             Ours,
@@ -145,7 +202,11 @@ public class WatchOnTwoServersTests
         {
             Walks = walks,
         };
-        world.Acts = server => world[server].KeepWatch(world.Turn, isHis(server, world.Turn));
+        world.Acts = server =>
+        {
+            var told = world[server].KeepWatch(world.Turn, isHis(server, world.Turn));
+            left?.AddRange(told.Select(t => (world.Turn, t.PlayerId, t.Message)));
+        };
         world[West].Join(1, InTheWest, "abc", 1);
         world[East].Join(2, InTheEast, "abc", 2);
         return world;

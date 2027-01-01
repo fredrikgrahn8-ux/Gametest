@@ -169,6 +169,7 @@ internal sealed class TwoServers
         }
 
         sentOn.RemoveAll(s => s.Server == server && s.Comes <= Turn);
+        var went = new List<FightShot>();
         foreach (var e in cell.RunFight(Turn))
         {
             if (e.Kind == FightEventKind.Fell)
@@ -177,12 +178,18 @@ internal sealed class TwoServers
             }
             else if (e is { Kind: FightEventKind.Went, At: { } at })
             {
-                var shot = new FightShot(e.Who, e.Number, e.Turn, at, e.HarmTenths, (byte)e.Ability!, (byte)e.Heft);
-                Told.Add((server, shot));
-                if (Has(server, at) && e.HarmTenths > 0)
-                {
-                    OwnTargets.Add(shot);
-                }
+                went.Add(new FightShot(e.Who, e.Number, e.Turn, at, e.HarmTenths, (byte)e.Ability!, (byte)e.Heft));
+            }
+        }
+
+        // What took of it is what the server says itself to the other: 0 where the other is not near enough to be told, so where things stand all are to be near (AllAreNear).
+        var sends = cell.ShotsFor(other);
+        foreach (var shot in went.Select(w => w with { By = sends.FirstOrDefault(s => (s.Who, s.Number, s.Turn) == (w.Who, w.Number, w.Turn)).By }))
+        {
+            Told.Add((server, shot));
+            if (Has(server, shot.At) && shot.HarmTenths > 0)
+            {
+                OwnTargets.Add(shot);
             }
         }
 

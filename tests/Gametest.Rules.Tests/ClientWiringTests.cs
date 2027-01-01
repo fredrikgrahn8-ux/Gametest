@@ -588,6 +588,23 @@ public partial class ClientWiringTests
         Assert.DoesNotContain("car", under.Replace("welcome?.Car", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
+    // In a world with a fight a player is asked about as the server asks, with its own figures, with all that is solid to it and with nothing that is only drawn. All else is asked about as
+    // in every world. Which of the two it is is Pointing's to say.
+    [Fact]
+    public void InAFightAPlayerIsPointedAtByTheServersRule()
+    {
+        var under = InMouse("private Pointed IsUnder(Vector2 at)");
+        InOrder(
+            under,
+            [
+                "return Pointing.CharacterSees(box.What, fight?.Figures.Reach, ByTheRule, AsElsewhere);",
+                "bool AsElsewhere()", "return Pointing.IsInSight(solids, Ground.SmallWorld, stands, ", "&& Pointing.IsSeenFrom(",
+                "bool ByTheRule(CoverReach reach) => Pointing.IsInSight(", "SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false)",
+                "Ground.SmallWorld, stands, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z)), reach);",
+            ]);
+        Assert.Equal(2, under.Split("IsSeenFrom").Length);
+    }
+
     [Fact]
     public void NobodyWalksInAWorldThatIsGone()
     {
@@ -1264,16 +1281,27 @@ public partial class ClientWiringTests
         Assert.Contains("alone = GetNode<Button>(\"%Alone\");", menu, StringComparison.Ordinal);
         Assert.Contains("alone.Pressed += OnAlonePressed;", menu, StringComparison.Ordinal);
         Assert.Contains("start.Pressed += OnStartPressed;", menu, StringComparison.Ordinal);
+        Assert.All(["alone.Pressed", "start.Pressed"], one => Assert.Equal(2, menu.Split(one).Length));
 
         // Lit when the other is, and never otherwise.
-        Assert.Equal(menu.Split("start.Disabled = true;").Length, menu.Split("alone.Disabled = true;").Length);
+        var ready = Whole("public override void _Ready(");
+        Assert.All(["alone.Disabled = true;", "start.Disabled = true;"], off => Assert.Equal((2, 2), (ready.Split(off).Length, menu.Split(off).Length)));
         Assert.Contains("alone.Disabled = false;", Whole("private void Show("), StringComparison.Ordinal);
         Assert.Equal(2, menu.Split("alone.Disabled = false;").Length);
 
-        var pressed = Whole("private void OnAlonePressed(");
-        Assert.Contains("if (found is null)", pressed, StringComparison.Ordinal);
-        Assert.Contains("Swap(this, NewMatch(found, smokeRun: false, slot: null));", pressed, StringComparison.Ordinal);
-        Assert.All(["TestMatch", "HandoffPorts", "WatchSecondWindow", "handoffPort"], w => Assert.DoesNotContain(w, pressed, StringComparison.Ordinal));
+        // This and nothing more: neither a second window nor a second match.
+        Assert.Equal(
+            """
+            private void OnAlonePressed()
+                {
+                    if (found is null)
+                    {
+                        return;
+                    }
+
+                    Swap(this, NewMatch(found, smokeRun: false, slot: null));
+            """.ReplaceLineEndings("\n"),
+            Whole("private void OnAlonePressed("));
 
         Assert.Contains("TestMatch.StartSecondWindow(", Whole("private void OnStartPressed("), StringComparison.Ordinal);
         var focus = Whole("private void FocusFirstButton(");

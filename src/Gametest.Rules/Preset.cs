@@ -3,6 +3,7 @@ using Gametest.Logic;
 using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -69,6 +70,15 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// </summary>
     public bool Fight { get; init; }
 
+    /// <summary>
+    /// Who keeps watch at the car and is met there by those who play: "first" for the first grade, null for nobody; the preset's
+    /// "opponent". Needs the car, the fight and the trial, and stands beside neither the silo, the outpost nor the distress signal.
+    /// </summary>
+    public string? Opponent { get; init; }
+
+    /// <summary>What the cells go by for the <see cref="Opponent"/>: the round about the car; null when there is none.</summary>
+    public WatchWorld? Watch => Opponent is null ? null : new(Gametest.Logic.Places.TheCar.Watch);
+
     /// <summary>The ore each player who joins is handed out of the silo, for a trial of one step; the preset's "startOre", 0 without. Needs the silo.</summary>
     public int StartOre { get; init; }
 
@@ -114,6 +124,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has both a border and a corner; it can have only one.");
         }
 
+        CheckOpponent(file);
         if (file.Repair && !file.Silo)
         {
             throw new InvalidDataException("The preset has the repair but no silo; the repair needs the silo.");
@@ -181,6 +192,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             HandToHand = file.HandToHand,
             Trial = file.Trial?.ToRules(),
             Fight = file.Fight,
+            Opponent = file.Opponent,
             Clothes = [.. (file.Clothes ?? []).Select(ParseSuit)],
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
@@ -209,6 +221,14 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     }
 
     /// <summary>
+    /// Where the one at a place starts, and stands up after a fall where one practises: the <see cref="Opponent"/>, whose number no player's
+    /// place has, at his first post and looking out from the car, and everybody else as <see cref="PlaceFor"/> says.
+    /// </summary>
+    /// <param name="joinIndex">The place's number, counted from 0.</param>
+    /// <returns>The place, and which way one looks there.</returns>
+    public State StartOf(int joinIndex) => Watch is { } watch && joinIndex == Fights.Watch.Place - 1 ? watch.FirstPost : PlaceFor(joinIndex);
+
+    /// <summary>
     /// The helmet of the player at place <paramref name="joinIndex"/>, counted from 0: the place's own, and simple for a
     /// player past the last place, as for a place without one.
     /// </summary>
@@ -226,7 +246,34 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool Fight, bool HandToHand, int SiloSteps, List<string>? Clothes);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair, bool Outpost, int StartOre, bool BuoyLine, bool Distress, bool LogOut, bool Car, TrialFile? Trial, bool Fight, bool HandToHand, int SiloSteps, List<string>? Clothes, string? Opponent);
+
+    // The preset's "opponent": "first", in lower case; any other word is refused. He is a member of a cell like any player, so where the rules of
+    // a place would have him work, be called out or be carried home, he is not let in.
+    private static void CheckOpponent(PresetFile file)
+    {
+        if (file.Opponent is null)
+        {
+            return;
+        }
+
+        if (file.Opponent != "first")
+        {
+            throw new InvalidDataException($"The preset has the opponent \"{file.Opponent}\"; it can be first.");
+        }
+
+        var missing = !file.Car ? "the car" : !file.Fight ? "the fight" : file.Trial is null ? "the trial" : null;
+        if (missing is not null)
+        {
+            throw new InvalidDataException($"The preset has an opponent and not {missing}: he walks round the car, fights by the fight's figures, and stands up as the trial says.");
+        }
+
+        var beside = file.Silo ? "the silo" : file.Distress ? "the distress signal" : file.Outpost ? "the outpost" : null;
+        if (beside is not null)
+        {
+            throw new InvalidDataException($"The preset has an opponent and {beside}; its rules would take him for a player.");
+        }
+    }
 
     // One of the preset's "clothes", in lower case; a suit that nobody has made is refused.
     private static string ParseSuit(string suit) => Wardrobe.Words.Contains(suit)

@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -235,6 +236,10 @@ public static partial class GuiWords
     public static string SuitWhy(SuitNow suit, bool inFight = false) => suit switch
     {
         { Body: BodyState.Downed } => "You cannot move or work.",
+
+        // After what is said of the cover "it" would be the cover.
+        { Suit: <= 0, Cover: not Covered.Open } when inFight => CoverWhy(suit.Cover, isYours: true) + " The suit is spent. The body takes the hits.",
+        { Cover: not Covered.Open } when inFight => CoverWhy(suit.Cover, isYours: true) + " The suit takes the hits, then the body does.",
         { Suit: <= 0 } when inFight => "It is spent. The body takes the hits.",
         _ when inFight => "It takes the hits. When it is spent, the body takes them.",
         { Body: BodyState.Damaged } => "One more hit and you are down.",

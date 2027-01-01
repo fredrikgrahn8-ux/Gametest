@@ -61,6 +61,14 @@ how | It needs more room in your backpack. [B] make room.
 how | It runs while you hold [E]. Let go, and it waits.
 how | It runs: this window works on for you.
 how | It stops the countdown in their lock. Then they carry it, not you.
+still "good cover" | It takes most of what is fired at him. Your aim at Player #. This is the share of full damage, not the chance to hit.
+still "good cover" | It takes most of what is fired at him. Your aim at the salvager. This is the share of full damage, not the chance to hit.
+still "good cover" | It takes most of what is fired at you. The suit is spent. The body takes the hits.
+still "good cover" | It takes most of what is fired at you. The suit takes the hits, then the body does.
+still "thin cover" | It takes some of what is fired at him. Your aim at Player #. This is the share of full damage, not the chance to hit.
+still "thin cover" | It takes some of what is fired at him. Your aim at the salvager. This is the share of full damage, not the chance to hit.
+still "thin cover" | It takes some of what is fired at you. The suit is spent. The body takes the hits.
+still "thin cover" | It takes some of what is fired at you. The suit takes the hits, then the body does.
 how | It takes the hits. When it is spent, the body takes them.
 how | It takes the hits. When it is spent, two more take you down.
 how | It waits until someone works there again.
@@ -92,6 +100,10 @@ how | Mouse: point, or drag to move. You can only use what you carry.
 gone "the price stands in its place" | No breaching tool. If you let go, your comrade can start it over.
 gone "the price comes first where there is no room for both: breaks it, weaker" | No breaching tool. You can let go: the work waits.
 how | No shot reaches farther than # m: get away.
+still "hidden" | Nothing gets there, and nothing comes from there. Your aim at Player #. This is the share of full damage, not the chance to hit.
+still "hidden" | Nothing gets there, and nothing comes from there. Your aim at the salvager. This is the share of full damage, not the chance to hit.
+still "hidden" | Nothing gets to you, and nothing comes from you. The suit is spent. The body takes the hits.
+still "hidden" | Nothing gets to you, and nothing comes from you. The suit takes the hits, then the body does.
 still "one more hit" | One more hit and you are down.
 how | One person does this. Then you do different steps at once: one the lock, one the ore tank.
 how | One person does this. Then you lift together.

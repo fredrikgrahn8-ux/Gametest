@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Rules.Camera;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Solids;
@@ -348,15 +349,25 @@ public partial class Match
 
         float Free(System.Numerics.Vector3 one, System.Numerics.Vector3 other) => Math.Min((float)walls(one, other), outpost.View.Free(one, other));
 
-        // As the server judges it, and past the ground and the walls as they are drawn: the camera is high behind the character, and sees over what hides from it.
-        // To the server the silo is solid down to the ground. Whoever it tells of all the same is seen between the legs, and there what is drawn alone is asked.
+        // The camera is high behind the character, and sees over what hides from it. So in a world with a fight a player is judged as the server judges there, by the one rule and all that is
+        // solid to it, and by nothing that is only drawn: at a corner the rule lets him be seen though a wall is drawn between the eyes and him.
+        // All else is judged past the ground and the walls as they are drawn, too, and by the server's lines.
         bool CharacterSees(PointedBox box)
         {
-            var solids = SolidWorld.Of((welcome?.Silo ?? false) && !(silo.HasLegs && box.What.Kind == PointedKind.Player), welcome?.Outpost ?? false, welcome?.Car ?? false);
             var stands = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-            var eyes = OwnFeet() + ((LiesThere ? LyingEyesMetres : EyesMetres) * Vector3.Up);
-            return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z))))
-                && Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);
+            return Pointing.CharacterSees(box.What, fight?.Figures.Reach, ByTheRule, AsElsewhere);
+
+            // To the server the silo is solid down to the ground. Whoever it tells of all the same is seen between the legs, and there what is drawn alone is asked.
+            bool AsElsewhere()
+            {
+                var solids = SolidWorld.Of((welcome?.Silo ?? false) && !(silo.HasLegs && box.What.Kind == PointedKind.Player), welcome?.Outpost ?? false, welcome?.Car ?? false);
+                var eyes = OwnFeet() + ((LiesThere ? LyingEyesMetres : EyesMetres) * Vector3.Up);
+                return Pointing.IsInSight(solids, Ground.SmallWorld, stands, Pointing.SeenAt(box.What, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z))))
+                    && Pointing.IsSeenFrom(Plain(eyes), box.What, boxes, GroundAt, Free);
+            }
+
+            bool ByTheRule(CoverReach reach) => Pointing.IsInSight(
+                SolidWorld.Of(welcome?.Silo ?? false, welcome?.Outpost ?? false, welcome?.Car ?? false), Ground.SmallWorld, stands, (ground.WorldCm(box.Foot.X), ground.WorldCm(box.Foot.Z)), reach);
         }
     }
 

@@ -2,6 +2,7 @@ using Gametest.Client.Audio;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
@@ -108,6 +109,18 @@ public partial class Match
         var now = (long)Time.GetTicksMsec();
         seen = seen with { Aims = [.. SoundAims(xCm, zCm, now)] };
         return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);
+    }
+
+    // Where the thing is struck, from the own place. What ends in the ground, or in what the window has not been told of, is not heard.
+    private SoundPlace? StruckNow(ShotSeenNow shot, TakenBy taken)
+    {
+        if (own is null || taken.Stood.Thing < 0 || NodeOf(shot.Shooter)?.MuzzleNow is not { } muzzle || NodeOf(shot.Target)?.ChestNow is not { } chest)
+        {
+            return null;
+        }
+
+        var ((xCm, zCm), at) = (WorldCmOf(own.Position), WorldCmOf(EndsNow(taken, muzzle, chest).At));
+        return SoundPlaceOf(at.XCm, at.ZCm, xCm, zCm);
     }
 
     // For as long as the window is told anything: the own aim as the keys have it, and another's as it is seen.

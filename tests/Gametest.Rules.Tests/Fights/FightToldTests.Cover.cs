@@ -98,6 +98,36 @@ public partial class FightToldTests
         Assert.Empty(world.HeardBy);
     }
 
+    // The two walk behind half of the car, each on his side of it and on his server, and one on each server stands where he sees both. From either side, whichever server goes first.
+    [Theory]
+    [InlineData(West, West)]
+    [InlineData(West, East)]
+    [InlineData(East, West)]
+    [InlineData(East, East)]
+    public void WhatIsHiddenIsToldAlikeOnBothSides(int shootersSide, int first)
+    {
+        var half = Middle("K1");
+        var world = new TwoServers(Ours, () => new Cell { Fight = World(Ours), Car = true }) { AllAreNear = true, Order = [first, 3 - first] };
+        world[shootersSide].Join(One, By(half, -1_000, 1_000), "abc");
+        world[3 - shootersSide].Join(Two, By(half, 1_000, 1_000), "abc");
+        world[West].Join(Three, By(half, 0, -1_000), "abc");
+        world[East].Join(Four, By(half, 80, -1_000), "abc");
+        world.Run(Seen);
+        Assert.Equal(Two, world[shootersSide].Mark(One, world.Turn, Two));
+        world.Run(10);
+        world[shootersSide].Update(One, new PlayerState(1, By(half, -1_000, 0)));
+        world[3 - shootersSide].Update(Two, new PlayerState(1, By(half, 1_000, 0)));
+        world.Run(5);
+
+        world[shootersSide].Press(One, Burst, 1, world.Turn + 1);
+        world.Run(8);
+        Assert.Equal(0, Assert.Single(world.Told).Shot.HarmTenths);
+        Assert.Equal(
+            [(One, One, Two, None, Hidden), (Three, One, Two, None, Hidden), (Four, One, Two, None, Hidden)],
+            world.SeenBy.OrderBy(s => s.Player).Select(s => (s.Player, s.Shot.Shooter, s.Shot.Target, s.Shot.Heft, s.Shot.By)));
+        Assert.Equal([Two], world.HeardBy.Select(h => h.Player));
+    }
+
     // The word of the target's server comes a turn after the shot, or never. Until then no other neighbour is told what took of it either.
     [Theory]
     [InlineData(true, 1)]
@@ -191,7 +221,8 @@ public partial class FightToldTests
         Assert.All(cell.ShotsFor(2).Where(s => s.Number == 2), s => Assert.Equal((None, 0), (s.Heft, s.By)));
     }
 
-    // He who fired it, or he who stands beside him, goes over the line while it is told: he is told it once, and all of it.
+    // He who fired it, or he who stands beside one of the two, goes over the line while it is told: he is told it once, and all of it: both of
+    // them, what it did and what took of it. That holds too when the messages between the servers are late.
     [Theory]
     [InlineData(One, 1)]
     [InlineData(One, 2)]
@@ -212,8 +243,7 @@ public partial class FightToldTests
             world.Run(12);
             Assert.Single(world.HandOvers);
             var told = Assert.Single(world.SeenBy, s => s.Player == who);
-            Assert.Equal((isLate, Two, Hit, told.Shot.Shooter == 0 ? (byte)0 : Solid), (isLate, told.Shot.Target, told.Shot.Heft, told.Shot.By));
-            Assert.True(told.Shot.Shooter == One || who != One, $"{told}");
+            Assert.Equal((isLate, One, Two, Hit, Solid), (isLate, told.Shot.Shooter, told.Shot.Target, told.Shot.Heft, told.Shot.By));
         }
     }
 

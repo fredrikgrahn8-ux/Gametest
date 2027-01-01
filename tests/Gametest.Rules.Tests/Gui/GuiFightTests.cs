@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Fights;
@@ -1067,7 +1068,123 @@ public class GuiFightTests
         Assert.Equal("It is spent. Two more hits take you down.", GuiWords.SuitWhy(new(0, BodyState.Healthy)));
         Assert.Equal("Hit: -8", PerceptionText.HitLine(8));
         Assert.True(GuiMatch.StateOf(Sees(new(Ours))).InFight);
-        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit", "in a fight, someone begins to aim", "in a fight, they still aim", "in a fight, someone takes aim", "in a fight, someone takes aim, and nobody is marked", "in a fight, you can only walk", "in a fight, an aim that was refused", "in a fight, the salvager has raised the weapon", "in a fight, refused at work"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
+        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit", "in a fight, someone begins to aim", "in a fight, they still aim", "in a fight, someone takes aim", "in a fight, someone takes aim, and nobody is marked", "in a fight, you can only walk", "in a fight, an aim that was refused", "in a fight, the salvager has raised the weapon", "in a fight, he is behind something thin", "in a fight, both have good cover", "in a fight, he is hidden", "in a fight, both in cover, and you can only walk", "in a fight, refused at work"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
+    }
+
+    private static readonly ClientSees Behind = Sees(new(Ours));
+
+    [Theory]
+    [InlineData(Covered.Open)]
+    [InlineData(Covered.Thin, "thin cover")]
+    [InlineData(Covered.Solid, "good cover")]
+    [InlineData(Covered.Hidden, "hidden")]
+    public void ByTheMarkedOneItSaysWhatHeIsBehind(Covered cover, params string[] facts)
+    {
+        foreach (var items in EveryWay(GuiMatch.StateOf(Behind with { TargetCover = cover })))
+        {
+            var target = Assert.Single(items, i => i.Kind == GuiKind.Target);
+            Assert.Equal("72 %", target.Title);
+            Assert.Equal(facts, target.Facts);
+            Assert.Empty(items.First(i => i.Kind == GuiKind.Self).Facts);
+        }
+    }
+
+    [Theory]
+    [InlineData(Covered.Open)]
+    [InlineData(Covered.Thin, "thin cover")]
+    [InlineData(Covered.Solid, "good cover")]
+    [InlineData(Covered.Hidden, "hidden")]
+    public void OnTheOwnLineItSaysWhatIAmBehind(Covered cover, params string[] facts)
+    {
+        (SuitNow Suit, string Title, string[] First)[] suits =
+        [
+            (Whole, "Suit 100 %", []), (new(40, BodyState.Healthy), "Suit 40 %", []), (new(0, BodyState.Damaged), "Suit 0 %", ["damaged"]),
+            (new(42, BodyState.Healthy) { OnlyWalks = true }, "Suit 42 %", ["you can only walk"]),
+        ];
+        foreach (var (suit, title, first) in suits)
+        {
+            foreach (var items in EveryWay(GuiMatch.StateOf(Behind with { Suit = suit, OwnCover = cover })))
+            {
+                var self = items.First(i => i.Kind == GuiKind.Self);
+                Assert.Equal(title, self.Title);
+                Assert.Equal([.. first, .. facts], self.Facts);
+                Assert.Empty(Assert.Single(items, i => i.Kind == GuiKind.Target).Facts);
+            }
+        }
+    }
+
+    // A line has two facts at most. The cover waits then, with its sentence, for the seconds that the walk lasts.
+    [Fact]
+    public void WhoIsDamagedAndCanOnlyWalkIsToldNoCover()
+    {
+        var sees = Behind with { Suit = new(0, BodyState.Damaged) { OnlyWalks = true } };
+        foreach (var (without, with) in EveryWay(GuiMatch.StateOf(sees)).Zip(EveryWay(GuiMatch.StateOf(sees with { OwnCover = Covered.Solid }))))
+        {
+            Assert.Equal(["damaged", "you can only walk"], with.First(i => i.Kind == GuiKind.Self).Facts);
+            Assert.Equal(All(without), All(with));
+        }
+    }
+
+    // Marked, aimed at, held to the walk, and both in cover: there are the things that there were.
+    [Fact]
+    public void ItIsNoFourthThing()
+    {
+        foreach (var sees in new[] { Duel(true), Duel(false), Duel(true) with { TargetId = 0 } })
+        {
+            var before = sees with { Suit = new SuitNow(42, BodyState.Healthy) { OnlyWalks = true } };
+            var after = before with { TargetCover = Covered.Thin, OwnCover = Covered.Hidden };
+            foreach (var (one, other) in EveryWay(GuiMatch.StateOf(before)).Zip(EveryWay(GuiMatch.StateOf(after))))
+            {
+                Assert.Equal(one.Select(i => (i.Kind, i.Title)), other.Select(i => (i.Kind, i.Title)));
+            }
+
+            Assert.All(EveryWay(GuiMatch.StateOf(after)).SkipLast(1), items => Assert.InRange(GuiNow.Things(items), 1, GuiNow.ThingsAtMost));
+        }
+    }
+
+    [Fact]
+    public void OutsideAFightNothingIsSaidOfCover()
+    {
+        var sees = Duel(true, 74) with { Fight = null };
+        var (before, after) = (GuiMatch.StateOf(sees), GuiMatch.StateOf(sees with { TargetCover = Covered.Thin, OwnCover = Covered.Solid }));
+        Assert.Equal((Covered.Open, Covered.Open), (after.Target!.Cover, after.Suit!.Cover));
+
+        // Nor by a screen that is told of it all the same.
+        after = after with { Target = after.Target with { Cover = Covered.Thin }, Suit = after.Suit with { Cover = Covered.Solid } };
+        Assert.All(EveryWay(before).Zip(EveryWay(after)), w => Assert.Equal(All(w.First), All(w.Second)));
+    }
+
+    // With Alt, and before it is known, in its own words before those of the lock and of the suit. It is no chance and no number.
+    [Theory]
+    [InlineData(Covered.Thin, "It takes some of what is fired at him.", "It takes some of what is fired at you.")]
+    [InlineData(Covered.Solid, "It takes most of what is fired at him.", "It takes most of what is fired at you.")]
+    [InlineData(Covered.Hidden, "Nothing gets there, and nothing comes from there.", "Nothing gets to you, and nothing comes from you.")]
+    public void AltSaysWhy(Covered cover, string ofHim, string ofYou)
+    {
+        var items = Shown(Behind with { TargetCover = cover, OwnCover = cover }, more: true);
+        Assert.Equal(ofHim + " Your aim at Player 2. This is the share of full damage, not the chance to hit.", items.Single(i => i.Kind == GuiKind.Target).Why);
+        Assert.Equal(ofYou + " The suit takes the hits, then the body does.", items.First(i => i.Kind == GuiKind.Self).Why);
+        Assert.Equal(ofYou + " The suit is spent. The body takes the hits.", GuiWords.SuitWhy(new(0, BodyState.Healthy) { Cover = cover }, inFight: true));
+
+        // The two sentences together are no more than one who is new is given to read, also with all that the own line can say.
+        foreach (var suit in new SuitNow[] { Whole, new(42, BodyState.Healthy) { OnlyWalks = true }, new(0, BodyState.Damaged) })
+        {
+            Assert.All(Shown(Behind with { TargetCover = cover, OwnCover = cover, Suit = suit }), i => Assert.InRange(i.Words, 0, GuiNow.CardWordsNewAtMost));
+        }
+
+        // Once it is known the word stands alone.
+        var known = GuiMatch.StateOf(Behind with { TargetCover = cover, OwnCover = cover });
+        Assert.All(GuiNow.Of(known, GuiNow.LearnedOf(known), false), i => Assert.Null(i.Why));
+    }
+
+    // Wiring: it is asked anew each time the screen is, of whoever is marked, in the picture or not, and where the others are drawn. Nobody else in the window reckons it.
+    [Fact]
+    public void TheMatchAsksWhatStandsBetween()
+    {
+        var gui = Client("MatchGui.cs");
+        Assert.Contains("\n            sees = coverWords.Look(sees, markHeld.Target?.PlayerId ?? 0, SolidWorld.Of(sees.HasSilo, sees.HasOutpost, welcome?.Car ?? false), Ground.SmallWorld, DrawnAt);\n", gui, StringComparison.Ordinal);
+        Assert.Contains("private (int XCm, int ZCm)? DrawnAt(int playerId) => NodeOf(playerId) is { } node ? (ground.WorldCm(node.Position.X), ground.WorldCm(node.Position.Z)) : null;", gui, StringComparison.Ordinal);
+        Assert.Contains("\n    private readonly CoverWords coverWords = new();\n", gui, StringComparison.Ordinal);
     }
 
     private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");

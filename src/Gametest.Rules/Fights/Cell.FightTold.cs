@@ -36,9 +36,9 @@ public sealed partial class Cell
     /// <summary>
     /// What each member is told of the shots it sees fired, or sees hit, after the <see cref="Tick"/> of a turn; to be sent reliably. A
     /// shot from this server at one who stands here is told in the turn it is fired in, and one that has to do with another server at
-    /// most two turns later, as long as the copies arrive.
+    /// most two turns later, as long as the copies arrive. What the one who keeps <see cref="Watch"/> is told is in <see cref="WatchIsTold"/>.
     /// </summary>
-    /// <returns>A message for each member that is told of any, until the next <see cref="RunFight"/>.</returns>
+    /// <returns>A message for each other member that is told of any, until the next <see cref="RunFight"/>.</returns>
     public IReadOnlyList<(int PlayerId, ShotsTold Message)> ShotsToTell()
     {
         if (shotsToTell.Count == 0 && shotsBrought.Count == 0)
@@ -46,43 +46,50 @@ public sealed partial class Cell
             return [];
         }
 
-        (ToldShot Shot, ShotKey Key, int Who, int At)[] shots = [.. shotsToTell.Select(ToTell)];
+        ShotToTell[] shots = [.. shotsToTell.Select(ToTell)];
         var messages = new List<(int, ShotsTold)>(members.Count);
         var told = new List<ToldShot>(shots.Length);
         foreach (var (playerId, member) in members)
         {
-            told.Clear();
-            foreach (var (shot, key, who, at) in shots)
+            if (!IsWatch(playerId) && AllToldTo(playerId, member, shots, told) is { } message)
             {
-                if (!member.Brought(key) && ToldTo(playerId, member, shot, who, at) is { } one)
-                {
-                    told.Add(one);
-                }
-            }
-
-            foreach (var brought in member.BroughtToTell)
-            {
-                var (shot, _, who, at) = ToTell(brought);
-                if (ToldTo(playerId, member, shot, who, at) is { } one)
-                {
-                    told.Add(one);
-                }
-            }
-
-            if (told.Count > 0)
-            {
-                messages.Add((playerId, new(Turn, [.. told])));
+                messages.Add((playerId, message));
             }
         }
 
         return messages;
-
-        (ToldShot Shot, ShotKey Key, int Who, int At) ToTell(FightShot s) => (
-            new ToldShot(s.Who, s.At, s.Ability, s.Heft, (byte)Math.Min(TurnsSince(s.Turn, Turn), byte.MaxValue), s.By),
-            KeyOf(s),
-            PlaceInShots(s.Who),
-            PlaceInShots(s.At));
     }
+
+    // What one member is told of the turn's shots and of those it brought; null when it is told of none. The list is the caller's, and is
+    // begun anew here.
+    private ShotsTold? AllToldTo(int playerId, Member member, ShotToTell[] shots, List<ToldShot> told)
+    {
+        told.Clear();
+        foreach (var (shot, key, who, at) in shots)
+        {
+            if (!member.Brought(key) && ToldTo(playerId, member, shot, who, at) is { } one)
+            {
+                told.Add(one);
+            }
+        }
+
+        foreach (var brought in member.BroughtToTell)
+        {
+            var (shot, _, who, at) = ToTell(brought);
+            if (ToldTo(playerId, member, shot, who, at) is { } one)
+            {
+                told.Add(one);
+            }
+        }
+
+        return told.Count == 0 ? null : new(Turn, [.. told]);
+    }
+
+    private ShotToTell ToTell(FightShot s) => new(
+        new ToldShot(s.Who, s.At, s.Ability, s.Heft, (byte)Math.Min(TurnsSince(s.Turn, Turn), byte.MaxValue), s.By),
+        KeyOf(s),
+        PlaceInShots(s.Who),
+        PlaceInShots(s.At));
 
     // What one member is told of one shot, whose two are at these places in its row: the shooter when it is him or sees him, and the target
     // with what the shot did when it is either of the two or sees the target. What took of it is said of the two together. A shot that did
@@ -110,9 +117,10 @@ public sealed partial class Cell
         var (from, to) = (stands[went.Who].At, stands[at].At);
         var shot = new FightShot(went.Who, went.Number, went.Turn, at, went.HarmTenths, (byte)ability, (byte)went.Heft, (byte)CoveredFrom(from, to));
         shotsKnown.Add((shot.Who, shot.Number, shot.Turn));
+        // At one who is between two servers nothing goes off: a press waits (Cell.FightPresses.cs), and an aim that is done is stopped (GetsThere in Cell.Fight.cs). Should it ever, nobody has taken anything of it here.
         if (shot.HarmTenths == 0 || !across.TryGetValue(at, out var he))
         {
-            var taken = shot with { HarmTenths = 0 };
+            var taken = IsOnHisWay(at) ? NotTaken(shot) : shot with { HarmTenths = 0 };
             shotsToTell.Add(taken);
             GoesPast(taken, from, to);
             return;
@@ -193,6 +201,9 @@ public sealed partial class Cell
     private int ToldWithShooter(LoudSound sound) => shotsToTell.Exists(s => (s.Who, s.Turn) == (sound.PlayerId, sound.Turn)) ? PlaceInShots(sound.PlayerId) : -1;
 
     private bool Waits(LoudSound sound) => shotsThatWait.Exists(s => (s.Who, s.Turn) == (sound.PlayerId, sound.Turn));
+
+    // A shot as it is told to whoever may know all of it, and the places of its two in each member's row.
+    private readonly record struct ShotToTell(ToldShot Shot, ShotKey Key, int Who, int At);
 
     private sealed partial class Member
     {

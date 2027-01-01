@@ -14,7 +14,7 @@ using Wire = Gametest.Rules.Protocol.Protocol;
 namespace Gametest.Rules.Tests.Fights;
 
 /// <summary>How much fighting a cell server bears: what it allocates and answers everywhere, and its time only where it is asked for.</summary>
-public class FightLoadTests(ITestOutputHelper output)
+public partial class FightLoadTests(ITestOutputHelper output)
 {
     private const ulong Seed = 0x9E3779B97F4A7C15;
     private const int WarmUpTurns = 100;

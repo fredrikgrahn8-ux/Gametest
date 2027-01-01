@@ -330,6 +330,12 @@ public partial class FightToldTests
         Assert.All(
             world.SeenBy.Where(s => s.Shot is { Shooter: not 0, Target: not 0, Heft: not None }).GroupBy(s => (s.Shot.Shooter, s.FiredIn)), told => Assert.Single(told.Select(s => s.Shot.By).Distinct()));
 
+        // And that all of it was taken is told to all who are told of both, on both sides of the border. Few are fired so, by those who happen to stand there: each way is tried by itself too (WhatIsHiddenIsToldAlikeOnBothSides).
+        var stopped = world.SeenBy.Where(s => s.Shot is { Shooter: not 0, Target: not 0 }).GroupBy(s => (s.Shot.Shooter, s.FiredIn)).Where(told => told.Any(s => s.Shot.By == Hidden)).ToList();
+        Assert.All(stopped, told => Assert.All(told, s => Assert.Equal((s.Player, Hidden), (s.Player, s.Shot.By))));
+        var otherSide = stopped.Sum(told => told.Count(s => SideOf(s.Player) != SideOf(s.Shot.Shooter)));
+        Assert.True(otherSide > 20, $"hardly tried: {otherSide} on the other side");
+
         static int SideOf(int id) => id % 2 == 0 ? East : West;
     }
 

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Gametest.Logic;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Places;
 using Gametest.Rules.Solids;
 
 namespace Gametest.Rules.Gui;
@@ -169,9 +170,38 @@ public static class Pointing
     public static bool IsInSight(SolidWorld solids, Ground? ground, (int XCm, int ZCm) own, (int XCm, int ZCm) other)
     {
         ArgumentNullException.ThrowIfNull(solids);
-        static bool IsKnown((int XCm, int ZCm) at) => Math.Max(Math.Abs(at.XCm), Math.Abs(at.ZCm)) <= CoarseMap.HalfSizeCm;
-        return (ground is null || (IsKnown(own) && IsKnown(other) && Sightline.Clear(ground, own.XCm, own.ZCm, other.XCm, other.ZCm)))
+        return (ground is null || (CoarseMap.Reaches(own.XCm, own.ZCm) && CoarseMap.Reaches(other.XCm, other.ZCm) && Sightline.Clear(ground, own.XCm, own.ZCm, other.XCm, other.ZCm)))
             && !solids.Between(ground, own.XCm, own.ZCm, other.XCm, other.ZCm);
+    }
+
+    /// <summary>
+    /// Whether another player is in sight in a world with a fight, by the one rule that the server judges by there (<see cref="SolidWorld.Hides"/>): past a corner that one of the two
+    /// stands at, and hidden from both or from neither.
+    /// </summary>
+    /// <param name="solids">All that is solid in the world, as the server has it.</param>
+    /// <param name="ground">The ground, or null for level ground. It is known within the small world, and is not asked about when either stands outside.</param>
+    /// <param name="own">Where the character stands, in centimetres.</param>
+    /// <param name="other">Where the other does.</param>
+    /// <param name="reach">How close one stands to have cover, by the fight's figures.</param>
+    public static bool IsInSight(SolidWorld solids, Ground? ground, (int XCm, int ZCm) own, (int XCm, int ZCm) other, CoverReach reach)
+    {
+        ArgumentNullException.ThrowIfNull(solids);
+        return solids.Stands(ground, own, other, reach).By != Covered.Hidden;
+    }
+
+    /// <summary>
+    /// Whether the own character sees what the pointer is on, and which question that is. In a world with a fight a player is judged by the server's one rule alone: at a corner it shows
+    /// somebody whom the walls as they are drawn hide from the eyes. All else, and a player in every other world, is judged as elsewhere. That the camera sees him is asked of all (<see cref="At"/>).
+    /// </summary>
+    /// <param name="what">What it is.</param>
+    /// <param name="reach">How close one stands to have cover, by the fight's figures; null in a world without a fight.</param>
+    /// <param name="byTheRule">Whether the server's rule there leaves it in sight.</param>
+    /// <param name="asElsewhere">Whether it is seen by the server's lines and past what is drawn.</param>
+    public static bool CharacterSees(Pointed what, CoverReach? reach, Func<CoverReach, bool> byTheRule, Func<bool> asElsewhere)
+    {
+        ArgumentNullException.ThrowIfNull(byTheRule);
+        ArgumentNullException.ThrowIfNull(asElsewhere);
+        return what.Kind == PointedKind.Player && reach is { } close ? byTheRule(close) : asElsewhere();
     }
 
     /// <summary>Whether something is seen from a character's eyes, past the ground and the walls as they are drawn: the upper part, the middle or the lower part of a box round it.</summary>

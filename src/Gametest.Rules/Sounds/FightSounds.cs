@@ -1,11 +1,12 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 
 namespace Gametest.Rules.Sounds;
 
 /// <summary>
-/// A fight, for the ear, made of what is there: the shots of others from where they stand, what lands on somebody, and what comes
-/// of it. A graze, a hit and a bite are one recording at three pitches and three levels, as the plate gives; a body has none of the
+/// A fight, for the ear, made of what is there: the shots of others from where they stand, what lands on somebody, what comes
+/// of it, and what strikes a thing that somebody is behind. A graze, a hit and a bite are one recording at three pitches and three levels, as the plate gives; a body has none of the
 /// plate in it. In a world with no fight only a hit on the own suit is told of, and it is the one in the middle.
 /// </summary>
 public static class FightSounds
@@ -45,6 +46,11 @@ public static class FightSounds
     private const double GrazePitch = 1.45;
     private const double BiteDb = 2;
     private const double BitePitch = 0.8;
+
+    // What strikes a thing is under what lands on somebody there. What is solid gives as something heavy does, and what is thin as something small.
+    private const double StruckDb = -6;
+    private const double SolidPitch = 0.7;
+    private const double ThinPitch = 1.4;
 
     // The chips of plate, under the bite.
     private const double ChipsDb = -6;
@@ -87,7 +93,7 @@ public static class FightSounds
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(now);
-        if (now is { Fires.Count: 0, Hits.Count: 0, Bodies.Count: 0 })
+        if (now is { Fires.Count: 0, Hits.Count: 0, Struck.Count: 0, Bodies.Count: 0 })
         {
             return [];
         }
@@ -101,6 +107,11 @@ public static class FightSounds
         foreach (var hit in now.Hits.Where(h => (h.OnOwn || !now.OwnOnly) && !before.Hits.Any(b => b.Id == h.Id)))
         {
             blows.AddRange(Struck([.. Lands(hit, now)], hit, now));
+        }
+
+        foreach (var struck in now.Struck.Where(s => (s.IsOwn || !now.OwnOnly) && !before.Struck.Any(b => b.Id == s.Id)))
+        {
+            blows.AddRange(TakesOf(struck, now));
         }
 
         // Of one who was not there at the last look it is not known when it came to that.
@@ -145,6 +156,27 @@ public static class FightSounds
         }
 
         var nearer = like.Count(h => (Metres(h.Place), h.Id).CompareTo((Metres(hit.Place), hit.Id)) < 0);
+        return Weaker(layers, RestStepDb * Math.Max(Steps(at.Lufs, levels, nearer), Steps(at.Lufs, Bangs(now), nearer)));
+    }
+
+    // As a hit there, but for what it sounds of. In a crowd it gives way as the hits do, among its own like: of what is this player's own by how loud all of that is, and of the rest by how many there are.
+    private static IEnumerable<SoundLayer> TakesOf(StruckSeen struck, SoundSeen now)
+    {
+        if (At(struck.Place, struck.LateMs, now) is not { } at)
+        {
+            return [];
+        }
+
+        SoundLayer[] layers = [at with { Sound = struck.By == Covered.Thin ? Sound.CrateDown : Sound.ToolDown, Lufs = at.Lufs + StruckDb, Pitch = struck.By == Covered.Thin ? ThinPitch : SolidPitch }];
+        var like = now.Struck.Where(s => s.IsOwn == struck.IsOwn).ToList();
+        var levels = like.Select(s => At(s.Place, 0, now)?.Lufs).OfType<double>().ToList();
+        if (struck.IsOwn)
+        {
+            var all = levels.Select(l => l + StruckDb).Concat(now.Hits.Where(IsOwn).Select(h => At(h.Place, 0, now)?.Lufs).OfType<double>());
+            return Weaker(layers, Math.Max(0, (10 * Math.Log10(all.Sum(l => Math.Pow(10, l / 10)))) - Math.Max(OwnLufs, at.Lufs)));
+        }
+
+        var nearer = like.Count(s => (Metres(s.Place), s.Id).CompareTo((Metres(struck.Place), struck.Id)) < 0);
         return Weaker(layers, RestStepDb * Math.Max(Steps(at.Lufs, levels, nearer), Steps(at.Lufs, Bangs(now), nearer)));
     }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Fights;
@@ -416,8 +417,38 @@ public static partial class GuiWords
     /// What the lock on a target is, without the word, since a lock is a door's too: the share of the damage, and no
     /// chance, since every shot that can be fired hits.
     /// </summary>
-    public static string TargetWhy(byte place) =>
-        Text($"Your aim at {NameOf(place)}. This is the share of full damage your shot does, not the chance to hit.");
+    /// <param name="place">Whose, 0 when it is not known.</param>
+    /// <param name="cover">What the target is behind, in a fight: that comes first, beside its word.</param>
+    public static string TargetWhy(byte place, Covered cover = Covered.Open) => CoverWhy(cover, isYours: false) is { } why
+
+        // What gets through is less than the share then, and the two sentences together are no more than one is given to read at a time.
+        ? Text($"{why} Your aim at {NameOf(place)}. This is the share of full damage, not the chance to hit.")
+        : Text($"Your aim at {NameOf(place)}. This is the share of full damage your shot does, not the chance to hit.");
+
+    /// <summary>What somebody is behind, in a word or two; null for nothing.</summary>
+    /// <param name="cover">How well it covers.</param>
+    public static string? Cover(Covered cover) => cover switch
+    {
+        Covered.Thin => "thin cover",
+        Covered.Solid => "good cover",
+        Covered.Hidden => "hidden",
+        _ => null,
+    };
+
+    /// <summary>What such cover does; null for none.</summary>
+    /// <param name="cover">How well it covers.</param>
+    /// <param name="isYours">Whether it is the player who stands behind it, and else the marked one.</param>
+    public static string? CoverWhy(Covered cover, bool isYours) => (cover, isYours) switch
+    {
+        (Covered.Thin, false) => "It takes some of what is fired at him.",
+        (Covered.Thin, true) => "It takes some of what is fired at you.",
+        (Covered.Solid, false) => "It takes most of what is fired at him.",
+        (Covered.Solid, true) => "It takes most of what is fired at you.",
+        (Covered.Hidden, false) => "Nothing gets there, and nothing comes from there.",
+        (Covered.Hidden, true) => "Nothing gets to you, and nothing comes from you.",
+        _ => null,
+    };
+
 
     /// <summary>What the resting dots are, and what Alt does. It ends with the key, which is the one beside the dots.</summary>
     public const string DotsWhy = "The dots are what you can do: hold [Alt]";

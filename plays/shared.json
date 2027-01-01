@@ -2,8 +2,7 @@
   "menu": [
     { "in": "powershell", "do": "klistra in raden och tryck [Enter].", "run": "$PLAY", "until": "Vänta tills spelets meny syns." },
     {
-      "in": "first", "do": "i menyn, det enda fönstret än så länge: tryck [Enter].", "until": "Vänta tills båda fönstren står bredvid varandra.",
-      "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+      "in": "first", "do": "i menyn, det enda fönstret än så länge: tryck [Enter].", "until": "Vänta tills båda fönstren står bredvid varandra."
     }
   ],
   "way-in": [
@@ -81,6 +80,22 @@
       "in": "both", "do": "stäng dem. Tryck [Esc] så att musen släpps, och klicka på krysset i båda.",
       "until": "Vänta tills PowerShell svarar igen. Använd inte Ctrl+C där: det avbryter spelen mitt i, och deras loggar blir tomma.",
       "looksWrong": "när du har stängt det ena kan det stå {Something went wrong} i det andra. Det betyder bara att det första är stängt."
+    }
+  ],
+  "start-alone": [
+    {
+      "in": "powershell", "do": "klistra in raden och tryck [Enter].", "run": "$PLAY",
+      "until": "Vänta tills spelets meny syns. Står det {Wait for CI to pass}: säg till mig i chatten."
+    },
+    {
+      "in": "alone", "do": "klicka på knappen {Start alone (1 window)}. Tryck *inte* [Enter] här: då kommer två fönster.",
+      "until": "Det står {Getting the highland ready}. Vänta tills du ser landet. Det kan ta en och en halv minut."
+    }
+  ],
+  "close-alone": [
+    {
+      "in": "alone", "do": "stäng spelet: klicka på krysset.",
+      "until": "Vänta tills PowerShell svarar igen. Använd inte Ctrl+C där: det avbryter spelet mitt i, och loggen blir tom."
     }
   ],
   "cross": [

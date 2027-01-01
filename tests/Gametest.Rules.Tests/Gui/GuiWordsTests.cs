@@ -42,7 +42,8 @@ public class GuiWordsTests
         Assert.Equal("Lock on the salvager: 37 % · suit 60", PerceptionText.LockLine(37, Watch.Place, 60));
     }
 
-    // Found by what they take and give, so that one that is written later is asked too. Two of them are words within a line.
+    // Found by what they take and give, so that one that is written later is asked too, if it calls the place "place" or "by" (IsPlace): one
+    // that calls it something else is not found here. Two of them are words within a line.
     [Fact]
     public void EveryTextThatNamesAPlayerNamesHimSo()
     {

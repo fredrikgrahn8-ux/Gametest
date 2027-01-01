@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Places;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
@@ -58,6 +59,45 @@ public class ShotsShownTests
         // Another's is seen fired all the same, and has none to show.
         shots.Take(Told(12, Shot(Him, Me, FightHeft.None)), Me, 4_000);
         Assert.Equal([(Him, Me, 4_000, true, null)], Seen(shots, 4_000));
+    }
+
+    // Whom it was fired at is told after it began, and what took of it with that. When it is only heard of that it did harm, nothing is said of the cover.
+    [Fact]
+    public void WhatTookOfItIsToldWithWhomItWasFiredAt()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(100, Shot(Him, 0, FightHeft.None) with { By = (byte)Covered.Solid }), Me, 1_000);
+        Assert.Null(Assert.Single(shots.Now(1_000)).By);
+        shots.Take(Told(101, Shot(Him, 3, FightHeft.Graze, ago: 1) with { By = (byte)Covered.Solid }), Me, 1_050);
+        Assert.Equal((3, Covered.Solid, true), Assert.Single(shots.Now(1_050).Select(s => (s.Target, s.By, s.Fires))));
+
+        // Nobody has said yet whether it did harm: nothing of the cover either. One that did, and that nothing covered from, is told to be open.
+        shots.Take(Told(120, Shot(Him, 3, FightHeft.None), Shot(4, 3, FightHeft.Graze), Shot(5, 3, FightHeft.None) with { By = (byte)Covered.Hidden }, Shot(6, 3) with { By = 200 }), Me, 3_000);
+        Assert.Equal([null, Covered.Open, Covered.Hidden, null], shots.Now(3_000).Select(s => s.By));
+
+        // Of one that nobody saw fired it is not said.
+        shots.Take(Told(140, Shot(0, 3) with { By = (byte)Covered.Thin }), Me, 5_000);
+        Assert.Null(Assert.Single(shots.Now(5_000)).By);
+    }
+
+    // The last round may strike the thing, and that spark is seen for as long as it is.
+    [Fact]
+    public void AShotIsDrawnUntilTheLastRoundHasSparkedOnTheThing()
+    {
+        foreach (var by in new[] { Covered.Thin, Covered.Solid, Covered.Hidden })
+        {
+            Assert.Equal(ShotsShown.LandsMs + ShotsShown.StruckMs, ShotsShown.Lasts(new(Him, 3, 0, true, null, 1, By: by), _ => false));
+            Assert.Equal(640 + ShotsShown.StruckMs, ShotsShown.Lasts(new(Him, 3, 0, true, null, 1, Long, by), _ => false));
+        }
+
+        Assert.Equal(ShotsShown.LandsMs, ShotsShown.Lasts(new(Him, 3, 0, true, null, 1, By: Covered.Open), _ => false));
+
+        // An own one that is only pressed may be taken by the window's own rule, and is still drawn then.
+        ShotSeenNow own = new(Me, 3, 0, true, null, 1);
+        const int still = ShotsShown.LandsMs + ShotsShown.StruckMs - 1;
+        Assert.Single(ShotsShown.Drawn([own], still, Me, _ => 5, _ => 5, _ => false));
+        Assert.Empty(ShotsShown.Drawn([own], still + 1, Me, _ => 5, _ => 5, _ => false));
+        Assert.Empty(ShotsShown.Drawn([own], still, Him, _ => 5, _ => 5, _ => false));
     }
 
     // The server can answer before the own three rounds have got there.
@@ -465,6 +505,33 @@ public class ShotsShownTests
         Assert.Equal([3, 3, null], new long[] { 1_000, 1_000 + (8 * ShotsShown.RoundMs), 1_000 + (8 * ShotsShown.RoundMs) + ShotsShown.FlashMs }.Select(ms => shots.FiresLongAt(Him, ms)));
         Assert.Null(shots.FiresLongAt(4, 1_000));
         Assert.Null(shots.FiresLongAt(3, 1_000));
+    }
+
+    // Whoever fires, a short burst too and at whomever, is seen to until the last round is there.
+    [Fact]
+    public void WhoFiresIsFiringUntilTheLastRoundIsThere()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(50, Shot(Him, 3, FightHeft.None, ability: Long), Shot(4, 3), Shot(5, 0), Shot(0, 6)), Me, 1_000);
+
+        Assert.All(new[] { Him, 4, 5 }, id => Assert.True(shots.IsFiring(id, 1_000)));
+        Assert.All(new[] { 0, 3, 6, Me }, id => Assert.False(shots.IsFiring(id, 1_000)));
+        Assert.False(shots.IsFiring(4, 999));
+        Assert.True(shots.IsFiring(4, 1_000 + ShotsShown.LandsMs - 1));
+        Assert.False(shots.IsFiring(4, 1_000 + ShotsShown.LandsMs));
+        Assert.True(shots.IsFiring(Him, 1_000 + ShotsShown.FiresMs(Long) - 1));
+        Assert.False(shots.IsFiring(Him, 1_000 + ShotsShown.FiresMs(Long)));
+
+        // By then all of him has come to where he faces.
+        Assert.True(ShotsShown.LandsMs >= 1_000 * HeadLeads.LetsGoSeconds);
+    }
+
+    // Wiring: the match says so of each of the others in every picture, and the figure lets the body go for it as for a raised weapon.
+    [Fact]
+    public void WhoFiresIsDrawnWhereHeFaces()
+    {
+        Assert.Contains("(person.LeadsWithHead, person.Fires) = (true, shots.IsFiring(id, (long)now));", ClientProject.RepoFile("client", "Match.cs"), StringComparison.Ordinal);
+        Assert.Contains("now.Ready || now.Aims || now.TakesAim || Fires, step)", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
     }
 
     // The first of what stands between is where it ends, as a share of the straight line.

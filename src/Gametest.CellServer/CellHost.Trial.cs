@@ -11,13 +11,13 @@ public sealed partial class CellHost
 
     // In the turn it happens, straight after the tick: whoever has stood up goes on saying where it lay until it is told. Whoever falls,
     // stands up or is first heard from its start is saved in this turn, for a server that begins with an older save would have it
-    // stand where it fell, lie there still, or be called back from where it has walked to.
+    // stand where it fell, lie there still, or be called back from where it has walked to. The one who keeps watch is in no save.
     private void TellOfTrial(List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         foreach (var (playerId, up, place) in cell.RisenToTell())
         {
             log.WriteLine($"trial: player {playerId} stands up");
-            saveNow.Add(playerId);
+            SaveNow(playerId);
             toPlayers.Add((playerId, true, up));
             toPlayers.Add((playerId, true, place));
         }
@@ -27,7 +27,7 @@ public sealed partial class CellHost
             if (now.State == (byte)TrialState.Down)
             {
                 log.WriteLine($"trial: player {playerId} is down{ByWhat(now)}");
-                saveNow.Add(playerId);
+                SaveNow(playerId);
             }
 
             toPlayers.Add((playerId, true, now));
@@ -40,6 +40,14 @@ public sealed partial class CellHost
         }
 
         wasTrialOn = cell.IsTrialOn;
+
+        void SaveNow(int playerId)
+        {
+            if (!cell.IsWatch(playerId))
+            {
+                saveNow.Add(playerId);
+            }
+        }
     }
 
     // Who shot is named by their place, as they are to the one who fell. That is another number than a player's own.
