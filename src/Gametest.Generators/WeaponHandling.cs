@@ -14,9 +14,9 @@ public sealed record WeaponHandling
 
     /// <summary>
     /// A weapon that is held in one hand, with the arm out: there is no left arm, and no shoulder that a butt would lie against. The elbow is where it is on a figure that aims with its forearm in line with the bore; it has
-    /// not been read off one that holds such a weapon.
+    /// not been read off one that holds such a weapon. The hand is high on the grip, close under the barrel, and all its fingers find room.
     /// </summary>
-    public static WeaponHandling OneHanded { get; } = new() { IsOneHanded = true, Arms = [Out("aiming", new(-320, -75, 65))] };
+    public static WeaponHandling OneHanded { get; } = new() { IsOneHanded = true, GripLower = -0.014f, Arms = [Out("aiming", new(-320, -75, 65))] };
 
     // About 34 degrees further than usual: tried in the figure's hands with a feed behind the grip.
     private const float TurnedOut = 0.5f;

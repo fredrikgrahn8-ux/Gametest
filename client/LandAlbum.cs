@@ -20,6 +20,7 @@ namespace Gametest.Client;
 /// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>strolls</c> (both), <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, at what is so far before the player if there is a sixth, and at the other with <c>other</c>; <c>late</c> lets one more come beside the own player in the very moment that the picture is taken; and <c>strip=seconds</c> makes eight
 /// pictures of so long a time, after <c>wait=</c> seconds. <c>shot=Graze,150</c> is a shot of a fight from the own player at the other, so many milliseconds after the press, with what came of it, or <c>None</c>; with <c>spent</c> the other's suit is gone, and with <c>unseen</c> it is not seen who fired.
+/// <c>sidearm=</c> shows a pistol on the own player, which nobody has in the match: <c>sidearm=sheathed,pistol mended</c> at the thigh, with a space written as <c>_</c>, <c>held</c> in the right hand with the arm out, and <c>row,30,10</c> the standard carbine and the three pistols in the player's place, turned so many degrees and tilted so many; with <c>plain</c> last all of them are grey (<see cref="PutSidearm"/>).
 /// <c>still</c> is for a picture that is to be the same each time, also where there is no graphics card (<see cref="DrawStill"/>): nothing is drawn before all has come, and the land's own ground, what grows on it and what lies beyond it are left out.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
@@ -105,7 +106,11 @@ internal sealed partial class LandAlbum : Node3D
         _ = Draw();
     }
 
-    public override void _ExitTree() => light.Dispose();
+    public override void _ExitTree()
+    {
+        light.Dispose();
+        DropSidearms();
+    }
 
     public override void _Process(double delta)
     {
@@ -238,6 +243,7 @@ internal sealed partial class LandAlbum : Node3D
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         }
 
+        await PutSidearm(tree, Given(words, "sidearm")?.Replace('_', ' ').Split(','));
         if (Given(words, "act") is { } act)
         {
             people[0].Does(Enum.Parse<PersonAct>(act));

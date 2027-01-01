@@ -133,4 +133,9 @@ internal sealed class HeldForm
         var asked = parts.Where(p => p.Name == only || (but is not null && p.Name != but)).ToList();
         return new((asked.Count > 0 ? asked : parts).SelectMany(p => HandClosing.Near(p.Mesh.Positions, p.Mesh.Indices, middle, reach)));
     }
+
+    /// <summary>The same of the grip alone. What is laid on the sides of a pistol's is a body of its own, and the palm and the fingers lie on that too.</summary>
+    public FeltForm NearGrip(float reach) => Handling.IsOneHanded
+        ? new(parts.Where(p => p.Name is "grip" or "grip scales").SelectMany(p => HandClosing.Near(p.Mesh.Positions, p.Mesh.Indices, Grip, reach)))
+        : Near(Grip, reach, "grip");
 }

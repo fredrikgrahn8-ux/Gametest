@@ -49,6 +49,12 @@ internal sealed class CarbineHold
     // The parts of the carbine that a hand can reach are within this of its point.
     private const float NearHandMetres = 0.16f;
 
+    // How much of the right thumb's way goes toward the muzzle when that hand holds alone.
+    private const float ThumbAheadAlone = 0.85f;
+
+    // And so far to the left of the bore its tip comes at least, round behind the grip: on its own side of the grip it would be between that and the palm.
+    private const float ThumbLeftAlone = 0.02f;
+
     // The carbine's own axes, as Godot's humanoid sees them when it is held level and straight ahead.
     private static readonly Basis Level = new(Vector3.Back, Vector3.Up, Vector3.Left);
 
@@ -97,6 +103,19 @@ internal sealed class CarbineHold
 
         (stances, rests) = Stances();
     }
+
+    // A weapon for one hand asks nothing of the left one, nor of how the body stands.
+    private CarbineHold(BodyMeasures measures, HandShape right, HeldForm weapon)
+    {
+        (body, this.right, left, carbine, unwanted) = (new BodyAtRest { Measures = measures }, right.In(weapon.Handling.IsTurned), right, weapon, CancellationToken.None);
+        (RightWrist, rightFingers, rightThumb, alongTurn, triggerTurn, onTrigger) = LayRight();
+        (leftFingers, stances, rests) = ([], [], []);
+    }
+
+    /// <summary>
+    /// A weapon for one hand in the right one, which is laid on its grip as it is on a carbine's. Only <see cref="RightWrist"/> and <see cref="BendRight"/> are then asked for: where the arm is is for whoever shows it to say.
+    /// </summary>
+    public static CarbineHold InRightHand(BodyMeasures measures, HandShape right, HeldForm weapon) => new(measures, right, weapon);
 
     /// <summary>
     /// Another carbine held as the one before was, for the moment that it takes to close the hands on it: they are moved with the
@@ -159,6 +178,13 @@ internal sealed class CarbineHold
     /// <summary>Bends the skeleton's fingers, the right forefinger so much on the trigger, from 0 to 1.</summary>
     public void Bend(Skeleton3D skeleton, float trigger)
     {
+        BendRight(skeleton, trigger);
+        left.Bend(skeleton, leftFingers, leftThumb, Quaternion.Identity);
+    }
+
+    /// <summary>The same of the right hand alone.</summary>
+    public void BendRight(Skeleton3D skeleton, float trigger)
+    {
         right.Bend(skeleton, rightFingers, rightThumb, alongTurn);
         if (trigger > 0)
         {
@@ -167,8 +193,6 @@ internal sealed class CarbineHold
                 skeleton, HandShape.Forefinger, [Mathf.Lerp(along[0], onTrigger[0], trigger), Mathf.Lerp(along[1], onTrigger[1], trigger), Mathf.Lerp(along[2], onTrigger[2], trigger)],
                 alongTurn.Slerp(triggerTurn, trigger));
         }
-
-        left.Bend(skeleton, leftFingers, leftThumb, Quaternion.Identity);
     }
 
     /// <summary>How each finger lies on the form, for the check: the right hand's, with the forefinger on the trigger last, and the left's.</summary>
@@ -205,12 +229,13 @@ internal sealed class CarbineHold
         var (sin, cos) = MathF.SinCos(turned);
         var to = (cos * forward) + (sin * Num.Vector3.UnitZ) - (raised * down);
         var palm = (sin * forward) - (cos * Num.Vector3.UnitZ);
-        var grip = carbine.Near(carbine.Grip, NearHandMetres, "grip");
+        var grip = carbine.NearGrip(NearHandMetres);
         var round = carbine.Near(carbine.Grip, NearHandMetres);
         var wrist = right.Settle(carbine.Grip + (carbine.Handling.GripLower * down), to, palm, grip);
         // On the grip alone: the magazine and the guard are near enough to stop a finger that would go past them.
         var fingers = right.Close(wrist, grip);
-        (var thumb, fingers[HandShape.Thumb]) = LayThumb(right, wrist, round);
+        // Behind a pistol's grip there is nothing for the thumb to come to, and it would stand straight up: so it is laid along the left side.
+        (var thumb, fingers[HandShape.Thumb]) = carbine.Handling.IsOneHanded ? FoldThumb(right, wrist, round, ThumbAheadAlone) : LayThumb(right, wrist, round);
 
         // The hand leans with the grip; the forefinger does not: along the side it points a little up, out of the guard.
         var lean = MathF.Atan2(-down.X, -down.Y) - raised;
@@ -232,31 +257,34 @@ internal sealed class CarbineHold
         var guard = carbine.Near(supports, NearHandMetres);
         var wrist = left.Settle(supports, new Num.Vector3(cos, 0, sin), new Num.Vector3(0, MathF.Cos(tipped), MathF.Sin(tipped)), guard);
         var fingers = left.Close(wrist, guard);
-        (var thumb, fingers[HandShape.Thumb]) = FoldThumb(left, wrist, guard);
+        (var thumb, fingers[HandShape.Thumb]) = FoldThumb(left, wrist, guard, left.Measures.LeftThumbAhead);
         return new LeftHand(wrist, fingers, thumb);
     }
 
     /// <summary>
-    /// The left thumb laid over the handguard. A thumb that is only laid where it touches lies straight, for bent as it is it goes into the
+    /// The left thumb laid over the handguard, or the right one along a weapon that it holds alone. A thumb that is only laid where it touches lies straight, for bent as it is it goes into the
     /// handguard; so it is also rolled about its own length, as a thumb is that meets the fingers, and then it bends round what it lies on. It is
-    /// looked for roughly first, and then more finely round the best.
+    /// looked for roughly first, and then more finely round the best. <paramref name="ahead"/> is how much of its way is to go toward the muzzle; none when nothing is asked.
     /// </summary>
-    private (Quaternion Turn, float[] Bends) FoldThumb(HandShape hand, Limb wrist, FeltForm form)
+    private (Quaternion Turn, float[] Bends) FoldThumb(HandShape hand, Limb wrist, FeltForm form, float ahead)
     {
         const float rough = 0.3f;
         const float fine = 0.1f;
         const float stiff = 0.02f;
         const float standing = 0.8f;
         const float willing = 0.03f;
+        const float far = 4f;
         // Laid along the weapon it is nearly straight, and to come there from under the handguard it is turned farther at its root.
-        var ahead = hand.Measures.LeftThumbAhead;
         var (relaxed, more) = ahead > 0 ? (0.4f, 1) : (0.8f, 0);
+        // The right one that is alone comes round behind the grip, and for that it is turned farther yet and rolled more.
+        var round = hand == right ? 3 : 0;
+        more += round;
         var steps = new[] { -1, 0, 1 };
         var best = Best(
             from inward in Enumerable.Range(-1 - more, 5 + (2 * more))
             from over in Enumerable.Range(-2 - more, 5 + (2 * more))
-            from rolled in Enumerable.Range(-3, 7)
-            from bend in Enumerable.Range(1, 3)
+            from rolled in Enumerable.Range(-3 - round, 7 + (2 * round))
+            from bend in Enumerable.Range(1, 3 + (round / 2))
             select new ThumbWay(rough * inward, rough * over, rough * rolled, 0.2f * bend));
         best = Best(
             from inward in steps
@@ -271,9 +299,10 @@ internal sealed class CarbineHold
         Quaternion Turn(ThumbWay way) => new Quaternion(Vector3.Back, way.Inward) * new Quaternion(Vector3.Up, way.Over) * new Quaternion(hand.ThumbAlong, way.Rolled);
         float[] Bends(ThumbWay way) => [0, way.Bend, 1.3f * way.Bend];
         float Cost(ThumbWay way) => LaidCost(hand, wrist, form, Turn(way), Bends(way), Math.Abs(way.Inward) + Math.Abs(way.Over) + (0.5f * Math.Abs(way.Rolled)))
-            + (stiff * Math.Max(relaxed - (2.3f * way.Bend), 0)) + (standing * Stands(way)) + (ahead > 0 ? willing * Math.Max(ahead - Ahead(way), 0) : 0);
+            + (stiff * Math.Max(relaxed - (2.3f * way.Bend), 0)) + (round > 0 ? far * OnItsOwnSide(way) : 0) + (standing * Stands(way)) + (ahead > 0 ? willing * Math.Max(ahead - Ahead(way), 0) : 0);
         // How far the thumb's tip stands up from its last joint: it lies along the handguard and does not point in the air.
         float Stands(ThumbWay way) => hand.Joints(HandShape.Thumb, wrist, Turn(way), Bends(way)) is [.., var last, var tip] ? Math.Max(tip.Y - last.Y - 0.006f, 0) : 0;
+        float OnItsOwnSide(ThumbWay way) => hand.Joints(HandShape.Thumb, wrist, Turn(way), Bends(way)) is [.., var tip] ? Math.Max(tip.Z + ThumbLeftAlone, 0) : 0;
         // How much of the way from its ball to its tip is toward the muzzle.
         float Ahead(ThumbWay way) => hand.Joints(HandShape.Thumb, wrist, Turn(way), Bends(way)) is [_, var ball, .., var tip] ? Num.Vector3.Normalize(tip - ball).X : 0;
     }

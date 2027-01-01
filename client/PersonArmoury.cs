@@ -30,7 +30,7 @@ internal sealed class PersonArmoury : IDisposable
     {
         if (!made.TryGetValue(example, out var work))
         {
-            made[example] = work = Task.Run(() => HandsCarbine.WorkOut(CarbineBench.Middle(), CarbineMix.Of(CarbineLibrary.Examples.First(e => e.Name == example))));
+            made[example] = work = Task.Run(() => HandsCarbine.WorkOut(CarbineBench.Middle(), CarbineMix.Of(CarbineLibrary.Examples.Concat(CarbineLibrary.DraftExamples).First(e => e.Name == example))));
         }
 
         WornForm form;

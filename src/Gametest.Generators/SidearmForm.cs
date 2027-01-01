@@ -68,10 +68,10 @@ public sealed class SidearmForm
     /// <summary>The sheath's bodies: the same for every pistol.</summary>
     public IReadOnlyList<ThingPart> Sheath { get; } =
     [
-        new("sheath", CarbineShapes.Join([Trough(), Plate(new Side(new Vec(End - 6, 0, 0), Outward * -1, Up), 0, 3, 0, Rectangle(-Inside - 1, Inside + 1, -Inside - 1, -7)), Plate(Right, Inner, -Inside - 1, 0, Lying)]), ThingTreatment.PaintedFrame),
+        new("sheath", CarbineShapes.Join([Trough(), Plate(new Side(new Vec(End - 6, 0, 0), Outward * -1, Up), 0, 3, 0, Rectangle(-Inside - 1, Inside + 1, -Inside - 1, -7)), Plate(Right, Inner, -Inside - 1, 0, Lying)]), ThingTreatment.DarkSteel),
         new("straps", CarbineShapes.Join([ToTheBelt(), RoundTheThigh(1), RoundTheThigh(-1)]), ThingTreatment.Rubber),
         // It is drawn tight on whatever barrel is in it.
-        new("sheath screw", Bolt(Right.Moved(0, 0, Inside + Thick), StrapX + 16, -4, 5.5, 2.2, square: false), ThingTreatment.DarkSteel),
+        new("sheath screw", Bolt(Right.Moved(0, 0, Inside + Thick), StrapX + 16, -4, 5.5, 2.2, square: false), ThingTreatment.Galvanised),
         new("buckle", Bar(new Vec(StrapX - 22, 47, -32.5), new Vec(StrapX + 22, 47, -32.5), new Vec(0, 0.3, 1), 15, 7), ThingTreatment.DarkSteel),
     ];
 
@@ -141,7 +141,7 @@ public sealed class SidearmForm
     private static Mesh ToTheBelt()
     {
         Vec[] Across(double x, double z, double thick) => [new(x, 15, z), new(x, 39, z), new(x, 39, z + thick), new(x, 15, z + thick)];
-        return Tube(Across(152, Inner + 0.4, 2), Across(-10, Inner + 0.4, 2), Across(-90, Inner - 24, 2));
+        return Tube(Across(152, Inner + 0.4, 2), Across(-10, Inner + 0.4, 2), Across(-62, Inner - 44, 2));
     }
 
     /// <summary>The end of the strap round the thigh, before it or behind it: in along the leg until the cloth hides it.</summary>
