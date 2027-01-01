@@ -100,7 +100,7 @@ public static class MoreTriangles
         // The triangles at each edge, and the edges that are there or have been, the longest first.
         private readonly Dictionary<(int Low, int High), List<int>> edges = [];
         private readonly PriorityQueue<(int Low, int High), (float Length, int Low, int High)> longest = new(Comparer<(float Length, int Low, int High)>.Create((a, b) =>
-            a.Length != b.Length ? b.Length.CompareTo(a.Length) : (a.Low, a.High).CompareTo((b.Low, b.High))));
+            b.Length.CompareTo(a.Length) is var longer and not 0 ? longer : (a.Low, a.High).CompareTo((b.Low, b.High))));
 
         public Halved(SkinnedForm form)
         {
@@ -279,7 +279,7 @@ public static class MoreTriangles
             }
 
             // In the same order whichever way the edge is gone along: the two sides of a seam must be held alike to the last bit.
-            all[..count].Sort((x, y) => x.Hold != y.Hold ? y.Hold.CompareTo(x.Hold) : x.Bone.CompareTo(y.Bone));
+            all[..count].Sort((x, y) => y.Hold.CompareTo(x.Hold) is var firmer and not 0 ? firmer : x.Bone.CompareTo(y.Bone));
             count = Math.Min(count, BonesEach);
             var sum = 0f;
             foreach (var (_, hold) in all[..count])

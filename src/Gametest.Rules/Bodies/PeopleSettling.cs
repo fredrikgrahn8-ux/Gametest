@@ -19,7 +19,7 @@ public sealed class PeopleSettling
     // Drawing keeps one or two threads at work, so with more than this something is still being made, however evenly.
     private const double MostCores = 2;
 
-    private double? asked;
+    private long? asked;
     private double askedAt;
     private double began;
     private double workedThen;
@@ -30,7 +30,7 @@ public sealed class PeopleSettling
     /// <param name="at">Seconds since the beginning.</param>
     /// <param name="askedFor">How many shaders have been asked for in all.</param>
     /// <param name="worked">How many seconds the processor's cores have worked for the game in all.</param>
-    public bool IsDone(double at, double askedFor, double worked)
+    public bool IsDone(double at, long askedFor, double worked)
     {
         if (asked != askedFor)
         {

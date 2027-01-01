@@ -28,12 +28,12 @@ public class PeopleSettlingTests
     [Fact]
     public void AComputerThatIsNeverCalmIsNotWaitedForForEver()
     {
-        Assert.Equal(90, DoneAt(at => at, _ => 0.6), 1.0);
+        Assert.Equal(90, DoneAt(at => (long)at, _ => 0.6), 1.0);
         Assert.Equal(90, DoneAt(_ => 40, at => (int)(at / 5) % 2 == 0 ? 3 : 0.5), 1.0);
     }
 
     // Asked twice a second.
-    private static double DoneAt(Func<double, double> asked, Func<double, double> cores)
+    private static double DoneAt(Func<double, long> asked, Func<double, double> cores)
     {
         var settling = new PeopleSettling();
         var worked = 7.0;

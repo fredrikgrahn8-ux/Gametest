@@ -269,7 +269,7 @@ internal sealed partial class PeopleTest : Node
         foreach (var row in Rows.DistinctBy(r => (r.Kind, r.Hour, r.IsAlone)).OrderBy(r => r.Hour == Afternoon))
         {
             await Put(row);
-            var (made, calm, clock) = (-1.0, Stopwatch.StartNew(), Stopwatch.StartNew());
+            var (made, calm, clock) = (-1L, Stopwatch.StartNew(), Stopwatch.StartNew());
             while (calm.Elapsed.TotalSeconds < CalmSeconds && clock.Elapsed.TotalSeconds < MostMakingSeconds)
             {
                 await NextFrame();
@@ -307,11 +307,11 @@ internal sealed partial class PeopleTest : Node
         settledFor = clock.Elapsed.TotalSeconds;
     }
 
-    private static double ShadersAsked() => new[]
+    private static long ShadersAsked() => new[]
     {
         RenderingServer.RenderingInfo.PipelineCompilationsCanvas, RenderingServer.RenderingInfo.PipelineCompilationsMesh, RenderingServer.RenderingInfo.PipelineCompilationsSurface,
         RenderingServer.RenderingInfo.PipelineCompilationsDraw, RenderingServer.RenderingInfo.PipelineCompilationsSpecialization,
-    }.Sum(i => (double)RenderingServer.GetRenderingInfo(i));
+    }.Sum(i => (long)RenderingServer.GetRenderingInfo(i));
 
     /// <summary>The whole screen, or as large a window without an edge where the screen is not of that size; and no waiting for the screen.</summary>
     private async Task TakeWindow()
