@@ -294,7 +294,7 @@
         },
         {
           "in": "alone",
-          "do": "ta korta steg åt *höger* med [D], tills det står {hidden} på *båda* ställena: vid honom och på din rad. Tryck [1] *en* gång, och tryck direkt: efter fem sekunder har du tappat låset, och då går inget skott.",
+          "do": "ta korta steg åt *höger* med [D], tills det står {hidden} på *båda* ställena: vid honom och på din rad. Tryck [1] *en* gång.",
           "until": "Skottet slår i lådan framför dig: det gnistrar på den, och det låter därifrån. Ingenting når honom, och ingenting når dig.",
           "up": [
             "D"
