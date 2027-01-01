@@ -10,9 +10,9 @@ using Fight = Gametest.Rules.Tests.Fights.KnownWatchFightsTests.Fight;
 namespace Gametest.Rules.Tests.Fights;
 
 /// <summary>
-/// Six more fights whose end was reckoned before they were fought, for the one who keeps watch when he gets behind something and comes round who stays there:
-/// by the game's own figures (<c>cluster/fight.json</c>), in the cell of <see cref="KnownWatchFightsTests"/>, with him at forty places spread over his round and a
-/// seed to each. What each came to is written in the test's output, also when it holds.
+/// Seven more fights, all but one with an end that was reckoned before they were fought, for the one who keeps watch when he gets behind something and comes
+/// round who stays there: by the game's own figures (<c>cluster/fight.json</c>), in the cell of <see cref="KnownWatchFightsTests"/>, with him at forty places
+/// spread over his round and a seed to each. What each came to is written in the test's output, also when it holds.
 /// </summary>
 public class KnownSpotsFightsTests(ITestOutputHelper output)
 {
@@ -21,6 +21,9 @@ public class KnownSpotsFightsTests(ITestOutputHelper output)
     // What the player does in each turn of a fight, by how many turns it has stood there.
     private delegate void Acts(Fight fight, int turns);
 
+    // The upper limit was reckoned for a player who stands anywhere. Here it comes in from outside and stops there, where the outer things cover him from it
+    // oftener: for that way in the same reckoning says 28 itself. So a small change of harm or aim can make this red with nothing wrong. Whoever sees it red
+    // asks for a ruling, and turns no figure of the game for it.
     [Fact]
     public void HeTakesCoverInAGoodPartOfTheFights()
     {
