@@ -376,8 +376,8 @@ public partial class CellWatchTests
         Assert.Equal(0, locks.Single(l => l.Turn == lowers.Turn).Lock);
     }
 
-    // He is felled on his way by one who stands outside what he keeps, and whom he fires back at. He looks at nobody while he lies there, also when one jogs by, and up again he
-    // begins at his first post, and goes the first leg.
+    // He is felled on his way by one who stands outside what he keeps, and whom he fires back at. He looks at nobody while he lies there, also
+    // when one jogs by, and up again he begins at his first post, and goes the first leg.
     [Fact]
     public void HeIsBackAtHisPostAfterAFall()
     {

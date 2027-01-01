@@ -61,7 +61,7 @@ public sealed partial class Cell
 
     // What one member is told of the turn's shots and of those it brought; null when it is told of none. The list is the caller's, and is
     // begun anew here.
-    private ShotsTold? AllToldTo(int playerId, Member member, IEnumerable<ShotToTell> shots, List<ToldShot> told)
+    private ShotsTold? AllToldTo(int playerId, Member member, ShotToTell[] shots, List<ToldShot> told)
     {
         told.Clear();
         foreach (var (shot, key, who, at) in shots)

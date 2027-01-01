@@ -67,6 +67,7 @@ public class CellHostWatchTests
         Assert.Equal("watch: raises the weapon at player 2", watch.First(l => l.Contains("weapon", StringComparison.Ordinal)));
         Assert.Contains("watch: lowers the weapon, from player 2", watch);
         Assert.DoesNotContain("watch: a step of his is refused", watch);
+        Assert.DoesNotContain(watch, l => l.StartsWith("watch: press", StringComparison.Ordinal));
 
         // He went before he was marked, and is back at his post when he is up.
         var seen = server.Told<Positions>().SelectMany(p => p.Others).Where(o => o.PlayerId == Watch.Id).Select(o => o.State).ToList();
@@ -117,6 +118,27 @@ public class CellHostWatchTests
         Assert.Contains(server.Log, l => l.StartsWith($"fight: player {Watch.Id} at player 1, Controlled Burst", StringComparison.Ordinal));
         Assert.Equal((Watch.Id, 1), server.Told<ShotsTold>()[0].Shots.Select(s => (s.Shooter, s.Target)).Single());
         Assert.Empty(server.Told<PressAnswer>());
+        Assert.Empty(server.ToPlayer(Watch.Id));
+    }
+
+    // One who has marked him and does not fire is felled by him, is told so as by anybody, and stands up again. Nothing is booked or saved for him.
+    [Fact]
+    public async Task WhoHeFellsIsFelledAsByAnybody()
+    {
+        await using var server = New(AtTheCar, ledgerTrial: true);
+        server.Join(Inside);
+        await server.UntilAsync(() => server.Told<Effect>().Any(e => e.WarnPercent > 0));
+        server.Send(new Mark(Watch.Id));
+        await server.UntilAsync(() => server.Log.Contains("trial: player 1 stands up"));
+        await server.UntilAsync(() => server.All<BookRequest>(Subjects.EconomyBook).Any() && server.Saves.Count > 0);
+
+        Assert.Contains("fight: player 1 falls", server.Log);
+        Assert.Contains("watch: press 1 goes", server.Log);
+        Assert.Equal((Watch.Id, 1), server.Told<ShotsTold>()[0].Shots.Select(s => (s.Shooter, s.Target)).Single());
+        Assert.Contains("trial: player 1 is down", server.Log);
+        Assert.Contains(server.Told<TrialNow>(), t => t is { State: (byte)TrialState.Down, What: (byte)TrialHit.ControlledBurst, By: Watch.Place });
+        Assert.All(server.All<BookRequest>(Subjects.EconomyBook), b => Assert.DoesNotContain($"{Watch.Id}", $"{b}", StringComparison.Ordinal));
+        Assert.All(server.Saves.SelectMany(s => s.Players), p => Assert.Equal(1, p.Player.PlayerId));
         Assert.Empty(server.ToPlayer(Watch.Id));
     }
 
@@ -259,8 +281,8 @@ public class CellHostWatchTests
         await server.UntilAsync(() => server.Told<Effect>(2).Any(e => e.WarnPercent > 0));
         server.Send(new Mark(Watch.Id), 2);
 
-        // At less than half a lock, which his helmet does not warn him of yet: he is felled before he has pressed anything.
-        await server.UntilAsync(() => server.Told<Effect>(2).Any(e => e.YourLock >= 35));
+        // At less than half a lock, which his helmet does not warn him of yet, and enough to fell him at the least throw: he has pressed nothing by then.
+        await server.UntilAsync(() => server.Told<Effect>(2).Any(e => e.YourLock >= 40));
         server.Send(new PressAbility(Burst, 1), 2);
         await server.UntilAsync(() => server.Log.Contains($"trial: player {Watch.Id} stands up"));
         await server.UntilAsync(() => server.Told<Positions>().Count >= 200);

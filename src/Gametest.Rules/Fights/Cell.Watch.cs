@@ -260,7 +260,8 @@ public sealed partial class Cell
         he.IsRefused = came == UpdateResult.Refused;
     }
 
-    // A mark that is refused is asked for again in the next turn, as his mind says, and costs nothing. What is said is what has come of it: also
+    // A mark that is refused is asked for again in the next turn, as his mind says. It is not asked for on one who was not in his last picture, whom a
+    // window could not point at either: it would be refused, and the cell looks through everybody to say so. What is said is what has come of it: also
     // that the rules have let go of one, as when that one fell.
     private void MarksAsHeWants(uint turn, Steering he, int whom)
     {
@@ -268,7 +269,7 @@ public sealed partial class Cell
         {
             ClearMark(Fights.Watch.Id);
         }
-        else if (whom != WatchMarks().Target)
+        else if (whom != WatchMarks().Target && WatchSees?.Others.Any(o => o.PlayerId == whom) == true)
         {
             Mark(Fights.Watch.Id, turn, whom);
         }
@@ -335,7 +336,7 @@ public sealed partial class Cell
         }
 
         WatchSees = states.Where(s => IsWatch(s.PlayerId)).Select(s => s.Message).SingleOrDefault();
-        WatchIsTold = shotsToTell.Count > 0 && members.TryGetValue(Fights.Watch.Id, out var he) ? AllToldTo(Fights.Watch.Id, he, shotsToTell.Select(ToTell), []) : null;
+        WatchIsTold = shotsToTell.Count > 0 && members.TryGetValue(Fights.Watch.Id, out var he) ? AllToldTo(Fights.Watch.Id, he, [.. shotsToTell.Select(ToTell)], []) : null;
         return [.. states.Where(s => !IsWatch(s.PlayerId))];
     }
 
