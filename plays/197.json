@@ -94,7 +94,7 @@
         {
           "system": "Linux",
           "date": "2027-01-01",
-          "by": "AI, with a script that went through the page's steps in order, alone in a small window, in 21 minutes: it pressed the keys, clicked on him and dragged with the right mouse button; the window was not made larger with its button, nobody listened to the sounds, and logging out was not tried"
+          "by": "AI, with a script that went through the page's steps in order, alone in a small window, in 21 minutes: it pressed the keys, clicked on him and dragged with the right mouse button; the window was not made larger with its button, nobody listened to the sounds, and logging out was not tried; the step aside from the plate, put in afterwards, was not tried"
         }
       ],
       "overview": [
@@ -158,7 +158,7 @@
           "shows": [
             1
           ],
-          "looksWrong": "nu skjuter han. Det är rätt: den som markerar honom får ingen varning. Det är ingen brådska ändå, för plåten tar en del. Blir han inte markerad: vrid dig med *höger* musknapp tills han inte är bakom din egen person, och klicka igen.",
+          "looksWrong": "nu skjuter han. Det är rätt: han ger ingen tid innan han skjuter på den som har markerat honom, fast {Someone aims at you} kan stå överst. Det är ingen brådska ändå, för plåten tar en del. Blir han inte markerad: vrid dig med *höger* musknapp tills han inte är bakom din egen person, och klicka igen.",
           "relies": [
             "turn",
             "fights"
@@ -166,10 +166,12 @@
         },
         {
           "in": "alone",
-          "do": "gå *runt änden* på plåten, och med [W] rakt till *2*: tätt bakom bromsskon, på samma sida som du kommer från. Läs din rad. Gå sedan runt änden på bromsskon till *3*, på *hans* sida, och läs den igen.",
-          "until": "På vägen dit står det inget om skydd. Vid *2* säger din rad {good cover}. Vid *3* är orden borta igen.",
+          "do": "börja med att ta små steg åt sidan med [A] eller [D] tills du är förbi plåtens ände: orden går bort. Gå tillbaka bakom den, så kommer de igen. Gå sedan *runt änden* på plåten och vänd dig mot *2* med *höger* musknapp, för [W] går dit din person är vänd. Gå med [W] till *2*: tätt bakom bromsskon, på samma sida som du kommer från. Läs din rad. Gå sedan runt änden på bromsskon till *3*, på *hans* sida, och läs den igen.",
+          "until": "Vid plåten gick orden bort när du steg ut, och kom igen bakom den. På vägen till *2* står det inget om skydd. Vid *2* säger din rad {good cover}. Vid *3* är orden borta igen.",
           "up": [
-            "W"
+            "W",
+            "A",
+            "D"
           ],
           "shows": [
             1
@@ -202,7 +204,7 @@
         },
         {
           "in": "alone",
-          "do": "gå runt änden på plåten och ställ dig *halvvägs till bromsskon*, mitt i det öppna. Läs talet, räkna till tjugo, och läs det igen. Stå sedan kvar tills du faller.",
+          "do": "gå runt änden på plåten, vänd dig mot bromsskon med *höger* musknapp, och ställ dig *halvvägs* dit, mitt i det öppna. Läs talet, räkna till tjugo, och läs det igen. Stå sedan kvar tills du faller.",
           "until": "Du vet ungefär hur mycket det sjönk i det *öppna*. Din rad hade inga ord om skydd där. Du har rest dig där du började, och det har stått {Whole again}.",
           "up": [
             "W"
@@ -233,7 +235,8 @@
           ],
           "shows": [
             3
-          ]
+          ],
+          "looksWrong": "faller du innan du har räknat klart har hans sida tagit *minst* så mycket som du hade kvar. Det räcker som svar."
         },
         {
           "ask": 2
@@ -243,14 +246,14 @@
         },
         {
           "in": "alone",
-          "do": "nu springer du mellan skydden. *Läs det här steget och det nästa först*. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga till *1*, klicka på honom, och vänta på hans första skott. Gå fram till änden på plåten, håll [Shift] och [W], och *spring* mot *2*. Släpp [Shift] när du är nästan framme, och ställ dig tätt bakom bromsskon.",
+          "do": "nu springer du mellan skydden. *Läs det här steget och det nästa först*. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga till *1*, klicka på honom, och vänta på hans första skott. Gå fram till änden på plåten, vänd dig mot *2* med *höger* musknapp, håll [Shift] och [W], och *spring* dit. Släpp [Shift] när du är nästan framme, och ställ dig tätt bakom bromsskon.",
           "until": "Du är framme på några sekunder, och din rad säger {good cover}. Du kan ha blivit träffad på vägen.",
           "up": [
             "Shift",
             "W"
           ],
           "shows": [
-            5
+            4
           ],
           "looksWrong": "träffar hans långa salva dig i det öppna kan du bara gå i tre sekunder, och då blir det långsamt och dyrt. Det kan hända, och det är rätt.",
           "relies": [
@@ -259,19 +262,19 @@
         },
         {
           "in": "alone",
-          "do": "vänta tills han har skjutit en gång till. Spring då tillbaka till *1* på samma sätt, och ställ dig tätt bakom plåten. Jogga sedan rakt ut till där du började, med [W].",
+          "do": "vänta tills han har skjutit en gång till. Vänd dig då mot *1* med *höger* musknapp, spring tillbaka på samma sätt, och ställ dig tätt bakom plåten. Vänd dig sedan mot där du började med *höger* musknapp, och jogga rakt ut dit med [W].",
           "until": "Du kom fram. Talet efter {Suit} har sjunkit, men du står upp. Du är ute, och ingen siktar på dig. Stå kvar där medan du svarar.",
           "up": [
             "Shift",
             "W"
           ],
           "shows": [
-            5
+            4
           ],
           "looksWrong": "han kan skjuta ett eller två skott till medan du joggar ut. Faller du på vägen: försök *en* gång till, och svara sedan som det är."
         },
         {
-          "ask": 5
+          "ask": 4
         },
         {
           "in": "alone",
@@ -282,7 +285,7 @@
             "A"
           ],
           "shows": [
-            4
+            5
           ],
           "looksWrong": "ser du honom inte fast du är förbi hörnet: vänta några sekunder, så kommer han fram till höger om den andra höga lådan.",
           "relies": [
@@ -291,14 +294,14 @@
         },
         {
           "in": "alone",
-          "do": "ta korta steg åt *höger* med [D], tills det står {hidden} på *båda* ställena: vid honom och på din rad. Tryck [1] *en* gång.",
+          "do": "ta korta steg åt *höger* med [D], tills det står {hidden} på *båda* ställena: vid honom och på din rad. Tryck [1] *en* gång, och tryck direkt: efter fem sekunder har du tappat låset, och då går inget skott.",
           "until": "Skottet slår i lådan framför dig: det gnistrar på den, och det låter därifrån. Ingenting når honom, och ingenting når dig.",
           "up": [
             "D"
           ],
           "numbers": "shots",
           "shows": [
-            4,
+            5,
             6
           ],
           "looksWrong": "du kan se honom på skärmen fast det står {hidden}. Kameran är bakom dig, så den ser förbi hörnet. Det är din persons ögon som räknas. {Someone aims at you} kan stå kvar en stund, för han har inte släppt dig."
@@ -312,7 +315,7 @@
           ],
           "numbers": "shots",
           "shows": [
-            4
+            5
           ],
           "looksWrong": "står det inga ord alls tog du ett för långt steg, eller så har *han* gått åt sidan: ta ett kort steg åt höger igen. *Det här vet vi om*: din person lutar sig inte ut, så det ser ut som om skottet går rakt genom lådan. Titta på honom i stället, där gnistrar det när du träffar. Dröjer du längre än tio sekunder kommer han joggande runt för att leta: då byts ordet för att *han* flyttar sig."
         },
@@ -324,12 +327,12 @@
             "W"
           ],
           "shows": [
-            4
+            5
           ],
           "looksWrong": "han kan skjuta ett skott eller två till på vägen. Faller du har du svarat klart på det här steget ändå."
         },
         {
-          "ask": 4
+          "ask": 5
         },
         {
           "in": "alone",
@@ -437,24 +440,6 @@
     },
     {
       "title": {
-        "sv": "Vid hörnet",
-        "en": "At the corner"
-      },
-      "given": {
-        "sv": "jag är dold bakom den höga lådan och han kan inte se mig",
-        "en": "I am hidden behind the hull and he cannot see me"
-      },
-      "when": {
-        "sv": "jag tar steg åt sidan mot dess hörn",
-        "en": "I step sideways towards its corner"
-      },
-      "then": {
-        "sv": "ordet byts, jag kan skjuta på honom, och han kan skjuta på mig men det mesta träffar lådan",
-        "en": "the word changes, I can shoot at him, and he can shoot at me but most of it hits the hull"
-      }
-    },
-    {
-      "title": {
         "sv": "Jag kommer över",
         "en": "I get across"
       },
@@ -469,6 +454,24 @@
       "then": {
         "sv": "jag blir skadad men kommer fram",
         "en": "I am hurt but get there"
+      }
+    },
+    {
+      "title": {
+        "sv": "Vid hörnet",
+        "en": "At the corner"
+      },
+      "given": {
+        "sv": "jag är dold bakom den höga lådan och han kan inte se mig",
+        "en": "I am hidden behind the hull and he cannot see me"
+      },
+      "when": {
+        "sv": "jag tar steg åt sidan mot dess hörn",
+        "en": "I step sideways towards its corner"
+      },
+      "then": {
+        "sv": "ordet byts, jag kan skjuta på honom, och han kan skjuta på mig men det mesta träffar lådan",
+        "en": "the word changes, I can shoot at him, and he can shoot at me but most of it hits the hull"
       }
     },
     {

@@ -118,6 +118,8 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | Whoever holds F at a step another is at sees himself cut with a torch; the others see him stand there with empty hands, which is what the server counts | the weapon rule's two windows |
 | Mouse controls: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
 | Mouse controls: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
+| A shot that did nothing, fired round a corner, can be drawn as ending in the hull for the one who did not fire. No harm is wrong. To mend before two people play | the final review of combat part 10 (#197), 1 January 2027; read in the code |
+| What is drawn as taking a round can be a thing that does not stand between the two. Harmless at the fallen car; to mend before a fight near the silo or the outpost | combat part 10 (#197); read in the code |
 
 ### Server and saves
 
@@ -168,7 +170,8 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A mend for a crash at start in the engine's library is ready on a branch and not taken in; the advice is to wait | the start crash |
 | Two small faults in what the check of the body's turn (a developer's tool) prints | the body's turn |
 | The economy bots: two gaps in their tests, their page calls thrown-away ore "lost", and one name in the code misleads | #166 |
-| About 400 old places in the code are not laid out as the formatting tool would have them | found while building |
+| 157 older lines in the code are not laid out as `dotnet format` wants them (about 400 places), so a check of the whole stays red | found while building; counted on combat part 10 (#197), 1 January 2027 |
+| 36 of the client's `.cs` files on `main` lack their `.uid` in git, while 142 have it, and combat part 10 adds two more: one rule is wanted | found on 1 January 2027 |
 
 ## Noted by the owner while playing, not blocking
 
