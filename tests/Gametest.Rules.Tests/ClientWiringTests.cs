@@ -1239,6 +1239,65 @@ public partial class ClientWiringTests
         Assert.InRange(menu.IndexOf("tree.Root.RemoveChild(from);", StringComparison.Ordinal), 1, menu.IndexOf("tree.Root.AddChild(to);", StringComparison.Ordinal));
     }
 
+    // One who plays alone gets one window: no second process, no port to hand the keys over by, and no slot. The two windows
+    // are still what [Enter] starts, since the page gives the focus to that button alone.
+    [Fact]
+    public void TheStartPageCanStartOneWindow()
+    {
+        var (scene, menu) = (Client("StartMenu.tscn"), Client("StartMenu.cs"));
+
+        Assert.Contains(
+            """
+            [node name="Alone" type="Button" parent="Center/Lines/Buttons"]
+            unique_name_in_owner = true
+            layout_mode = 2
+            text = "Start alone (1 window)"
+            """.ReplaceLineEndings("\n"),
+            scene,
+            StringComparison.Ordinal);
+        Assert.Contains("text = \"Start test match (2 windows)\"", scene, StringComparison.Ordinal);
+        Assert.InRange(scene.IndexOf("name=\"Alone\"", StringComparison.Ordinal), scene.IndexOf("name=\"Start\"", StringComparison.Ordinal), scene.Length);
+
+        // The page does not know which world the cluster runs, so it names none.
+        Assert.DoesNotContain("preset:", scene, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("alone = GetNode<Button>(\"%Alone\");", menu, StringComparison.Ordinal);
+        Assert.Contains("alone.Pressed += OnAlonePressed;", menu, StringComparison.Ordinal);
+        Assert.Contains("start.Pressed += OnStartPressed;", menu, StringComparison.Ordinal);
+        Assert.All(["alone.Pressed", "start.Pressed"], one => Assert.Equal(2, menu.Split(one).Length));
+
+        // Lit when the other is, and never otherwise.
+        var ready = Whole("public override void _Ready(");
+        Assert.All(["alone.Disabled = true;", "start.Disabled = true;"], off => Assert.Equal((2, 2), (ready.Split(off).Length, menu.Split(off).Length)));
+        Assert.Contains("alone.Disabled = false;", Whole("private void Show("), StringComparison.Ordinal);
+        Assert.Equal(2, menu.Split("alone.Disabled = false;").Length);
+
+        // This and nothing more: neither a second window nor a second match.
+        Assert.Equal(
+            """
+            private void OnAlonePressed()
+                {
+                    if (found is null)
+                    {
+                        return;
+                    }
+
+                    Swap(this, NewMatch(found, smokeRun: false, slot: null));
+            """.ReplaceLineEndings("\n"),
+            Whole("private void OnAlonePressed("));
+
+        Assert.Contains("TestMatch.StartSecondWindow(", Whole("private void OnStartPressed("), StringComparison.Ordinal);
+        var focus = Whole("private void FocusFirstButton(");
+        Assert.Contains("? start\n", focus, StringComparison.Ordinal);
+        Assert.DoesNotContain("alone", focus, StringComparison.Ordinal);
+
+        string Whole(string head)
+        {
+            var from = menu[menu.IndexOf(head, StringComparison.Ordinal)..];
+            return from[..from.IndexOf("\n    }", StringComparison.Ordinal)];
+        }
+    }
+
     // Asking uses the answer up, so it is asked once, and only for a put-back that is taken.
     [Fact]
     public void TheClientAsksTheTrialForANewPlace()

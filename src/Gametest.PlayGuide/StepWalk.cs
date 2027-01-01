@@ -18,10 +18,10 @@ internal sealed class StepWalk(InputMap map, IReadOnlySet<string> holdsOn)
     private IReadOnlyList<string> down = [];
     private Window? downIn;
 
-    /// <summary>Whether a window is one of the test match's.</summary>
+    /// <summary>Whether a window is one of the game's.</summary>
     /// <param name="window">The window.</param>
-    /// <returns>True for the first, the second and both.</returns>
-    public static bool IsGame(Window window) => window is Window.First or Window.Second or Window.Both;
+    /// <returns>True for the first, the second and both of the test match, and for the only one of "Start alone".</returns>
+    public static bool IsGame(Window window) => window is Window.First or Window.Second or Window.Both or Window.Alone;
 
     /// <summary>Goes through the steps.</summary>
     /// <param name="steps">The steps, in order.</param>
@@ -97,7 +97,7 @@ internal sealed class StepWalk(InputMap map, IReadOnlySet<string> holdsOn)
     {
         var allowed = window switch
         {
-            Window.First or Window.Second => key == "Enter" || map.Has(key),
+            Window.First or Window.Second or Window.Alone => key == "Enter" || map.Has(key),
             Window.Both => key is HandOver or "Esc",
             Window.Server => key is "Enter" or "Ctrl+C",
             Window.PowerShell => key == "Enter",
@@ -105,7 +105,7 @@ internal sealed class StepWalk(InputMap map, IReadOnlySet<string> holdsOn)
         };
         if (!allowed)
         {
-            return window is Window.First or Window.Second
+            return window is Window.First or Window.Second or Window.Alone
                 ? $"[{key}] is not in the client's input map"
                 : $"[{key}] is not a key for {Name(window)}";
         }

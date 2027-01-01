@@ -129,7 +129,7 @@ public static class Page
 
         text.Append(step.LooksWrong is { } odd ? $"<span class=\"aside\">Ser konstigt ut men är rätt: {Markup.Html(odd)}</span>" : string.Empty);
         var id = Id(part, text.ToString(), ids);
-        return $"<li><label for=\"{id}\"><input type=\"checkbox\" id=\"{id}\" /><span>{text}</span></label>{Copy(step)}</li>";
+        return $"<li><label for=\"{id}\"><input type=\"checkbox\" id=\"{id}\" /><span>{text}</span></label>{Copy(step)}{step.Drawn}</li>";
     }
 
     private static string Warning(Ready ready, string window) =>
@@ -188,6 +188,7 @@ public static class Page
         Window.First => Markup.Side(true),
         Window.Second => Markup.Side(false),
         Window.Both => "<b>Båda fönstren</b>",
+        Window.Alone => "<b>Spelet</b>",
         Window.Server => "<b>Servern</b>",
         Window.PowerShell => "<b>PowerShell</b>",
         Window.Page => "<b>Den här sidan</b>",

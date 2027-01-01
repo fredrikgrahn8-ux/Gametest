@@ -6,7 +6,10 @@ namespace Gametest.Rules;
 
 /// <summary>What a cell goes by where one practises: when, and where, those who fall stand up.</summary>
 /// <param name="Rules">When one who fell stands up, and when all are whole.</param>
-/// <param name="Start">Where a place starts, by its number counted from 0, and which way one looks there.</param>
+/// <param name="Start">
+/// Where a place starts, by its number counted from 0, and which way one looks there. Where somebody keeps watch it is asked for his
+/// place too (<see cref="Fights.Watch.Place"/>), which begins at his first post.
+/// </param>
 public sealed record TrialWorld(TrialRules Rules, Func<int, State> Start);
 
 // What follows a fall where one practises (the preset's "trial"). Who falls lies where it fell, stands up whole at its own start
@@ -276,12 +279,13 @@ public sealed partial class Cell
 
     /// <summary>
     /// Who has been heard from its start since the last call, after it stood up there. Each is to be saved in this turn: a save from
-    /// before does not say so, and a server that began with it would call back one who has walked off.
+    /// before does not say so, and a server that began with it would call back one who has walked off. The one who keeps
+    /// <see cref="Watch"/> is in no save, and not among them.
     /// </summary>
     /// <returns>The players, each once.</returns>
     public IReadOnlyList<int> HeardFromTheirStart()
     {
-        int[] heard = [.. heardFromStart.Distinct().Where(members.ContainsKey)];
+        int[] heard = [.. heardFromStart.Distinct().Where(id => members.ContainsKey(id) && !IsWatch(id))];
         heardFromStart.Clear();
         return heard;
     }

@@ -1,0 +1,366 @@
+{
+  "title": {
+    "sv": "Någon håller vakt vid bilen",
+    "en": "Somebody keeps watch at the car"
+  },
+  "intro": "Det här är första gången någon annan än du är där. En *bärgare* går runt den fallna bilen i dagsljus, stannar på fyra ställen och tittar utåt. Du spelar ensam, i *ett* fönster. Han hör dig, vänder sig, och siktar på dig om du går in. *I den här delen skjuter han aldrig*, vad du än gör: det kommer i nästa del, och den spelas samma kväll. Det är fyra meningar och ungefär tjugofem minuter, och en del av dem väntar du på att han ska komma runt. Det du dömer är om han känns som någon som vaktar.",
+  "unlocks": "Efter det här vet vi om man tror på honom innan han skjuter. Hur länge han väntar, hur nära man får gå och hur bra han ser är siffror i en fil: de kan ändras till nästa omgång utan att något byggs om.",
+  "english": "*Somebody keeps watch at the fallen car: he walks a round, turns to steps he hears, and raises the weapon at one who walks in. He does not fire in this part, whatever is done.* One start, one window, about twenty-five minutes. It is the first half of one evening: the part where he shoots back is played with it.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the salvager keeps watch, the first half of his evening (#$PR)",
+  "sentenceFiles": [
+    "sentences/the-salvager.feature"
+  ],
+  "newLooks": [
+    {
+      "what": "the head leads the turn of whoever turns on the spot, and the body comes after it",
+      "askedAgainAt": "G9"
+    },
+    {
+      "what": "the words \"the salvager\" for him who keeps watch",
+      "askedAgainAt": "F28"
+    }
+  ],
+  "feel": "a does he look as if he keeps watch, or as if he walks in a circle / b when he turned to you at the tall box, his head first and then the body: seen, natural / c did you know why he raised the weapon, and what to do about it / d the time from when you walked in till the weapon went up: too short, too long / e how near you came behind him, and was it exciting; 1 to 5 each, or some words",
+  "also": {
+    "sv": "Titta på hans fötter när han vänder sig på stället, och när han sätter av. Vad ser du?",
+    "en": "His feet when he turns on the spot, and when he sets off"
+  },
+  "untried": [
+    {
+      "id": "alone",
+      "what": {
+        "sv": "knappen som startar med ett enda fönster, och att göra det större",
+        "en": "the button that starts with one window only, and making it larger"
+      }
+    },
+    {
+      "id": "creep",
+      "what": {
+        "sv": "att gå och krypa med tangenterna [W] och vänster [Ctrl], och att släppa en markering med [Esc]",
+        "en": "walking and creeping with the keys [W] and the left [Ctrl], and letting go of a mark with [Esc]"
+      }
+    },
+    {
+      "id": "heard",
+      "what": {
+        "sv": "att höra hans steg genom den höga lådan, i dina högtalare eller hörlurar",
+        "en": "hearing his steps through the tall box, in your speakers or headphones"
+      }
+    },
+    {
+      "id": "turn",
+      "what": {
+        "sv": "att vända sig med höger musknapp, och att vrida bilden med vänster medan du kryper",
+        "en": "turning with the right mouse button, and turning the picture with the left one while creeping"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 2,
+    "note": "Det finns bara ett fönster, och det tar emot tangenterna hela tiden. Gå med [W] [A] [S] [D]. Du joggar från början. Håller du *vänster* [Ctrl] medan du går så *kryper* du, långsamt och tyst. *Dra med höger* musknapp vänder dig, *dra med vänster* vrider bara bilden. *Klicka inte på honom*: då markerar du honom, och det kan han ta illa upp. Fick han fyra hörn runt sig ändå: tryck [Esc] *en* gång, så släpper du honom. Trycker du [Esc] en gång till kommer {Log out}: tryck [Esc] igen, så går det bort.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "sätt på ljudet, helst i *hörlurar*: i steg tre går du efter hans steg. Ha den här sidan på telefonen om du kan.",
+        "until": "Du hör ljud från datorn."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* PowerShell-fönster från startmenyn, och kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "ifStuck": "Tappar du bort var du är: bilen är två *höga* grå lådor med låga lådor runt om, och du började ungefär femtio meter från den. Gå ut från den tills ingen siktar på dig, och börja om det steg du är på. Han går samma varv hela tiden, så det kommer alltid en ny chans. Gick krypandet fel: gå till 1 på bilden igen och vänta på nästa varv. Kom {Log out} när du inte ville det: tryck [Esc] igen. Försvinner fönstret: vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten.",
+  "starts": [
+    {
+      "title": {
+        "sv": "vakten vid bilen",
+        "en": "the watch at the car"
+      },
+      "minutes": 25,
+      "preset": "fight-alone",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2027-01-01",
+          "by": "AI, with a script that pressed the keys and dragged with both mouse buttons; the window was not made larger with its button, nobody listened to the steps, and logging out was not tried"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Hans varv, 4 min",
+          "you": "stå där du börjar och titta"
+        },
+        {
+          "what": "Han hör dig, 4 min",
+          "you": "stå bakom honom på håll, och jogga åt sidan med [D]"
+        },
+        {
+          "what": "Du kryper fram bakom honom, 8 min",
+          "you": "vänta, räkna, lyssna, och kryp med vänster [Ctrl] och [W]"
+        },
+        {
+          "what": "Han varnar dig, 4 min",
+          "you": "gå rakt in, stanna när han siktar, och gå ut igen"
+        }
+      ],
+      "steps": [
+        {
+          "use": "start-alone"
+        },
+        {
+          "in": "alone",
+          "do": "fönstret är litet: gör det större med knappen uppe till höger i ramen, om du vill. Titta sedan mot bilen utan att gå: två *höga* grå lådor, en rakt fram, till hälften skymd av din egen person, och en längre bort till vänster, och låga lådor runt om. Leta upp mannen som går där.",
+          "until": "Du ser honom gå. Han är liten på det här hållet, och ibland skymd av den höga lådan rakt fram.",
+          "relies": [
+            "alone"
+          ],
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "alone",
+          "do": "stå kvar och följ honom i ungefär två minuter. Räkna var han stannar.",
+          "until": "Han går hela varvet runt bilen på ungefär hundra sekunder och stannar en stund på fyra ställen, med blicken utåt. Han kan titta på dig en stund. Han siktar aldrig på dig, och ingen text om det kommer.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "alone",
+          "do": "jogga med [W] till *1* på bilden: snett åt höger, i en vid båge utanför de låga lådorna, tills den höga lådan står mellan dig och resten av bilen.",
+          "until": "Du står ungefär trettio meter från den höga lådan och ser dess långsida. Släpp [W].",
+          "up": [
+            "W"
+          ],
+          "picture": "plays/194-way.svg",
+          "looksWrong": "på bilden är din start längst ner och framåt är uppåt. Han vänder sig kanske efter dig redan nu: det är rätt.",
+          "relies": [
+            "creep",
+            "turn"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "stå still och vänta på honom. Han kommer från höger, stannar en stund framför lådan och går vidare åt vänster. *När han har gått förbi lådans vänstra ände och går bort från dig*, börja direkt, för efter ungefär tio sekunder står lådan mellan er: dra med *höger* musknapp så att du ser honom strax till *vänster* om din egen person. Håll sedan [D] i ungefär tre sekunder, och titta på honom hela tiden. Du joggar då åt sidan utan att vända dig.",
+          "until": "Efter ungefär två sekunder stannar han och vänder sig mot dig. Han är liten på det här hållet, men du ser att han vänder sig. Rör dig inte: han tittar en stund och går sedan vidare på sitt varv. Huvudet och kroppen får du se närmare i nästa del.",
+          "up": [
+            "D"
+          ],
+          "shows": [
+            2
+          ],
+          "looksWrong": "han kan titta på dig redan när han kommer från höger eller stannar framför lådan: då har han sett dig. Vänta tills han har gått vidare. Hann han bort innan du joggade: vänta på nästa varv.",
+          "relies": [
+            "turn"
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "alone",
+          "do": "gå tillbaka till *1* på bilden och ställ dig så att den höga lådan står mellan dig och bilen. Vänd dig mot den.",
+          "until": "Du ser lådans långsida rakt fram, och dess *vänstra* ände är den som är närmast platsen där du började.",
+          "up": [
+            "W",
+            "A",
+            "S",
+            "D"
+          ],
+          "picture": "plays/194-way.svg"
+        },
+        {
+          "in": "alone",
+          "do": "stå still och vänta på honom. Han kommer från höger, stannar en stund *framför* lådan, går vidare åt vänster och stannar *en gång till*, till vänster om lådan. Räkna inte då: du ser honom ju fortfarande. *När han har gått vidare därifrån och är helt borta bakom lådan*: räkna långsamt till åtta.",
+          "until": "Han har stannat två gånger där du ser honom, och är sedan borta. Det tar ungefär fyrtio sekunder från det att han lämnade stället framför lådan, och den sista biten ser du honom gå bort från dig. Du behöver inte räkna exakt: mellan fyra och tio sekunder går bra. Han kan titta på dig när han går förbi, men han siktar inte."
+        },
+        {
+          "in": "alone",
+          "do": "håll vänster [Ctrl] och [W], och kryp till *2*: lådans vänstra ände. Släpp inte [Ctrl] medan du går. Stanna tätt intill änden, inte framför den. Släpp sedan båda.",
+          "until": "Du står vid lådans vänstra ände. Han har inte vänt sig mot dig, och ingen text har kommit.",
+          "up": [
+            "Ctrl",
+            "W"
+          ],
+          "shows": [
+            3
+          ],
+          "relies": [
+            "creep"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "lyssna efter hans steg på andra sidan lådan. När du hör dem: räkna långsamt till tio. *Tystnar de innan du är klar* var det fel steg, för då stannade han på stället före: vänta på nästa steg och börja om från ett.",
+          "until": "Du har räknat till tio medan stegen fortsatte. Han går nu längs lådan, på den sida som du inte ser. Gör nästa steg *direkt*: läs det därför redan nu.",
+          "up": [],
+          "shows": [
+            3
+          ],
+          "relies": [
+            "creep",
+            "heard"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "håll vänster [Ctrl] och [W], och kryp runt änden, in på den sida av lådan som är mot bilen, och tätt längs den till dess andra ände. *Hör du hans steg fortfarande där: vänta tills de tystnar.* Är det tyst: stanna inte, utan kryp förbi änden och ut till *3*. Håll samtidigt *vänster* musknapp och vrid bilden åt höger.",
+          "until": "Han har stannat vid lådan med ryggen mot dig, ungefär tolv meter bort. Du ser honom till höger om din egen person. Vänster musknapp vred bara bilden: dra nu med *höger* musknapp mot honom, så att du själv vänder dig dit, och kryp rakt mot honom med [Ctrl] och [W]. Se hur nära du kommer. Släpp sedan allt, och titta på hans huvud och kropp när han vänder sig. Hann du inte fram i tid, eller fick han syn på dig för att du räknade för fort: gå ut till *1* igen och ta nästa varv. Har det inte gått efter *tre* försök: välj *Inte spelad* på mening 3, skriv att du inte hann, och gå vidare. Det är inte du som gör fel: han står bara sex sekunder.",
+          "looksWrong": "texten {The salvager hears you} kan komma några sekunder när du kryper in. Den säger att ljudet når honom, men den som kryper vänder han sig inte efter: kryp vidare. Han vänder sig och siktar när du är närmare än ungefär tio meter. Han gör det också när han går vidare, och det gör han efter bara sex sekunder: då får han syn på dig. Båda är rätt, och han skjuter inte. Frågan gäller *medan han stod*.",
+          "up": [
+            "Ctrl",
+            "W"
+          ],
+          "shows": [
+            3
+          ],
+          "relies": [
+            "creep",
+            "turn"
+          ]
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "alone",
+          "do": "jogga rakt ut från bilen med [W], åt det håll du kom ifrån, tills du är långt utanför de låga lådorna. Vänta där tills han går sitt varv igen.",
+          "until": "Ingen siktar på dig, och ingen text om det står kvar.",
+          "up": [
+            "W"
+          ],
+          "looksWrong": "han hör dig när du joggar, vänder sig och kan sikta på dig på vägen ut. Fortsätt bara: han skjuter inte."
+        },
+        {
+          "in": "alone",
+          "do": "vänta tills du *ser* honom. Jogga då rakt mot honom med [W], tills texten {Someone aims at you} kommer. Släpp [W] direkt.",
+          "until": "Han har stannat och vänt sig mot dig, och ett par sekunder efter att du kom in höjer han vapnet. Din skärm säger att någon siktar på dig.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            4
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "räkna ett, två. Vänd dig om med *höger* musknapp och jogga ut samma väg med [W], förbi de låga lådorna och en bit till. Titta bakåt med *vänster* musknapp.",
+          "until": "Texten går bort och han sänker vapnet. Han har inte skjutit, och efter en stund går han sitt varv igen.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            4
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "use": "close-alone"
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Han går sin vakt",
+        "en": "He keeps his watch"
+      },
+      "given": {
+        "sv": "jag står där jag börjar, utanför platsen",
+        "en": "I stand where I start, outside the place"
+      },
+      "when": {
+        "sv": "jag tittar på honom i två minuter och inte gör något",
+        "en": "I watch him for two minutes and do nothing"
+      },
+      "then": {
+        "sv": "han går runt bilen, stannar en stund på fyra ställen och låter mig vara: han kan titta på mig, men höjer aldrig vapnet",
+        "en": "he walks round the car, stops a while at four places, and leaves me alone: he may look at me, but never raises the weapon"
+      }
+    },
+    {
+      "title": {
+        "sv": "Han hör mig",
+        "en": "He hears me"
+      },
+      "given": {
+        "sv": "han har ryggen mot mig och jag är utanför platsen",
+        "en": "he has his back to me and I am outside the place"
+      },
+      "when": {
+        "sv": "jag joggar åt sidan",
+        "en": "I jog sideways"
+      },
+      "then": {
+        "sv": "han stannar och vänder sig mot mig, och efter en stund går han vidare",
+        "en": "he stops and turns to me, and after a while he goes on"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den som kryper kan komma nära",
+        "en": "One who creeps can come near"
+      },
+      "given": {
+        "sv": "han har stannat på ett av sina ställen och tittar utåt, och jag kommer från bilen med hans rygg mot mig",
+        "en": "he stands at one of his places and looks outward, and I come from the car with his back to me"
+      },
+      "when": {
+        "sv": "jag kryper mot honom",
+        "en": "I creep towards him"
+      },
+      "then": {
+        "sv": "han vänder sig inte innan jag är ungefär tio meter från honom",
+        "en": "he does not turn before I am about ten metres from him"
+      }
+    },
+    {
+      "title": {
+        "sv": "Han varnar mig",
+        "en": "He warns me"
+      },
+      "given": {
+        "sv": "han har sett mig komma in, och jag har inte markerat honom",
+        "en": "he has seen me come in, and I have not marked him"
+      },
+      "when": {
+        "sv": "han höjer vapnet, och jag vänder mig om och går ut igen",
+        "en": "he raises the weapon, and I turn round and walk out again"
+      },
+      "then": {
+        "sv": "min skärm har sagt att någon siktar på mig, han sänker vapnet, och han har inte skjutit",
+        "en": "my screen has told me that someone aims at me, he lowers the weapon, and he has not fired"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och ger dig meningsfilen som du ska lägga in på main. Sedan säger jag till när det går att merga, och i vilken ordning. *Merga inget innan dess*."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, så tittar jag på det."
+    }
+  ]
+}

@@ -3,6 +3,7 @@ using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
@@ -130,13 +131,13 @@ public static partial class GuiMatch
 
     /// <summary>
     /// The player within reach whose step at the silo can need a tool that lies in the bag, and the tool; null when nobody would
-    /// want one. A tool that they are seen to have in the hands they need not. What lies in their bag no one tells: the tool is offered then too.
+    /// want one, and never him who keeps watch, who takes nothing. A tool that they are seen to have in the hands they need not. What lies in their bag no one tells: the tool is offered then too.
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     public static (OtherSeen To, ThingCarried Thing)? ToGive(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
-        var id = ThingPick.NearestPlayer(sees.Others.Where(o => o.Place != 0).Select(o => (o.Id, o.XCm, o.ZCm)), sees.XCm, sees.ZCm);
+        var id = ThingPick.NearestPlayer(sees.Others.Where(o => o.Place is not (0 or Watch.Place)).Select(o => (o.Id, o.XCm, o.ZCm)), sees.XCm, sees.ZCm);
         return sees.Others.FirstOrDefault(o => o.Id == id) is { } to && Within(sees, to.XCm, to.ZCm, Cell.GiveReachCm)
             && WantedBy(to, sees.Job) is { } wanted && InBagOf(sees, wanted) is { } thing ? (to, thing) : null;
     }

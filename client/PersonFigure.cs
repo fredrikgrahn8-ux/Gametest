@@ -43,6 +43,9 @@ internal sealed partial class PersonFigure : Node3D
     private const double MostTurned = TowardMark.AllTheWayRound;
     private const double MostTurnedRunning = 63;
 
+    // Whose head goes so far before the body, in degrees, looks at nothing else than where it turns.
+    private const float LeadsWholly = 20;
+
     private readonly PersonAir air;
     private readonly PersonTools tools;
     private readonly IPersonDress? dress;
@@ -51,6 +54,7 @@ internal sealed partial class PersonFigure : Node3D
     private readonly PersonReach reach;
     private readonly Node3D weaponNode;
     private readonly BodyLean leans = new();
+    private readonly HeadLeads leads = new();
     private readonly Dictionary<InHand, Node3D> held = [];
     private readonly float chance;
     private readonly bool isPut;
@@ -64,6 +68,7 @@ internal sealed partial class PersonFigure : Node3D
     private FallenBody lying;
     private float fellFrom;
     private Vector3 stood;
+    private float walked;
     private float sinceLeap = 1;
     private float stoop = 1;
     private float press = 1;
@@ -75,6 +80,8 @@ internal sealed partial class PersonFigure : Node3D
     private float braced;
     private double goesTo;
     private float turned;
+    private float trails;
+    private float headBefore;
     private (ulong Who, Vector3 There, float Own)? aimedAt;
     private float worked;
     private float sees;
@@ -186,6 +193,12 @@ internal sealed partial class PersonFigure : Node3D
         }
     }
 
+    /// <summary>Whether the head goes first and the body after it when he turns on the spot: so it is of all but the one whose window it is, who turns with the mouse.</summary>
+    internal bool LeadsWithHead { get; set; }
+
+    /// <summary>Whether he is seen to fire. Of whoever fires at another than this window's nothing says that he has the weapon up, and the shot comes out of it as it is drawn: so the body comes to where he faces as if he had.</summary>
+    internal bool Fires { get; set; }
+
     /// <summary>For how many frames it has moved as it is told.</summary>
     public int FramesShown { get; private set; }
 
@@ -263,13 +276,15 @@ internal sealed partial class PersonFigure : Node3D
     {
         // The word that he is awake and his new place need not come in the same frame.
         var here = GlobalPosition;
-        var isLeap = FramesShown > 1 && LooseCloth.IsLeap(here.DistanceTo(stood));
+        walked = here.DistanceTo(stood);
+        var isLeap = FramesShown > 1 && LooseCloth.IsLeap(walked);
         sinceLeap = isLeap ? 0 : sinceLeap + step;
         stood = here;
         // Come to be seen or put somewhere else in this picture: nobody has started or stopped by it, and nothing is on its way.
         isPlaced = isLeap || FramesShown == 1;
         if (isPlaced)
         {
+            leads.Put();
             leans.Stand();
         }
 
@@ -288,7 +303,9 @@ internal sealed partial class PersonFigure : Node3D
         if (lies != (before.Deed == Deed.Lies))
         {
             body.Posed = lies ? PlaceholderBody.Fall : null;
-            fellFrom = GetParent<Node3D>().GlobalRotation.Y + turned;
+            // The fall has the body from where it was seen last, also in the middle of a turn on the spot.
+            fellFrom = GetParent<Node3D>().GlobalRotation.Y + turned + trails;
+            leads.LetTheBodyGo();
         }
 
         lying = around.Lies ?? lying;
@@ -379,7 +396,8 @@ internal sealed partial class PersonFigure : Node3D
             // The mouse turns the player still, and not who lies there.
             ? Mathf.AngleDifference(own, Mathf.LerpAngle(fellFrom, LiesTo, share))
             : Mathf.DegToRad((float)TowardMark.Now(Mathf.RadToDeg(turned), wanted, moved.Left, most, step));
-        var stands = new Quaternion(Vector3.Up, turned);
+        Lead(own, step);
+        var stands = new Quaternion(Vector3.Up, turned + trails);
         var level = parent.GlobalBasis.Orthonormalized().Inverse();
         Position = fell > 0 ? share * (level * Moved()) : Vector3.Zero;
         if (fell > 0 && body.Ground is { } ground)
@@ -389,6 +407,20 @@ internal sealed partial class PersonFigure : Node3D
         }
 
         Quaternion = stands;
+    }
+
+    /// <summary>How far behind the body is of one who turns on the spot, and how far before it the head: both to the left, the body in radians and the head in degrees. Nothing else than how he is drawn goes by it: the legs of one who walks off go where he faces.</summary>
+    private void Lead(float own, float step)
+    {
+        if (!LeadsWithHead)
+        {
+            return;
+        }
+
+        leads.ChestTurned = body.ChestTurned;
+        var stands = leads.Stands(now.Speed, walked, step);
+        var turn = leads.Next(-Mathf.RadToDeg(own), stands && now.Deed == Deed.None && fell <= 0, now.Ready || now.Aims || now.TakesAim || Fires, step);
+        (trails, headBefore) = (Mathf.DegToRad((float)turn.BodyBehind), -(float)turn.HeadAhead);
     }
 
     // How far to the left of where the player faces this is that is so far from him.
@@ -525,6 +557,10 @@ internal sealed partial class PersonFigure : Node3D
             left = Mathf.Lerp((float)left, Math.Clamp(Mathf.RadToDeg(Mathf.Atan2(-to.X, -to.Z)), -62, 62), part);
             up = Mathf.Lerp((float)up, Math.Clamp(Mathf.RadToDeg(Mathf.Atan2(to.Y, new Vector2(to.X, to.Z).Length())), -28, 22), part);
         }
+
+        // Whoever turns on the spot looks where he turns, and at nothing else until the body has nearly come.
+        var elsewhere = 1 - Math.Min(Math.Abs(headBefore) / LeadsWholly, 1);
+        (left, up) = ((left * elsewhere) + headBefore, up * elsewhere);
 
         var shrug = (now.Rain ? 9 : 0) + (5 * (float)now.Cold) + (now.Deed == Deed.Lifts ? 6 : 0) + (3 * (float)now.Load);
         var more = lean + (34 * stooped) - (11 * flinch);

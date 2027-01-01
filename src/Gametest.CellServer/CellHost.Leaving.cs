@@ -219,7 +219,8 @@ public sealed partial class CellHost
         backs.Went(playerId, turn, window);
     }
 
-    // Who has gone, and then what is said to the players: nothing to one that has, or whose window is gone.
+    // Who has gone, and then what is said to the players: nothing to one that has, or whose window is gone, and nothing to the one who keeps watch,
+    // who never had one. It is the only way to them.
     private async Task TellPlayersAsync(List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers, CancellationToken cancellation)
     {
         foreach (var (playerId, window) in gone)
@@ -227,7 +228,7 @@ public sealed partial class CellHost
             await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(new Envelope(playerId, true, [], server, fence, window, true)), cancellationToken: cancellation).ConfigureAwait(false);
         }
 
-        foreach (var (playerId, reliable, message) in toPlayers.Where(m => !gone.ContainsKey(m.PlayerId) && !cell.IsAway(m.PlayerId)))
+        foreach (var (playerId, reliable, message) in toPlayers.Where(m => !gone.ContainsKey(m.PlayerId) && !cell.IsAway(m.PlayerId) && !cell.IsWatch(m.PlayerId)))
         {
             var payload = Codec.Encode(message);
             load.Sent(playerId, payload.Length);

@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 
@@ -413,6 +414,21 @@ public class GuiMatchTests
         Assert.Null(GuiMatch.ToGive(sees with { Others = [new(2, 2, Cell.GiveReachCm + 1, 0) { AtStep = 1 }] }));
         Assert.Null(GuiMatch.ToGive(sees with { Carried = [Tool with { Place = GearPlace.Tool }] }));
         Assert.Equal(new ComradeHere(2, ThingKind.Tool), GuiMatch.StateOf(sees).Comrade);
+    }
+
+    // He who keeps watch is no comrade: he takes nothing, and hides nobody who does, however near he stands.
+    [Fact]
+    public void NoCardOffersToGiveHimAnything()
+    {
+        OtherSeen he = new(Watch.Id, Watch.Place, 200, 0) { AtStep = 1 };
+        var sees = Sees with { Others = [he], Carried = [Tool, Torch] };
+        Assert.Null(GuiMatch.ToGive(sees));
+        Assert.Null(GuiMatch.StateOf(sees).Comrade);
+        Assert.DoesNotContain(GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, true), i => i.Does == GuiDo.Give);
+        Assert.Equal(2, GuiMatch.ToGive(sees with { Others = [he, new(2, 2, Cell.GiveReachCm, 0) { AtStep = 1 }] })!.Value.To.Id);
+
+        // The old screen's key gives to whoever stands nearest, and he is not asked there either.
+        Assert.Contains("var players = others.Where(o => o.Key != Watch.Id).Select(", ClientProject.RepoFile("client", "Match.cs"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1067,7 +1067,7 @@ public class GuiFightTests
         Assert.Equal("It is spent. Two more hits take you down.", GuiWords.SuitWhy(new(0, BodyState.Healthy)));
         Assert.Equal("Hit: -8", PerceptionText.HitLine(8));
         Assert.True(GuiMatch.StateOf(Sees(new(Ours))).InFight);
-        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit", "in a fight, someone begins to aim", "in a fight, they still aim", "in a fight, someone takes aim", "in a fight, someone takes aim, and nobody is marked", "in a fight, you can only walk", "in a fight, an aim that was refused", "in a fight, refused at work"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
+        Assert.Equal(["in a fight, ready", "in a fight, in the pause", "in a fight, the suit is spent", "in a fight, refused at a run", "in a fight, a hit has just taken of the suit", "in a fight, someone begins to aim", "in a fight, they still aim", "in a fight, someone takes aim", "in a fight, someone takes aim, and nobody is marked", "in a fight, you can only walk", "in a fight, an aim that was refused", "in a fight, the salvager has raised the weapon", "in a fight, refused at work"], GuiStates.InTheMatch.Where(s => s.State.InFight).Select(s => s.Name));
     }
 
     private static string Client(string file) => ClientProject.RepoFile("client", file).ReplaceLineEndings("\n");

@@ -69,12 +69,33 @@ public class FightSoundsTests
         Assert.Equal(new SoundLayer(Sound.SuitHit, OwnHitLufs), hit);
 
         // Nor of one whose body is not at hand for as long as anything of the shot is seen; but what lands on the own suit is felt.
-        fight.Shots.Take(Told(60, Shot(77, Third), Shot(77, Me)), Me, 2_000);
+        fight.Shots.Take(Told(60, Shot(77, Third)), Me, 2_000);
+        fight.Shots.Take(Told(61, Shot(77, Me)), Me, 2_000);
         Assert.Equal([(Sound.SuitHit, (SoundPlace?)null)], fight.Hear(2_000).Select(l => (l.Sound, l.Place)));
         const int over = 2_000 + ShotsShown.LandsMs + ShotsShown.HitMs;
         Assert.Empty(fight.HearUntil(2_016, over));
         fight.Bodies.Add(new BodySeen(77, BodyState.Healthy, East));
         Assert.Empty(fight.HearUntil(over, 2_990));
+    }
+
+    // Whom it was fired at is not known: the bang from where the one who fires stands, and no hit. When the other server names him in the
+    // middle of it, the hit is heard as well, and no bang again.
+    [Fact]
+    public void AShotAtOneWhoIsNotSeenIsHeardFiredAndNoMore()
+    {
+        var fight = new Fight();
+        fight.Shots.Take(Told(50, Shot(Him, 0, FightHeft.None)), Me, 1_000);
+        var heard = fight.Hear(1_000);
+        Assert.Equal([East, East, East], heard.Where(l => l.Sound == Sound.CarbineNear).Select(l => l.Place));
+        Assert.DoesNotContain(heard, l => l.Sound == Sound.SuitHit);
+        Assert.Empty(fight.HearUntil(1_016, 3_000));
+
+        fight.Shots.Take(Told(80, Shot(Him, 0, FightHeft.None)), Me, 4_000);
+        Assert.Equal(3, fight.Hear(4_000).Count(l => l.Sound == Sound.CarbineNear));
+        fight.Shots.Take(Told(81, Shot(Him, Third) with { Ago = 1 }), Me, 4_100);
+        var (hit, atMs) = Assert.Single(fight.HearUntil(4_100, 6_000));
+        Assert.Equal(Sound.SuitHit, hit.Sound);
+        Assert.InRange(atMs + hit.DelayMs, 4_000 + ShotsShown.LandsMs, 4_000 + ShotsShown.LandsMs + 60);
     }
 
     // Who fired is told before where he is, or that is lost on the way: the eye shows the shot as soon as he is there, and so it is heard, but only

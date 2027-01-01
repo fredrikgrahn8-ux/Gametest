@@ -17,8 +17,8 @@ public static class TownShots
 // The cell's side of it: a client that asks anyway is told, but not for each press.
 public sealed partial class Cell
 {
-    /// <summary>Whether one of this cell's members is out of town; false in a world without the outpost.</summary>
-    public bool SomeoneIsOut => Outpost && members.Values.Any(m => !InTown(m.State));
+    /// <summary>Whether one of this cell's players is out of town; false in a world without the outpost. The one who keeps <see cref="Watch"/> is none.</summary>
+    public bool SomeoneIsOut => Outpost && members.Any(m => !IsWatch(m.Key) && !InTown(m.Value.State));
 
     /// <summary>
     /// Whether a member kept from shooting (<see cref="BarredFromShooting"/>) is to be told and the log to say so: at most

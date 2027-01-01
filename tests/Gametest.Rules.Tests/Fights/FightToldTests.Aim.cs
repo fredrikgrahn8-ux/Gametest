@@ -2,8 +2,10 @@ using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
+using Gametest.Rules.Sounds;
 
 namespace Gametest.Rules.Tests.Fights;
 
@@ -509,6 +511,63 @@ public partial class FightToldTests
         world.Run(2);
         Assert.Equal((0u, East), (world.StateOf(Three).Others.Single(o => o.PlayerId == One).AimGoesAt, world.ServerOf(One)));
         Assert.Single(world.Told);
+    }
+
+    // He is long on his way in the middle of it, so his burst goes three turns late on the other side, and it is told late to one who is
+    // himself on his way then: of each it is drawn and heard, once and whole.
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 5)]
+    [InlineData(true, 5)]
+    public void ABurstThatGoesLateAndIsToldLateIsSeenAndHeardOnce(bool isLate, uint heldFor)
+    {
+        var world = OverTheBorder();
+        world.IsLate = _ => isLate;
+        world.Run(1);
+        var at = world[West].SaveOf(One)!.State;
+        world[West].Update(One, new PlayerState(1, at));
+        world[West].Update(One, new PlayerState(2, at));
+        var goesAt = world.Turn + 1 + Aim;
+        world[West].Press(One, Heavy, 1, world.Turn + 1);
+        world.Run(1);
+        world.HeldFor = Aim + 2 - (isLate ? 1u : 0);
+        world.HandsOver(One);
+        world.Run((int)Aim + 2);
+        Assert.Empty(world.Told);
+        world.HeldFor = heldFor;
+        if (heldFor > 0)
+        {
+            world.HandsOver(Three);
+        }
+
+        world.Run(20);
+        Assert.Equal(goesAt + AimTold.LetGoAfterTurns, Assert.Single(world.Told).Shot.Turn);
+        var latest = 0;
+        foreach (var player in Enumerable.Range(One, 4))
+        {
+            var told = Assert.Single(world.SeenBy, s => s.Player == player);
+            Assert.Equal((player, One, Two, Heavy), (player, told.Shot.Shooter, told.Shot.Target, told.Shot.Ability));
+            latest = Math.Max(latest, told.Shot.Ago);
+            var (shots, ear) = (new ShotsShown(), new FightHeard());
+            BodySeen[] bodies = [.. Enumerable.Range(One, 4).Select(id => new BodySeen(id, BodyState.Healthy, id == player ? null : new SoundPlace(10, id)))];
+            var (drawn, heard) = (new HashSet<long>(), new HashSet<(int Id, int Rounds)>());
+            for (var ms = 0; ms < 3_000; ms += 16)
+            {
+                if (ms == 160)
+                {
+                    shots.Take(new(told.Turn, [told.Shot]), player, ms);
+                }
+
+                drawn.UnionWith(shots.Now(ms).Where(s => s.Fires && s.Ability == FightAbility.CoveringFire).Select(s => s.Number));
+                heard.UnionWith(ear.Look(new SoundSeen(), shots.Now(ms), bodies, player, ShotSounds.Weapon, ms).Fires.Select(f => (f.Id, f.Rounds)));
+            }
+
+            Assert.Single(drawn);
+            Assert.Equal([ShotsShown.MostRounds], heard.Select(h => h.Rounds));
+        }
+
+        Assert.True(heldFor == 0 || latest >= 5, $"told at most {latest} turns late");
     }
 
     [Fact]

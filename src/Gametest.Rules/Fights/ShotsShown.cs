@@ -5,7 +5,7 @@ namespace Gametest.Rules.Fights;
 
 /// <summary>One thing that a client shows of a shot: that it is fired, what came of it, or both.</summary>
 /// <param name="Shooter">The player who fired it, or 0 when this client does not see who.</param>
-/// <param name="Target">The player it was fired at.</param>
+/// <param name="Target">The player it was fired at, or 0 while this client does not know whom: then there is no line and no heft.</param>
 /// <param name="AtMs">From when it is shown, in milliseconds.</param>
 /// <param name="Fires">Whether it is seen fired: the flash and the tracer. The heft is seen when the last round has landed then, and else at once.</param>
 /// <param name="Heft">Whether it was a graze, a hit or a bite; null when it did nothing, or when nobody has told of it.</param>
@@ -40,6 +40,9 @@ public sealed class ShotsShown
 
     /// <summary>For how long a shot is one of those that are shown, in milliseconds: nothing of it is seen longer.</summary>
     public const int ShownMs = 1_000;
+
+    /// <summary>A shot that is told of more turns than this after it was fired is not shown: had it been told in time, nothing of it would be seen any more.</summary>
+    public const int NewsForTurns = ShownMs / TurnClock.TurnMilliseconds;
 
     /// <summary>For how long what came of an own shot waits for the shot itself to be shown, in milliseconds. They come in the same turn, and in either order.</summary>
     public const int WaitMs = 100;
@@ -79,7 +82,9 @@ public sealed class ShotsShown
     private const int KnownMs = 5_000;
 
     private readonly List<Shown> shots = [];
-    private readonly Dictionary<(int Shooter, int Target, uint Turn), long> known = [];
+
+    // Nobody fires twice in a turn. With each is what is shown of it as long as nobody has said whom it was fired at.
+    private readonly Dictionary<(int Shooter, uint Turn), (long AtMs, Shown? Unnamed)> known = [];
     private long numbers;
 
     // What is told of an own shot that has not been shown to go yet.
@@ -115,26 +120,43 @@ public sealed class ShotsShown
         }
     }
 
-    /// <summary>What the server tells of. A shot that has been told of already is left out, but for those of whom nobody is said to have fired them: they cannot be told apart.</summary>
+    /// <summary>
+    /// What the server tells of. A shot that has been told of already is left out, but for those of whom nobody is said to have fired them: they cannot be told apart.
+    /// Of one that was told of without its target only that is taken, and what it did: what is seen of it goes on, and does not begin again.
+    /// One that is too old (<see cref="NewsForTurns"/>) is left out altogether.
+    /// </summary>
     /// <param name="told">What it tells.</param>
     /// <param name="ownId">The player's own number: of an own light shot only the heft is new.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
     public void Take(ShotsTold told, int ownId, long nowMs)
     {
         ArgumentNullException.ThrowIfNull(told);
-        foreach (var old in known.Where(k => nowMs - k.Value >= KnownMs).Select(k => k.Key).ToArray())
+        foreach (var old in known.Where(k => nowMs - k.Value.AtMs >= KnownMs).Select(k => k.Key).ToArray())
         {
             known.Remove(old);
         }
 
         foreach (var shot in told.Shots)
         {
-            if (shot.Shooter != 0 && !known.TryAdd((shot.Shooter, shot.Target, unchecked(told.Turn - shot.Ago)), nowMs))
+            if (shot.Ago > NewsForTurns)
             {
                 continue;
             }
 
-            FightHeft? heft = (FightHeft)shot.Heft is var it and (FightHeft.Graze or FightHeft.Hit or FightHeft.Bite) ? it : null;
+            FightHeft? heft = shot.Target != 0 && (FightHeft)shot.Heft is var it and (FightHeft.Graze or FightHeft.Hit or FightHeft.Bite) ? it : null;
+            var key = (shot.Shooter, unchecked(told.Turn - shot.Ago));
+            if (shot.Shooter != 0 && known.TryGetValue(key, out var before))
+            {
+                if (shot.Target != 0 && before.Unnamed is { } unnamed)
+                {
+                    known[key] = (before.AtMs, null);
+                    Names(unnamed, shot.Target, heft, nowMs);
+                }
+
+                continue;
+            }
+
+            Shown? shown = null;
             var ability = (FightAbility)shot.Ability;
             if (shot.Shooter == ownId && RoundsOf(ability) == Rounds)
             {
@@ -142,7 +164,12 @@ public sealed class ShotsShown
             }
             else if (shot.Shooter != 0 || heft is not null)
             {
-                Add(shot.Shooter, shot.Target, nowMs, fires: shot.Shooter != 0, heft, ability: ability);
+                shown = Add(shot.Shooter, shot.Target, nowMs, fires: shot.Shooter != 0, heft, ability: ability);
+            }
+
+            if (shot.Shooter != 0)
+            {
+                known.Add(key, (nowMs, shot.Target == 0 ? shown : null));
             }
         }
     }
@@ -177,7 +204,7 @@ public sealed class ShotsShown
     /// <summary>Whom this player fires a long burst at, while it still comes out of the muzzle: until then one stands as one aimed, though the aim was over when it went.</summary>
     /// <param name="playerId">The player.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
-    /// <returns>The other's number; null for one who fires none.</returns>
+    /// <returns>The other's number, or 0 when it is not known whom; null for one who fires none.</returns>
     public int? FiresLongAt(int playerId, long nowMs)
     {
         foreach (var one in shots)
@@ -191,6 +218,12 @@ public sealed class ShotsShown
 
         return null;
     }
+
+    /// <summary>Whether this player is seen to fire, whatever and at whomever, until the last round is there: so long all of him faces where he is told to, for the shot comes out of the muzzle as it is drawn (<see cref="Bodies.HeadLeads"/>).</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    public bool IsFiring(int playerId, long nowMs) =>
+        shots.Exists(s => s.Shot.Fires && s.Shot.Shooter == playerId && nowMs >= s.Shot.AtMs && nowMs - s.Shot.AtMs < FiresMs(s.Shot.Ability));
 
     /// <summary>Those that are drawn when there are more than can be: the nearest <see cref="MostAtATime"/>.</summary>
     /// <param name="shots">The shots.</param>
@@ -254,6 +287,14 @@ public sealed class ShotsShown
         }
     }
 
+    // Whom it was fired at is told after it began. The rounds that are left go to him, and what they did is seen as the third lands, or at
+    // once when that is over: by itself, for whoever has looked at the shot has seen that nothing was said of it.
+    private void Names(Shown shown, int target, FightHeft? heft, long nowMs)
+    {
+        shown.Shot = shown.Shot with { Target = target };
+        AddHeft(shown.Shot.Shooter, target, Math.Max(nowMs, shown.Shot.AtMs + LandsMs), heft);
+    }
+
     private void AddHeft(int shooter, int target, long atMs, FightHeft? heft)
     {
         if (heft is not null)
@@ -262,8 +303,12 @@ public sealed class ShotsShown
         }
     }
 
-    private void Add(int shooter, int target, long atMs, bool fires, FightHeft? heft, byte? press = null, FightAbility ability = FightAbility.ControlledBurst) =>
-        shots.Add(new(new(shooter, target, atMs, fires, heft, ++numbers, ability), press));
+    private Shown Add(int shooter, int target, long atMs, bool fires, FightHeft? heft, byte? press = null, FightAbility ability = FightAbility.ControlledBurst)
+    {
+        var shown = new Shown(new(shooter, target, atMs, fires, heft, ++numbers, ability), press);
+        shots.Add(shown);
+        return shown;
+    }
 
     // The press is null for all that the player has not pressed.
     private sealed class Shown(ShotSeenNow shot, byte? press)

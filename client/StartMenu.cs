@@ -7,10 +7,10 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The start menu: the client's build, the cluster found by LAN discovery and its build, the button to the test
-/// match, the two renderer-measurement buttons, the carbine's test bench and "Walk the ground". Also the entry point
-/// that reads the command line and goes straight to the match, the renderer measurement, the test bench or "Walk the
-/// ground" when told to.
+/// The start menu: the client's build, the cluster found by LAN discovery and its build, the buttons to the test match
+/// and to one window alone, the two renderer-measurement buttons, the carbine's test bench and "Walk the ground". Also the
+/// entry point that reads the command line and goes straight to the match, the renderer measurement, the test bench or
+/// "Walk the ground" when told to.
 /// </summary>
 public partial class StartMenu : Control
 {
@@ -33,6 +33,7 @@ public partial class StartMenu : Control
     private Control manual = null!;
     private LineEdit addressField = null!;
     private Button start = null!;
+    private Button alone = null!;
     private Button measureForward = null!;
     private Button measureMobile = null!;
     private Control? autoFocused;
@@ -95,9 +96,11 @@ public partial class StartMenu : Control
         manual = GetNode<Control>("%Manual");
         addressField = GetNode<LineEdit>("%Address");
         start = GetNode<Button>("%Start");
+        alone = GetNode<Button>("%Alone");
         GetNode<Label>("%Client").Text = $"Client  {ClientStamp.Display}";
         GetNode<Button>("%Connect").Pressed += OnConnectPressed;
         start.Pressed += OnStartPressed;
+        alone.Pressed += OnAlonePressed;
         measureForward = GetNode<Button>("%MeasureForward");
         measureMobile = GetNode<Button>("%MeasureMobile");
         measureForward.Pressed += () => OnMeasurePressed("forward_plus");
@@ -105,6 +108,7 @@ public partial class StartMenu : Control
         GetNode<Button>("%Bench").Pressed += () => Swap(this, new Bench());
         GetNode<Button>("%Walk").Pressed += () => Swap(this, NewWalk(null, null));
         start.Disabled = true;
+        alone.Disabled = true;
         manual.Visible = false;
         mismatch.Visible = false;
 
@@ -324,6 +328,7 @@ public partial class StartMenu : Control
         mismatch.Visible = clusterStamp.Commit != ClientStamp.Commit;
         manual.Visible = false;
         start.Disabled = false;
+        alone.Disabled = false;
     }
 
     private void OnConnectPressed()
@@ -368,6 +373,17 @@ public partial class StartMenu : Control
         Swap(this, match);
     }
 
+    /// <summary>One window and nobody at another: a match without a slot has the keys and all sound from the start.</summary>
+    private void OnAlonePressed()
+    {
+        if (found is null)
+        {
+            return;
+        }
+
+        Swap(this, NewMatch(found, smokeRun: false, slot: null));
+    }
+
     private void OnMeasurePressed(string renderingMethod)
     {
         if (measurePid != 0)
@@ -388,8 +404,8 @@ public partial class StartMenu : Control
     /// <summary>
     /// Gives the focus to Start once it is enabled (the cluster found), so a gamepad can press it with <c>ui_accept</c>
     /// and move from it with <c>ui_up</c>, <c>ui_down</c>, <c>ui_left</c> and <c>ui_right</c>. Before that it goes to
-    /// the manual address field if that is shown, else nowhere; it never lands on a button that starts something other
-    /// than the match. It is left alone once the player has moved it elsewhere.
+    /// the manual address field if that is shown, else nowhere; it never lands on a button that starts anything other
+    /// than the test match with its two windows. It is left alone once the player has moved it elsewhere.
     /// </summary>
     private void FocusFirstButton()
     {
@@ -399,7 +415,7 @@ public partial class StartMenu : Control
             return;
         }
 
-        // Only the match is focused by itself: never a button that starts a measurement, the bench or the walk.
+        // Only the test match with its two windows is focused by itself: never a button that starts anything else.
         Control? first = start.IsVisibleInTree() && !start.Disabled
             ? start
             : addressField.IsVisibleInTree() ? addressField : null;

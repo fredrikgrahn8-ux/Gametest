@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Gametest.Logic.Fights;
 using Gametest.Rules.Fights;
 
@@ -99,6 +101,81 @@ public class FightFileTests
             var heavy = FightFile.Parse(json).Of(FightAbility.CoveringFire)!;
             return (heavy.OnlyWalksTurns, heavy.OnlyWalksRestTurns);
         }
+    }
+
+    // What the plan says of him, and what our own file does: neither is asked of the game's, whose figures may be turned.
+    [Fact]
+    public void TheOpponentsFiguresAreRead()
+    {
+        var said = Ours[..Ours.IndexOf("\"opponent\"", StringComparison.Ordinal)] + """
+            "opponent": {
+              "post": { "standsSeconds": 6, "seesDegrees": 200, "looksSeconds": 4, "looksAgainSeconds": 12, "raisesWithinMetres": 40, "lowersBeyondMetres": 42, "keepsWithinMetres": 36 },
+              "grades": { "first": { "seesLateSeconds": 1.2 } }
+            }
+            }
+            """;
+        Assert.Equal((60, 200, 40, 120, 4_000, 4_200, 3_600, 12), Said(said));
+        Assert.Equal((50, 180, 30, 100, 3_000, 3_300, 2_500, 9), Said(Ours));
+
+        static (int, int, int, int, int, int, int, int) Said(string json)
+        {
+            var his = FightFile.Parse(json).Opponent!;
+            return (his.StandsTurns, his.SeesDegrees, his.LooksTurns, his.LooksAgainTurns, his.RaisesWithinCm, his.LowersBeyondCm, his.KeepsWithinCm, his.SeesLateTurns);
+        }
+    }
+
+    [Theory]
+    [InlineData("opponent")]
+    [InlineData("post")]
+    [InlineData("standsSeconds")]
+    [InlineData("seesDegrees")]
+    [InlineData("looksSeconds")]
+    [InlineData("looksAgainSeconds")]
+    [InlineData("raisesWithinMetres")]
+    [InlineData("lowersBeyondMetres")]
+    [InlineData("keepsWithinMetres")]
+    [InlineData("grades")]
+    [InlineData("first")]
+    [InlineData("seesLateSeconds")]
+    public void AMissingOrMisspeltNameOfHisIsRefused(string name)
+    {
+        ABadFileIsRefusedByName($"\"{name}\"", $"\"{name}s\"", $"'{name}s'");
+
+        var parts = JsonNode.Parse(Ours, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip })!;
+        Assert.NotNull(FightFile.Parse(parts.ToJsonString()));
+        var holder = new[] { parts, parts["opponent"]!, parts["opponent"]!["post"]!, parts["opponent"]!["grades"]!, parts["opponent"]!["grades"]!["first"]! }.Single(p => p[name] is not null).AsObject();
+        Assert.True(holder.Remove(name));
+        Assert.Contains($"'{name}'", Assert.Throws<InvalidDataException>(() => FightFile.Parse(parts.ToJsonString())).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\"standsSeconds\": 5", "\"standsSeconds\": 5.05", "opponent.post.standsSeconds", "turns")]
+    [InlineData("\"standsSeconds\": 5", "\"standsSeconds\": -0.1", "StandsTurns")]
+    [InlineData("\"seesDegrees\": 180", "\"seesDegrees\": 180.5", "opponent.post.seesDegrees", "degrees")]
+    [InlineData("\"seesDegrees\": 180", "\"seesDegrees\": 361", "SeesDegrees")]
+    [InlineData("\"seesDegrees\": 180", "\"seesDegrees\": 0", "SeesDegrees")]
+    [InlineData("\"looksSeconds\": 3", "\"looksSeconds\": 0", "LooksTurns")]
+    [InlineData("\"looksSeconds\": 3", "\"looksSeconds\": 0.01", "opponent.post.looksSeconds")]
+    [InlineData("\"looksAgainSeconds\": 10", "\"looksAgainSeconds\": 0", "LooksAgainTurns")]
+    [InlineData("\"looksAgainSeconds\": 10", "\"looksAgainSeconds\": 0.01", "opponent.post.looksAgainSeconds")]
+    [InlineData("\"raisesWithinMetres\": 30", "\"raisesWithinMetres\": 0", "RaisesWithinCm")]
+    [InlineData("\"raisesWithinMetres\": 30", "\"raisesWithinMetres\": 1.001", "opponent.post.raisesWithinMetres", "centimetres")]
+    [InlineData("\"lowersBeyondMetres\": 33", "\"lowersBeyondMetres\": 1001", "LowersBeyondCm")]
+    [InlineData("\"lowersBeyondMetres\": 33", "\"lowersBeyondMetres\": 33.001", "opponent.post.lowersBeyondMetres")]
+    [InlineData("\"keepsWithinMetres\": 25", "\"keepsWithinMetres\": 0", "KeepsWithinCm")]
+    [InlineData("\"keepsWithinMetres\": 25", "\"keepsWithinMetres\": 25.001", "opponent.post.keepsWithinMetres")]
+    [InlineData("\"seesLateSeconds\": 0.9", "\"seesLateSeconds\": 10.1", "SeesLateTurns")]
+    [InlineData("\"seesLateSeconds\": 0.9", "\"seesLateSeconds\": 0.95", "opponent.grades.first.seesLateSeconds")]
+    public void AFigureOfHisOutsideItsLimitsIsRefused(string was, string becomes, params string[] named) => ABadFileIsRefusedByName(was, becomes, named);
+
+    // Else he would raise and lower by turns at one who stands between the two.
+    [Fact]
+    public void HeLowersFartherOffThanHeRaises()
+    {
+        const string Lowers = "\"lowersBeyondMetres\": 33";
+        ABadFileIsRefusedByName(Lowers, "\"lowersBeyondMetres\": 30", "opponent.post.lowersBeyondMetres", "opponent.post.raisesWithinMetres");
+        ABadFileIsRefusedByName(Lowers, "\"lowersBeyondMetres\": 29.99", "opponent.post.lowersBeyondMetres", "opponent.post.raisesWithinMetres");
+        Assert.Equal(3_001, FightFile.Parse(Ours.Replace(Lowers, "\"lowersBeyondMetres\": 30.01", StringComparison.Ordinal)).Opponent!.LowersBeyondCm);
     }
 
     // It says no value: a turned figure breaks no test.

@@ -1,4 +1,5 @@
 using Gametest.Logic.Things;
+using Gametest.Rules.Fights;
 
 namespace Gametest.Rules.Gui;
 
@@ -33,8 +34,12 @@ public static class NamesOver
             { Leaves: true } => GuiWords.IsLeaving,
             _ => null,
         };
-        return GuiWords.NameOf(place) + (says is null ? string.Empty : "\n" + says);
+        return (place == 0 ? GuiWords.NameOf(place) : GuiWords.NameFirst(place)) + (says is null ? string.Empty : "\n" + says);
     }
+
+    /// <summary>What the old screen has over a player: the number, which is all that it has of one, or who it is that keeps watch.</summary>
+    /// <param name="playerId">The other player.</param>
+    public static string OnTheOldScreen(int playerId) => playerId == Watch.Id ? GuiWords.NameOf(Watch.Place) : $"player {playerId}";
 
     // Only of one who is seen, as what they have in the hands is.
     private static bool IsToldToLie(ClientSees sees, OtherSeen other) => other is { LiesDown: true, Hands: not HandsHold.NotTold } && sees.Distress is { IsTold: true };
