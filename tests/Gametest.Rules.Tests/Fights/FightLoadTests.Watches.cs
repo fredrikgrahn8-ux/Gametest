@@ -58,7 +58,7 @@ public partial class FightLoadTests
         {
             var crowd = new FightCrowd(40, spread, figures);
             var walkers = new RoundWalkers(More, crowd, figures.Opponent!, keepWatch);
-            return (crowd, new FightServer(crowd, figures, walkers), walkers);
+            return (crowd, new FightServer(crowd, figures, walkers: walkers), walkers);
         }
     }
 
@@ -129,7 +129,7 @@ public partial class FightLoadTests
     {
         var crowd = new FightCrowd(count, spread, figures);
         var walkers = besides is Besides.Players or Besides.Watches ? new RoundWalkers(More, crowd, figures.Opponent!, besides == Besides.Watches) : null;
-        var server = new FightServer(crowd, figures, walkers, besides == Besides.TheCellsOwn ? RoundWalkers.About(crowd) : null);
+        var server = new FightServer(crowd, figures, walkers: walkers, watched: besides == Besides.TheCellsOwn ? RoundWalkers.About(crowd) : null);
         var (whole, own) = (new LoadFigures(1), new LoadFigures(1));
         int[] ids = [.. crowd.People.Keys];
         GC.Collect();

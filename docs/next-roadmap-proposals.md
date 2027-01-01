@@ -36,7 +36,7 @@ concept has taken a row in, the row moves to *Done since*.
 | A weapon cannot be drawn while one is busy with something: a person in town, a box, the bank, the silo, the board or a trade | Said in the conversation on 28 December 2026 | 3.7 or 3.8, perhaps. 3.8 says only "Whoever releases can listen or draw a weapon"; no line says the rule as a whole | Yes, #179: nothing is fired at the silo, and in town no shot goes. The trade window is not built |
 | *Covering Fire* slows whoever it hits to a walk for three seconds. The owner doubted that every heavy shot of every weapon should slow, so which others do is asked for each. One who was just slowed cannot be slowed again at once | Said in the conversation on 29 December 2026 | 3.7 | No |
 | One fires at a walk and a jog, not at a run. At a run the only shots are the pistol's two small ones | Said in the conversation on 26 December 2026 | 3.7, *One fights on the move* | Partly, #174: a run is refused; the pistol is not built |
-| Something high stops every shot. Something low helps the one who stands close behind it | Said in the conversation on 26 December 2026 | 3.7, *Cover holds, and protects by what it is*, perhaps | Partly: high things stop every shot; what low things take is not built |
+| Something high stops every shot. Something low helps the one who stands close behind it | Said in the conversation on 26 December 2026 | 3.7, *Cover holds, and protects by what it is*, perhaps | Yes, combat part 10 (#197), not merged yet: a plate lets 60 per cent through, a brake shoe 37 |
 | There is chance in combat: what a hit takes varies by up to 35 per cent either way. (The fixed rule against chance names crafting, field work and gear, not combat) | Said in the conversation on 26 December 2026 | 3.7, *The damage* | Yes, #174 |
 | Critical hits come after the first fight. A critical hit needs a full lock, and is then a throw, likelier against one who is overheated or is hit from the side or behind. It hits harder. The figures are first values | Said in the conversation on 26 and 27 December 2026 | 3.7, *The damage* | No |
 | Falling costs nothing where one practises: one stands up again and is whole | Said in the conversation on 26 December 2026 | 7.6, perhaps | Yes, #172 |
@@ -89,7 +89,8 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | Traces are kept by each cell server for itself, so a border or a taken-over server breaks a trail | #73 (batch 17) |
 | The crate's label shows through the ground within 30 m | #77 (batch 20) |
 | Closing the game window hangs about one time in three | #58 (batch 8); not checked again on 29 December 2026 |
-| The land stops no shot: one behind a rise is told that aim is taken at them, and is hit, and sees nobody where it comes from. Belongs with cover, combat part 10 | combat part 5b, not merged yet |
+| Whoever fires round a corner does not lean out: the body stands behind the hull, the muzzle points into it, and the line of the shot is not seen before it is past the edge. By the rule the shot is right. A lean of the body, in the picture only, is a plan of its own | combat part 10, not merged yet |
+| The sparks where a round strikes a thing 16 m away are only a few points large in a small window, and gone in a third of a second. Nearer they are plain | combat part 10, not merged yet |
 | All being made whole, ten seconds after a fall, ends an aim that is under way, and the shooter is told nothing: they press the long burst, and no burst comes | combat part 5b, not merged yet |
 | One whose weapon turns away to the back just as the long burst goes (they put their hands to the silo) still has the last flashes and lines beside them for about 0.3 s, where the weapon no longer is | combat part 5b, not merged yet |
 | While one takes aim, the key of the long burst does not count: it says how long the wait after the burst would be, and not how far the aim has come | combat part 5b, not merged yet |
@@ -116,6 +117,8 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | Whoever holds F at a step another is at sees himself cut with a torch; the others see him stand there with empty hands, which is what the server counts | the weapon rule's two windows |
 | Mouse controls: one Esc with the log-out card up also drops a held thing; a click counts while the right button is still held from a press on a window | the mouse's reviews |
 | Mouse controls: with two backpacks in reach E takes the nearest; with a thing marked, a held E does not go on to one's own next step | the mouse's reviews |
+| A shot that did nothing, fired round a corner, can be drawn as ending in the hull for the one who did not fire. No harm is wrong. To mend before two people play | the final review of combat part 10 (#197), 1 January 2027; read in the code |
+| What is drawn as taking a round can be a thing that does not stand between the two. Harmless at the fallen car; to mend before a fight near the silo or the outpost | combat part 10 (#197); read in the code |
 
 ### Server and saves
 
@@ -166,7 +169,8 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A mend for a crash at start in the engine's library is ready on a branch and not taken in; the advice is to wait | the start crash |
 | Two small faults in what the check of the body's turn (a developer's tool) prints | the body's turn |
 | The economy bots: two gaps in their tests, their page calls thrown-away ore "lost", and one name in the code misleads | #166 |
-| About 400 old places in the code are not laid out as the formatting tool would have them | found while building |
+| 157 older lines in the code are not laid out as `dotnet format` wants them (about 400 places), so a check of the whole stays red | found while building; counted on combat part 10 (#197), 1 January 2027 |
+| 36 of the client's `.cs` files on `main` lack their `.uid` in git, while 142 have it, and combat part 10 adds two more: one rule is wanted | found on 1 January 2027 |
 
 ## Noted by the owner while playing, not blocking
 
@@ -208,3 +212,4 @@ it moves to *Done since*, with the pull request that did it.
 - The game does not say that two people do different steps (#120): #156, the card now says so.
 - Sideways one moves the legs as if forwards, and the jog looks floaty ([#143](https://github.com/fredrikgrahn8-ux/Gametest/pull/143#issuecomment-8090165886)): the sideways walk was mended by #159, and the owner said it holds. #159 also made a new jog, but the owner gave it no words of its own in that reply.
 - One looks round while holding the work button: the words are in the concept (3.8, *Hold to work, and look around meanwhile*), and it is built: #177, played with #179 on 30 December 2026.
+- A lock on one who gets behind something that hides them stands still, and is lost when they have been hidden for five seconds (said in the conversation on 30 December 2026): the words are in the concept (3.7, *The lock is broken*), by the owner's yes of 1 January 2027, and it is built: #197.

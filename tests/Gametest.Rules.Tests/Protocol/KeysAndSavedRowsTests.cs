@@ -82,7 +82,7 @@ public class KeysAndSavedRowsTests
     [Fact]
     public void TheFieldsOfASavedFightKeepTheirKeys() =>
         Assert.Equal(
-            ["SuitTenths", "BodyTenths", "Heat", "Reckoned", "ActsFrom", "RepliesFrom", "ShowsUntil", "Told", "ReadyFrom", "Marked", "Lock", "Aims", "AimsFrom", "GoesAt", "OnlyWalksUntil", "AimBeganXCm", "AimBeganZCm", "SlowedIn", "PutBack", "AimsAt", "HasWorked"],
+            ["SuitTenths", "BodyTenths", "Heat", "Reckoned", "ActsFrom", "RepliesFrom", "ShowsUntil", "Told", "ReadyFrom", "Marked", "Lock", "Aims", "AimsFrom", "GoesAt", "OnlyWalksUntil", "AimBeganXCm", "AimBeganZCm", "SlowedIn", "PutBack", "AimsAt", "HasWorked", "HiddenSince"],
             KeysOf(typeof(SavedFight)).OrderBy(k => k.Key).Select(k => k.Name));
 
     private static async Task<HandOver> ReadAsync(string row)

@@ -68,7 +68,7 @@ public class PlaceRulesTests
 
     private static FightPlace High(string name, int heightCm) => Changed(name, t => t with { Solid = t.Solid with { HeightCm = heightCm } });
 
-    private static FightPlace Covering(string name, Cover cover) => Changed(name, t => t with { Cover = cover });
+    private static FightPlace Covering(string name, Cover cover) => Changed(name, t => t with { Solid = t.Solid with { By = cover } });
 
     private static FightPlace Moved(string name, int xCm, int zCm)
     {
@@ -77,7 +77,7 @@ public class PlaceRulesTests
     }
 
     private static FightPlace Placed(string name, int xCm, int zCm, int wideCm, int deepCm) =>
-        Changed(name, t => t with { Solid = Crate(xCm, zCm, wideCm, deepCm, t.Solid.HeightCm).Solid });
+        Changed(name, t => t with { Solid = Crate(xCm, zCm, wideCm, deepCm, t.Solid.HeightCm).Solid with { By = t.Cover } });
 
     private static FightPlace Changed(string name, Func<StandingThing, StandingThing> change)
     {
@@ -91,5 +91,5 @@ public class PlaceRulesTests
         new("crate", new Solid(
             new Obstacle(
                 Car.XCm + xCm - (wideCm / 2), Car.ZCm + zCm - (deepCm / 2), Car.XCm + xCm + (wideCm / 2), Car.ZCm + zCm + (deepCm / 2)),
-            highCm), Cover.Thin);
+            highCm, Cover.Thin));
 }

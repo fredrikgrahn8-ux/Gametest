@@ -62,9 +62,9 @@ public class WatchAnswersTests
 
     // And in a cell, where he comes round to a post only while few are there: where he goes, what he marks, presses and is told, what he is answered, and what the others are told of shots.
     [Theory]
-    [InlineData(1, 9_000, "F0EDEB1FB3B405B9")]
-    [InlineData(2, 9_000, "5D082A0A84F600D0")]
-    [InlineData(20, 3_000, "F412ED7F33606ADF")]
+    [InlineData(1, 9_000, "FCE82770487498C4")]
+    [InlineData(2, 9_000, "ACDA6A841A3C6AEB")]
+    [InlineData(20, 3_000, "A2DB3378B6D3E170")]
     public void InACellHeDoesAsBefore(int players, int turns, string deeds)
     {
         var (hash, did) = InACell(players, turns);

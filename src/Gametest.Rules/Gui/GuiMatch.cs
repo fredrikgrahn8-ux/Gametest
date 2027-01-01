@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Fights;
@@ -108,7 +109,7 @@ public static partial class GuiMatch
             IsHeard = sees.IsHeard,
             E = sees.E,
             CanHandOver = sees.CanHandOver,
-            Suit = sees.Suit,
+            Suit = sees.Suit is { } suit && sees.Fight is not null ? suit with { Cover = sees.OwnCover } : sees.Suit,
             InFight = sees.Fight is not null,
             Leaving = sees.Leaving,
             Lamp = LampOf(sees),
@@ -277,7 +278,7 @@ public static partial class GuiMatch
     }
 
     private static Target? TargetOf(ClientSees sees) =>
-        sees.Others.FirstOrDefault(o => o.Id == sees.TargetId && o.Place != 0) is { } marked ? new(marked.Place, sees.AimPercent) : null;
+        sees.Others.FirstOrDefault(o => o.Id == sees.TargetId && o.Place != 0) is { } marked ? new(marked.Place, sees.AimPercent) { Cover = sees.Fight is null ? Covered.Open : sees.TargetCover } : null;
 
     private static Coming? ComingOf(ClientSees sees)
     {
@@ -422,8 +423,7 @@ public static partial class GuiMatch
     // Nobody aims farther than a mark reaches: what is still told of somebody left behind far away is old.
     private static AimedAt? AimedAtOf(ClientSees sees)
     {
-        var takes = TakesAim(sees);
-        var strongest = takes ?? Aiming(sees).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
+        var (takes, strongest) = (TakesAim(sees), WhoAims(sees));
         return strongest is null ? null
             : new(strongest.AimPercent, sees.Helmet != HelmetKind.Sensor ? null : (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)))
             {
@@ -439,6 +439,11 @@ public static partial class GuiMatch
         ArgumentNullException.ThrowIfNull(sees);
         return sees.Others.Where(o => o is { TakesAimSeconds: not null, LiesDown: false }).OrderBy(o => o.TakesAimSeconds).ThenBy(o => o.Place).FirstOrDefault();
     }
+
+    /// <summary>The one who is said to aim at the player: whoever takes aim for a heavy shot, else the one whose aim has come farthest; null for nobody.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static OtherSeen? WhoAims(ClientSees sees) =>
+        TakesAim(sees) ?? Aiming(sees).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
 
     /// <summary>Those who aim at the player now, as the helmet warns of them.</summary>
     /// <param name="sees">What the client knows.</param>

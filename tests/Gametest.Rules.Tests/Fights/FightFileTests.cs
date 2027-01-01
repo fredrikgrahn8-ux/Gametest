@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Rules.Fights;
 
 namespace Gametest.Rules.Tests.Fights;
@@ -15,6 +16,11 @@ public class FightFileTests
     private const string Varies = "\"harmVariesPercent\": 20,";
     private const string Walks = "\"onlyWalksSeconds\": 1.5";
     private const string Rests = ", \"onlyWalksRestSeconds\": 1.5";
+    private const string KeptHidden = ",\n    \"keptSecondsWhileHidden\": 2.0";
+    private const string Thin = "\"thinLetsPercent\": 70, ";
+    private const string Solid = "\"solidLetsPercent\": 25, ";
+    private const string Near = "\"nearMetres\": 1.3, ";
+    private const string Corner = ", \"cornerMetres\": 0.6";
     private const string Pulse = ",\n    \"coolingPulse\": { \"kind\": \"reply\", \"harm\": 0, \"heat\": -20, \"recoverySeconds\": 9, \"goesWhenOverheated\": true }";
 
     // What the plan says of him.
@@ -47,6 +53,9 @@ public class FightFileTests
         Assert.Equal(5, figures.LockLostPerTenth);
         Assert.Equal(300, figures.StoppedHeatPerMille);
         Assert.Equal(600, figures.StoppedRecoveryPerMille);
+        Assert.Equal(20, figures.LockKeptTurns);
+        Assert.Equal((700, 250), (figures.ThinLets, figures.SolidLets));
+        Assert.Equal(new CoverReach(130, 60), figures.Reach);
         Assert.Equal(new FightAbilityFigures(FightKind.Action, 0, 210, 900, 0, false), figures.Of(FightAbility.ControlledBurst));
         Assert.Equal(new FightAbilityFigures(FightKind.Heavy, 6, 1000, 2500, 55, false, 15, 15), figures.Of(FightAbility.CoveringFire));
         Assert.Equal(new FightAbilityFigures(FightKind.Reply, 0, 0, -2000, 90, true), figures.Of(FightAbility.CoolingPulse));
@@ -84,6 +93,24 @@ public class FightFileTests
     [InlineData(Rests, ", \"onlyWalkRestSeconds\": 1.5", "onlyWalkRestSeconds")]
     [InlineData(Rests, ", \"onlyWalksRestSeconds\": 1.55", "coveringFire.onlyWalksRestSeconds", "turn")]
     [InlineData(Rests, ", \"onlyWalksRestSeconds\": 3601", "coveringFire", "OnlyWalksRestTurns")]
+    [InlineData(KeptHidden, "", "keptSecondsWhileHidden")]
+    [InlineData(KeptHidden, ", \"keptSecondWhileHidden\": 2.0", "keptSecondWhileHidden")]
+    [InlineData(KeptHidden, ", \"keptSecondsWhileHidden\": 2.05", "lock.keptSecondsWhileHidden", "turn")]
+    [InlineData(KeptHidden, ", \"keptSecondsWhileHidden\": 60.1", "LockKeptTurns")]
+    [InlineData(Thin, "", "thinLetsPercent")]
+    [InlineData(Thin, "\"thinLetPercent\": 70, ", "thinLetPercent")]
+    [InlineData(Thin, "\"thinLetsPercent\": 100.1, ", "ThinLets", "1001")]
+    [InlineData(Thin, "\"thinLetsPercent\": 70.05, ", "cover.thinLetsPercent", "thousandth")]
+    [InlineData(Solid, "", "solidLetsPercent")]
+    [InlineData(Solid, "\"solidLetPercent\": 25, ", "solidLetPercent")]
+    [InlineData(Solid, "\"solidLetsPercent\": -0.1, ", "SolidLets")]
+    [InlineData(Near, "", "nearMetres")]
+    [InlineData(Near, "\"nearMeters\": 1.3, ", "nearMeters")]
+    [InlineData(Near, "\"nearMetres\": 1.305, ", "cover.nearMetres", "centimetre")]
+    [InlineData(Near, "\"nearMetres\": 5.01, ", "NearCm")]
+    [InlineData(Corner, "", "cornerMetres")]
+    [InlineData(Corner, ", \"cornerMeters\": 0.6", "cornerMeters")]
+    [InlineData(Corner, ", \"cornerMetres\": 2.01", "CornerCm")]
     [InlineData(Ours, "not json")]
     [InlineData(Ours, "null")]
     public void ABadFileIsRefusedByName(string was, string becomes, params string[] named)
@@ -110,6 +137,15 @@ public class FightFileTests
             var heavy = FightFile.Parse(json).Of(FightAbility.CoveringFire)!;
             return (heavy.OnlyWalksTurns, heavy.OnlyWalksRestTurns);
         }
+    }
+
+    // What the owner has said yes to: what gets through and how long a lock is kept. These are the only values of the file that a test
+    // names: whoever turns one of them turns it here too.
+    [Fact]
+    public void TheFiguresAreRead()
+    {
+        var game = FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json"));
+        Assert.Equal((600, 370, new CoverReach(150, 75), 50), (game.ThinLets, game.SolidLets, game.Reach, game.LockKeptTurns));
     }
 
     // What the plan says, and what our own file does: neither is asked of the game's, whose figures may be turned.

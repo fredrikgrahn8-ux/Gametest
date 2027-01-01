@@ -389,6 +389,36 @@ public partial class CellWatchTests
         (uint, int) Turn(WatchDid did) => watch.Said.Where(s => s.Did == did).Select(s => (s.Turn, s.Whom)).First();
     }
 
+    // Whoever he has locked goes in behind a half of the car and stays there. The lock stands for as long as the file says and is then gone, and from when he
+    // can know that nobody is to be seen he presses nothing. The mark he keeps.
+    [Fact]
+    public void WhoStaysBehindTheCarIsLockedNoLongerAndNotFiredAt()
+    {
+        var (watch, goes) = (new Steered(Sturdy), uint.MaxValue);
+        watch.Joins(1, turn => FromTheMiddle(1_100 - (turn < goes ? 0 : (int)Math.Min(turn - goes, 16) * 45), -1_900));
+        while (watch.Presses.Count < 2 || HimIn(watch.Cell).Lock < FightLock.Full)
+        {
+            watch.Run(1);
+            Assert.True(watch.Turn < Start + 300, "He never fires.");
+        }
+
+        goes = watch.Turn + 1;
+        while (HimIn(watch.Cell).HiddenSince == 0)
+        {
+            watch.Run(1);
+            Assert.True(watch.Turn < goes + 20, "The other is never hidden.");
+        }
+
+        var (since, had) = (HimIn(watch.Cell).HiddenSince, HimIn(watch.Cell).Lock);
+        var (kept, late) = ((uint)Sturdy.LockKeptTurns, (uint)Sturdy.Opponent!.SeesLateTurns);
+        Assert.True(had > 0 && kept > late);
+        watch.Run((int)kept + 20, () => Assert.Equal(
+            (watch.Turn, since, watch.Turn < since + kept ? had : 0, 1),
+            (watch.Turn, HimIn(watch.Cell).HiddenSince, HimIn(watch.Cell).Lock, HimIn(watch.Cell).Marked)));
+        Assert.DoesNotContain(watch.Presses, p => p.Turn > since + late);
+        Assert.DoesNotContain(watch.Events, e => e.Turn >= since && e is { Who: Watch.Id, HarmTenths: > 0 });
+    }
+
     // The long burst slows him as anybody. The other has gone when it has hit, and he goes to look: at the calm walk for as long as he can only
     // walk, and then at a jog.
     [Fact]

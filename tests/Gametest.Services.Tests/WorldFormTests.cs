@@ -27,7 +27,7 @@ public class WorldFormTests
     private const string SaveTables = "FEB0E9B220909A9A5B27842D5EF9319373CEC602B6204486A22E2A418B2519D5";
     private const string LedgerTables = "2143CE98D38F90BE805FE2F38B4EDD0EA5DFF74D7E2B43E39AE2D8183DF76D7E";
     private const string SiloRow = "9AC40400010203CD01C2285A0AC30292010292CD012CCCFA92C3C2";
-    private const string PlayerRow = "DC001B0793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C3DC0015CD095BCC8CCD1400CE1298BA18CE1298BA22CE1298BA2CCE1298BA404D93CE1298BA23CE1298BA54CE1298BB4409CD1C5202CE1298BA19CE1298BA25CE1298BA31CD0154D1FEFCCE1298BA139393CD014A0ED1FF10CE1298BA16CD126108C393CE1298BA1491970905CE1298BA1708000102919208CE1298BA15";
+    private const string PlayerRow = "DC001B0793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C3DC0016CD095BCC8CCD1400CE1298BA18CE1298BA22CE1298BA2CCE1298BA404D93CE1298BA23CE1298BA54CE1298BB4409CD1C5202CE1298BA19CE1298BA25CE1298BA31CD0154D1FEFCCE1298BA139393CD014A0ED1FF10CE1298BA16CD126108C3CE1298BA1593CE1298BA1491980905CE1298BA170800010201919208CE1298BA15";
 
     private const string Casings = "CF2199E639CDB03E3EB13CDBEB565EA6294F9FF3FE3E98533B8F2BC83D245E7B";
     private const string BookedOnce = """
@@ -60,12 +60,15 @@ public class WorldFormTests
     // And as the build wrote it that knew no heavy shot (0da77fe8): the fight without its last ten fields.
     private const string BeforeTheHeavyRow = "DC001B0793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C39BCD095BCC8CCD1400CE1298BA18CE1298BA22CE1298BA2CCE1298BA404D93CE1298BA23CE1298BA54CE1298BB4409CD1C5293CE1298BA1491970905CE1298BA1708000102919208CE1298BA15";
 
+    // And as the build wrote it that knew nothing of cover (849a76f6): the fight without its last field, and each shot without its last.
+    private const string BeforeTheCoverRow = "DC001B0793CD015E0CD1FF06CD12670702011E02CD125C92031292001C920002C4021100CD01C2CD177005C3CE1298BA18CE1298BA90C3919309CE1298B9B493CD019000D1FED4CE1298BBBCC3CE1298BAC2C3DC0015CD095BCC8CCD1400CE1298BA18CE1298BA22CE1298BA2CCE1298BA404D93CE1298BA23CE1298BA54CE1298BB4409CD1C5202CE1298BA19CE1298BA25CE1298BA31CD0154D1FEFCCE1298BA139393CD014A0ED1FF10CE1298BA16CD126108C393CE1298BA1491970905CE1298BA1708000102919208CE1298BA15";
+
     private static HandOver Whole { get; } = new(
         7, new State(350, 12, -250), 4_711, Fence: 7, Place: 2, Helmet: 1, Suit: 30, Body: (byte)BodyState.Downed, ShotTurn: 4_700, Carried: [3, 18], ChargesWh: [0, 28], DrawnWh: [0, 2], Places: [17, 0], Ore: 450,
         CellsWh: 6_000, Press: 5, PressSpent: true, DownedAt: 311_999_000, CalledAt: 311_999_120, Strolls: true, Sees: [new Sighting(9, 311_998_900, new State(400, 0, -300))],
         LeavesAt: 311_999_420, Away: true, ReadyAt: 311_999_170, Lamp: true,
-        Fight: new(2_395, 140, 5_120, 311_999_000, 311_999_010, 311_999_020, 311_999_040, 77, [311_999_011, 311_999_060, 311_999_300], 9, 7_250, 2, 311_999_001, 311_999_013, 311_999_025, 340, -260, 311_998_995, new(new State(330, 14, -240), 311_998_998, 4_705), 8, true),
-        Shots: new(311_998_996, [new FightShot(9, 5, 311_998_999, 8, 0, 1, 2)], [new ShotKey(8, 311_998_997)]));
+        Fight: new(2_395, 140, 5_120, 311_999_000, 311_999_010, 311_999_020, 311_999_040, 77, [311_999_011, 311_999_060, 311_999_300], 9, 7_250, 2, 311_999_001, 311_999_013, 311_999_025, 340, -260, 311_998_995, new(new State(330, 14, -240), 311_998_998, 4_705), 8, true, 311_998_997),
+        Shots: new(311_998_996, [new FightShot(9, 5, 311_998_999, 8, 0, 1, 2, 1)], [new ShotKey(8, 311_998_997)]));
 
     [Fact]
     public void TheFormIsOne() => Assert.Equal("1", File.ReadAllText(Path.Combine(Root(), "cluster", "world-form")).TrimEnd());
@@ -128,14 +131,15 @@ public class WorldFormTests
         CultureInfo.InvariantCulture, $"{b.Key}: {b.From} > {b.To}, {b.Amount} {b.Asset} at {b.XCm} {b.ZCm}{string.Concat(b.And.Select(l => $"; {l.From} > {l.To}, {l.Amount} {l.Asset}"))}");
 
     // The form is still one: a world from before is opened as it is, and nobody in it has a shot to be told of, takes aim or
-    // can only walk. From before the fight nobody in it has been in one, and from before one could log out nobody in it is leaving or has
+    // can only walk, and nobody was hidden from whoever had marked him. From before the fight nobody in it has been in one, and from before one could log out nobody in it is leaving or has
     // just come back either.
     [Theory]
     [InlineData(BeforeLogOutRow, false, false)]
     [InlineData(BeforeTheFightRow, true, false)]
     [InlineData(BeforeTheShotsRow, true, true)]
     [InlineData(BeforeTheHeavyRow, true, true, true)]
-    public async Task ASavedPlayerOfAnEarlierBuildIsRead(string row, bool knowsOfLogOut, bool knowsOfTheFight, bool knowsOfShots = false)
+    [InlineData(BeforeTheCoverRow, true, true, true, true)]
+    public async Task ASavedPlayerOfAnEarlierBuildIsRead(string row, bool knowsOfLogOut, bool knowsOfTheFight, bool knowsOfShots = false, bool knowsOfTheHeavy = false)
     {
         var saves = new MemorySaveStore();
         await saves.SaveAsync([new SavedRow(7, 1, 7, 4_720, 0, -1, 0, Convert.FromHexString(row))], CancellationToken.None);
@@ -143,8 +147,10 @@ public class WorldFormTests
         var reply = Codec.DecodeInternal<LoadPlayersReply>((await new SavingModule(saves).AnswerSavingAsync(Subjects.SavingLoadPlayers, Codec.EncodeInternal(new LoadPlayersRequest([])), CancellationToken.None))!);
 
         var read = Assert.Single(reply.Players);
-        var fight = Whole.Fight! with { Aims = 0, AimsFrom = 0, GoesAt = 0, OnlyWalksUntil = 0, AimBeganXCm = 0, AimBeganZCm = 0, SlowedIn = 0, PutBack = null, AimsAt = 0, HasWorked = false };
-        var known = Whole with { Shots = knowsOfShots ? Whole.Shots : null, Fight = knowsOfTheFight ? fight : null };
+        var beforeCover = Whole.Fight! with { HiddenSince = 0 };
+        var fight = knowsOfTheHeavy ? beforeCover : beforeCover with { Aims = 0, AimsFrom = 0, GoesAt = 0, OnlyWalksUntil = 0, AimBeganXCm = 0, AimBeganZCm = 0, SlowedIn = 0, PutBack = null, AimsAt = 0, HasWorked = false };
+        var shots = Whole.Shots! with { NotTold = [.. Whole.Shots.NotTold.Select(s => s with { By = 0 })] };
+        var known = Whole with { Shots = knowsOfShots ? shots : null, Fight = knowsOfTheFight ? fight : null };
         Assert.Equal(knowsOfLogOut ? known : known with { LeavesAt = 0, Away = false, ReadyAt = 0, Lamp = false }, read.Player);
         Assert.Equal(4_720u, read.Turn);
     }

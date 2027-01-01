@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Fights;
@@ -205,6 +206,12 @@ public sealed record ClientSees
 
     /// <summary>The own aim at that player in whole percent.</summary>
     public int AimPercent { get; init; }
+
+    /// <summary>What the marked player is behind, as it is said now (<see cref="CoverWords"/>).</summary>
+    public Covered TargetCover { get; init; }
+
+    /// <summary>What the own player is behind, against the marked one or against who aims.</summary>
+    public Covered OwnCover { get; init; }
 
     /// <summary>When the own player last fired a shot that the rules allow.</summary>
     public long ShotAtMs { get; init; } = long.MinValue / 2;

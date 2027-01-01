@@ -23,8 +23,10 @@ internal static class OurFight
             "growsPercentPerSecond": 80,
             "growsPercentPerSecondOnOneStillAndSilent": 20,
             "showsSecondsAfterAShot": 4.0,
-            "losesPercentPerPoint": 0.5
+            "losesPercentPerPoint": 0.5,
+            "keptSecondsWhileHidden": 2.0
           },
+          "cover": { "thinLetsPercent": 70, "solidLetsPercent": 25, "nearMetres": 1.3, "cornerMetres": 0.6 },
           "stopped": {
             "costsPercentOfHeat": 30,
             "costsPercentOfRecovery": 60

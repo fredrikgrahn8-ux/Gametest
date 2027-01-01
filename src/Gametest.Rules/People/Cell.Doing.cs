@@ -60,10 +60,9 @@ public sealed partial class Cell
     private static Other NotSeen(Other shown) =>
         shown with { WorkStep = 0, WorkGoes = false, WorkJob = 0, Hands = (byte)HandsHold.NotTold, Leaves = false, AimGoesAt = 0, AimsAtYou = false };
 
-    // Whether the other takes aim for a heavy shot at the receiver, and the shot gets there: it asks what the shot asks (FightGround), and
-    // that is of what is solid and not of the land. The receiver is told of it, and from where, also when it does not see the other. Such a
-    // shot reaches farther than one who stands still is seen, and goes over a rise. Behind what is solid the receiver is told of nothing, and
-    // whoever steps out just before the shot is hit with hardly any warning.
+    // Whether the other takes aim for a heavy shot at the receiver, and the shot gets there: it asks what the shot asks (FightGround). The
+    // receiver is told of it, and from where, also when it does not see the other: such a shot reaches farther than one who stands still is
+    // seen. Who is hidden is told of nothing, and whoever steps out just before the shot is hit with hardly any warning.
     private bool IsAimedAt(Member receiver, Other shown) =>
-        shown.AimsAtYou && !Behind(shown.State, receiver.State.XCm, receiver.State.ZCm);
+        shown.AimsAtYou && !IsHidden(shown.State, receiver.State);
 }

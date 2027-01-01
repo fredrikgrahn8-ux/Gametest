@@ -44,6 +44,12 @@ public sealed class Fighter
     /// <summary>The turn he marked that one in, if it was said: no turn from before it is time for his lock. It need not be saved: once a turn is run it says nothing.</summary>
     internal uint MarkedIn { get; private set; }
 
+    /// <summary>
+    /// The turn since which the one he has marked is hidden from him; 0 while that one is seen. From it is counted how long his lock
+    /// stands still before it is lost (<see cref="FightLock.Hidden"/>).
+    /// </summary>
+    public uint HiddenSince { get; internal set; }
+
     /// <summary>The heavy he takes aim for, or null.</summary>
     public FightAbility? Aims { get; private set; }
 
@@ -143,6 +149,7 @@ public sealed class Fighter
         {
             he.Mark(saved.Marked);
             he.Lock = Math.Clamp(saved.Lock, 0, FightLock.Full);
+            he.HiddenSince = Math.Min(saved.HiddenSince, turn);
         }
 
         return he;
@@ -156,7 +163,7 @@ public sealed class Fighter
         ? throw new InvalidOperationException($"{Id} stands on another server and is saved there")
         : new(
             SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, _readyFrom[1..], Marked ?? 0, Lock,
-            Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt);
+            Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt, HiddenSince);
 
     /// <summary>Makes his suit and his body whole: one who is down stands up. All else is as before, his heat and his waits too.</summary>
     /// <param name="figures">The figures of the fight.</param>
@@ -225,6 +232,7 @@ public sealed class Fighter
         {
             Marked = whom;
             Lock = 0;
+            HiddenSince = 0;
             MarkedIn = turn;
         }
     }

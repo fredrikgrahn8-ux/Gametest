@@ -3,9 +3,11 @@ using System.Globalization;
 using System.Reflection;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Load;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Solids;
 using Xunit.Abstractions;
 using Wire = Gametest.Rules.Protocol.Protocol;
 
@@ -17,6 +19,7 @@ public partial class FightLoadTests(ITestOutputHelper output)
     private const ulong Seed = 0x9E3779B97F4A7C15;
     private const int WarmUpTurns = 100;
     private const int MeasuredTurns = 600;
+    private const int TurnsToCompare = 3000;
     private static readonly int[] Counts = [40, 100, 300];
 
     // What a press does on the server that is measured.
@@ -48,6 +51,10 @@ public partial class FightLoadTests(ITestOutputHelper output)
         LockLostPerTenth = 5,
         StoppedHeatPerMille = 300,
         StoppedRecoveryPerMille = 600,
+        LockKeptTurns = 30,
+        ThinLets = 700,
+        SolidLets = 250,
+        Reach = new(130, 60),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [FightAbility.ControlledBurst] = new(FightKind.Action, 0, 210, 900, 0, false),
@@ -61,6 +68,8 @@ public partial class FightLoadTests(ITestOutputHelper output)
     [InlineData(40, FightSpread.GroupsOfFour)]
     [InlineData(300, FightSpread.OneHeap)]
     [InlineData(300, FightSpread.GroupsOfFour)]
+    [InlineData(40, FightSpread.AtTheCar)]
+    [InlineData(100, FightSpread.AtTheCar)]
     internal void EveryPressIsAnsweredOnceAndNothingIsAllocated(int count, FightSpread spread)
     {
         const uint warmUp = 300;
@@ -121,6 +130,56 @@ public partial class FightLoadTests(ITestOutputHelper output)
 
         // Nobody runs: one who does gives off more, and the server would have more to do than with this crowd.
         Assert.Equal([Movement.Still, Movement.Walking], seen.Order());
+    }
+
+    // What stands between is asked most where people stand close together among things. A crowd whose lines miss the things would
+    // measure nothing, and one that is put back at every step, or that stands inside a hull, would measure something else.
+    [Theory]
+    [InlineData(40)]
+    [InlineData(100)]
+    internal void TheCrowdStandsAmongTheThings(int count)
+    {
+        const uint turns = 20;
+        var place = TheCar.Place;
+        Obstacle[] things = [.. place.Things.Select(t => t.Solid.On)];
+        var round = new Obstacle(things.Min(t => t.MinXCm), things.Min(t => t.MinZCm), things.Max(t => t.MaxXCm), things.Max(t => t.MaxZCm));
+        var solids = SolidWorld.Of(silo: false, outpost: false, car: true);
+        var crowd = new FightCrowd(count, FightSpread.AtTheCar, Ours);
+        var server = new FightServer(crowd, Ours, FightServer.TheCarsWorld);
+        var begins = crowd.People.Keys.ToDictionary(id => id, crowd.At);
+        var walked = begins.ToDictionary(b => b.Key, _ => 0);
+        Assert.True(server.HasTheCar);
+        for (uint turn = 1; turn <= turns; turn++)
+        {
+            crowd.Step(turn);
+            Assert.Equal(count, StepAll(crowd, server, turn));
+            State[] at = [.. crowd.People.Keys.Select(crowd.At)];
+            Assert.All(at, a => Assert.DoesNotContain(things, t => t.Contains(a.XCm, a.ZCm)));
+            Assert.All(at, a => Assert.InRange(Math.Sqrt(Square(a.XCm - place.XCm) + Square(a.ZCm - place.ZCm)), 0, 3000));
+            var beside = at.Count(a => things.Any(t => Square(a.XCm - Math.Clamp(a.XCm, t.MinXCm, t.MaxXCm)) + Square(a.ZCm - Math.Clamp(a.ZCm, t.MinZCm, t.MaxZCm)) <= Square(150)));
+            Assert.True(2 * beside >= count, $"{beside} of {count} are beside something in turn {turn}");
+            var through = at.SelectMany((a, i) => at.Skip(i + 1).Select(b => round.Crossed(a.XCm, a.ZCm, b.XCm, b.ZCm))).Count(crossed => crossed is not null);
+            Assert.True(4 * through >= count * (count - 1), $"{through} of {count * (count - 1) / 2} pairs have a line through the box round the things in turn {turn}");
+            var hidden = at.SelectMany((a, i) => at.Skip(i + 1).Select(b => solids.Between(Ground.SmallWorld, a.XCm, a.ZCm, b.XCm, b.ZCm))).Count(isHidden => isHidden);
+            Assert.True(hidden > 0, $"nobody is hidden from anybody in turn {turn}");
+            if (turn == turns)
+            {
+                output.WriteLine($"{count} at the car: {beside} beside something; of {count * (count - 1) / 2} pairs {through} have a line through the box round the things, and {hidden} are hidden from each other");
+            }
+
+            foreach (var id in crowd.People.Keys)
+            {
+                walked[id] = Math.Max(walked[id], Cell.DistanceCm(begins[id], crowd.At(id)));
+            }
+
+            server.Fight(turn);
+            Assert.True(server.Turn(turn) > 0, $"nothing was sent in turn {turn}");
+            server.KeepStanding();
+        }
+
+        Assert.All(walked, w => Assert.True(w.Value >= 100, $"{w.Key} came {w.Value} cm from where he began"));
+
+        static double Square(double way) => way * way;
     }
 
     // Without it the measurement says nothing of what a heavy shot costs, nor of those it slows: refused aims and refused steps are cheap.
@@ -258,7 +317,7 @@ public partial class FightLoadTests(ITestOutputHelper output)
     {
         var figures = FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json"));
         var asked = Environment.GetEnvironmentVariable(FightLoadFactAttribute.Variable);
-        var crowds = Counts.SelectMany(count => Enum.GetValues<FightSpread>().Select(spread => (Count: count, Spread: spread)))
+        var crowds = Counts.SelectMany(count => new[] { FightSpread.OneHeap, FightSpread.GroupsOfFour }.Select(spread => (Count: count, Spread: spread)))
             .Where(c => asked == "1" || asked == $"{c.Count}" || asked == $"{c.Count} {c.Spread}").ToList();
         Assert.True(crowds.Count > 0, $"{FightLoadFactAttribute.Variable} is \"{asked}\", and no crowd is called so");
         var first = Environment.GetEnvironmentVariable(FightLoadFactAttribute.First) ?? "today";
@@ -301,6 +360,74 @@ public partial class FightLoadTests(ITestOutputHelper output)
         output.WriteLine("Not counted: the network, encryption, other programs on the machine, and bots that really fight. The fight in the cell is with its answers and with who is told of its shots; by itself too, but for two things that are only in the whole turn: to note, inside the tick, who sees those that the shots are about, and what is heard of the shots. So the fight by itself is a little more than its line says.");
         output.WriteLine("In the cell every shot hits, today's too, for the crowd's walls are not there: more work than a fight with cover. Every sixth of the crowd's presses is a heavy shot, and whoever fires it stands from the press to the shot. As many aims were under way when the measuring began as when it ended, or nearly so. Whoever a heavy slows walks as slowly as he must, so the crowd goes a shorter way in the fight than with today's shots, but as many are on their feet. Nobody falls: whoever's suit is spent, and in the fight whoever the next shot could fell, is whole in the next turn, for the turn after somebody gets up costs one more verdict of everybody on everybody, and the two ways of shooting do not fell equally many. The first three lines have nobody fire on the server, so that nobody shows by it and nothing is told of it.");
         output.WriteLine("This is the AI's own run on its own machine. It is a warning if it is bad, and no evidence if it is good.");
+    }
+
+    // What a rule of cover will be compared with, before and after: the same crowds, the same turns and the same words each time. The
+    // turns in which everybody is judged anew are counted by themselves, for they ask twice as often and would hide in the median.
+    [FightLoadFact]
+    public void WhatATurnCostsAmongTheThings()
+    {
+        var figures = FightFile.Parse(ClientProject.RepoFile("cluster", "fight.json"));
+        var asked = Environment.GetEnvironmentVariable(FightLoadFactAttribute.Variable);
+        int[] counts = [.. Counts.Where(count => count <= 100 && (asked == "1" || asked == $"{count}"))];
+        Assert.True(counts.Length > 0, $"{FightLoadFactAttribute.Variable} is \"{asked}\", and is to be 1, 40 or 100");
+
+        // Thrown away, as in the long measurement.
+        Compared(Counts[0], FightSpread.AtTheCar, figures);
+        Compared(Counts[0], FightSpread.OneHeap, figures);
+        output.WriteLine($"The whole turn with the fight in the cell, {TurnsToCompare} turns of each crowd after {WarmUpTurns} to warm up. A turn has {TurnClock.TurnMilliseconds} ms.");
+        foreach (var count in counts)
+        {
+            foreach (var spread in Enum.GetValues<FightSpread>().Reverse())
+            {
+                Compared(count, spread, figures).ForEach(output.WriteLine);
+            }
+        }
+
+        output.WriteLine("Asks: how many times a turn it is asked whether one person sees another. One a lock and one a shot come to them.");
+        output.WriteLine("This is the AI's own run on its own machine. It is a warning if it is bad, and no evidence if it is good.");
+    }
+
+    private static List<string> Compared(int count, FightSpread spread, FightFigures figures)
+    {
+        var world = spread == FightSpread.AtTheCar ? FightServer.TheCarsWorld : "evening";
+        var crowd = new FightCrowd(count, spread, figures);
+        var server = new FightServer(crowd, figures, world);
+        int[] ids = [.. crowd.People.Keys];
+        var ordinary = (Said: "ordinary turns", Load: new LoadFigures(1), Asks: 0L);
+        var everyFifth = (Said: "every fifth", Load: new LoadFigures(1), Asks: 0L);
+        var heavies = new int[(int)Enum.GetValues<FightEventKind>()[^1] + 1];
+        var updates = 0;
+        GC.Collect();
+        for (uint turn = 1; turn <= WarmUpTurns + TurnsToCompare; turn++)
+        {
+            crowd.Step(turn);
+            var from = Stopwatch.GetTimestamp();
+            updates += StepAll(crowd, server, turn);
+            var events = server.Fight(turn);
+            server.Turn(turn);
+            var took = Stopwatch.GetElapsedTime(from);
+            if (turn > WarmUpTurns)
+            {
+                ref var kind = ref FightServer.JudgesAnewIn(turn) ? ref everyFifth : ref ordinary;
+                kind.Load.Turn(took, ids);
+                kind.Asks += server.SightAsks;
+                CountHeavies(events, heavies);
+            }
+
+            server.KeepStanding();
+        }
+
+        // Nobody was put back, and nobody lay there: every turn is a turn of the whole crowd.
+        Assert.Equal(ids.Length * (WarmUpTurns + TurnsToCompare), updates);
+        Assert.Equal(0, server.Falls);
+        return [Line(ordinary), Line(everyFifth), $"{count,3} {spread,-12} in {world,-9} {"heavy shots",-14}: {OfHeavies(heavies)}"];
+
+        string Line((string Said, LoadFigures Load, long Asks) kind)
+        {
+            var window = kind.Load.TakeWindow()!;
+            return string.Create(CultureInfo.InvariantCulture, $"{count,3} {spread,-12} in {world,-9} {kind.Said,-14}: half within {window.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.00}, {kind.Asks / window.Turns} asks a turn, {window.Turns} turns");
+        }
     }
 
     // The turns of one crowd, each timed whole but for the crowd's own feet. The presses come before the tick, as they do in CellHost.
@@ -373,8 +500,7 @@ public partial class FightLoadTests(ITestOutputHelper output)
             $"half within {window.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {window.P99TurnMicros / 1000.0:0.00}, the longest {window.LongestTurnMicros / 1000.0:0.0}; {bytes / 1024 / MeasuredTurns} kB of new memory, {ATurn(collections)} collections and {ATurn(server?.Falls ?? 0)} falls a turn; {ToEach(sent)} bytes a turn to each, {ToEach(sentOfShots)} of them of shots");
         var own = byItself.TakeWindow()!;
         var ownSaid = string.Create(CultureInfo.InvariantCulture, $"half within {own.MedianTurnMicros / 1000.0:0.00} ms, 99 of 100 within {own.P99TurnMicros / 1000.0:0.00}");
-        var saidOfHeavies = $"{heavies[(int)FightEventKind.Began]} aims began, {heavies[(int)FightEventKind.Broke]} broke, {heavies[(int)FightEventKind.Stopped]} stopped and {heavies[(int)FightEventKind.Went]} went, {heavies[(int)FightEventKind.Refused]} refused";
-        return (said, ownSaid, ATurn(presses), ATurn(shots), saidOfHeavies, $"{ATurn(moved)} of {ids.Length} a turn, {ATurn(slowly)} of them slowed", mostToOne, ATurn(madeWhole));
+        return (said, ownSaid, ATurn(presses), ATurn(shots), OfHeavies(heavies), $"{ATurn(moved)} of {ids.Length} a turn, {ATurn(slowly)} of them slowed", mostToOne, ATurn(madeWhole));
 
         string ToEach(long all) => (all / (double)MeasuredTurns / ids.Length).ToString("0", CultureInfo.InvariantCulture);
     }
@@ -438,6 +564,9 @@ public partial class FightLoadTests(ITestOutputHelper output)
             heavies[(int)events[i].Kind] += events[i].Ability == FightAbility.CoveringFire ? 1 : 0;
         }
     }
+
+    private static string OfHeavies(int[] heavies) =>
+        $"{heavies[(int)FightEventKind.Began]} aims began, {heavies[(int)FightEventKind.Broke]} broke, {heavies[(int)FightEventKind.Stopped]} stopped and {heavies[(int)FightEventKind.Went]} went, {heavies[(int)FightEventKind.Refused]} refused";
 
     private static string ATurn(int count) => (count / (double)MeasuredTurns).ToString("0.0", CultureInfo.InvariantCulture);
 }

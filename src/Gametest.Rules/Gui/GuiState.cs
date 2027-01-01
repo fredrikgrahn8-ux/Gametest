@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
@@ -369,7 +370,11 @@ public sealed record Unnoticed(byte Id, GuiSide Side, int Metres);
 /// <summary>The marked target.</summary>
 /// <param name="Place">The target's place, as in "Player 2".</param>
 /// <param name="LockPercent">The lock's quality, 0 to 100.</param>
-public sealed record Target(byte Place, int LockPercent);
+public sealed record Target(byte Place, int LockPercent)
+{
+    /// <summary>What the target is behind, as seen from the player. It is said in a world with a fight.</summary>
+    public Covered Cover { get; init; }
+}
 
 /// <summary>Someone aims at the player.</summary>
 /// <param name="Percent">How far the aim has come.</param>
@@ -396,6 +401,9 @@ public sealed record SuitNow(int Suit, BodyState Body)
 
     /// <summary>Whether a heavy hit holds the player to the walk for now.</summary>
     public bool OnlyWalks { get; init; }
+
+    /// <summary>What the player is behind, against the marked one, or against who aims when nobody is marked. It is said in a world with a fight.</summary>
+    public Covered Cover { get; init; }
 }
 
 /// <summary>What the lamp does.</summary>

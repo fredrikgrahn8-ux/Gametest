@@ -84,7 +84,7 @@ public sealed partial class Cell
             return false;
         }
 
-        return !Behind(receiver.State, other.State.XCm, other.State.ZCm) && IsOverLand(receiver.State, other.State);
+        return !IsHidden(receiver.State, other.State) && (Fight is not null || IsOverLand(receiver.State, other.State));
     }
 
     // Whom each member was sent in this turn that is up: whoever of them is down in the next was seen to fall.

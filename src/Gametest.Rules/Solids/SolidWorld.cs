@@ -23,16 +23,16 @@ public sealed class SolidWorld
         (has & 2) == 0 ? [] : [.. OutpostSolids.All],
         (has & 4) == 0 ? [] : [.. TheCar.Place.Things.Select(t => t.Solid)]))];
 
-    // What hides, by where it stands.
-    private readonly SolidGrid[] stands;
+    // What hides, and the same by where it stands.
     private readonly Solid[] hides;
+    private readonly SolidGrid[] stands;
 
     private SolidWorld(params Solid[][] places)
     {
         Obstacles = [.. places.SelectMany(p => p).Select(s => s.On)];
         Solid[][] hiding = [.. places.Select(p => p.Where(s => Hides(s, p)).ToArray()).Where(p => p.Length > 0)];
-        stands = [.. hiding.Select(p => new SolidGrid(p))];
         hides = [.. hiding.SelectMany(p => p)];
+        stands = [.. hiding.Select((p, i) => new SolidGrid(p, hiding[..i].Sum(before => before.Length)))];
     }
 
     /// <summary>The ground each of them takes.</summary>
@@ -64,7 +64,66 @@ public sealed class SolidWorld
         return false;
     }
 
-    /// <summary>Where the first of what <see cref="Between"/> finds begins: that is where a shot along the line ends.</summary>
+    /// <summary>What hides here, in the order of its numbers: <see cref="Stood.Thing"/> as <see cref="Between(Ground?, int, int, int, int, CoverReach)"/> tells it is a place in this list.</summary>
+    public IReadOnlyList<Solid> Hiding => hides;
+
+    /// <summary>
+    /// What covers the one at the second place against the one at the first, by the one rule (<see cref="CoverRule"/>): of all that hides here,
+    /// whatever place it belongs to, and of the ground.
+    /// </summary>
+    /// <param name="ground">The ground, or null for level ground.</param>
+    /// <param name="fromXCm">The x of the one who shoots, in centimetres.</param>
+    /// <param name="fromZCm">His z, in centimetres.</param>
+    /// <param name="toXCm">The x of the one who is shot at, in centimetres.</param>
+    /// <param name="toZCm">His z, in centimetres.</param>
+    /// <param name="reach">How close one stands to have cover.</param>
+    /// <returns>The least that anything lets through, what does it (see <see cref="Hiding"/>), and where.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is a ground, and a place lies outside the small world.</exception>
+    public Stood Between(Ground? ground, int fromXCm, int fromZCm, int toXCm, int toZCm, CoverReach reach)
+    {
+        // What the line comes near, by number and in their order: of two that do the same the rule says the first.
+        Span<int> near = stackalloc int[hides.Length];
+        var count = 0;
+        foreach (var stand in stands)
+        {
+            count = stand.Near(fromXCm, fromZCm, toXCm, toZCm, reach.CornerCm, near, count);
+        }
+
+        Span<Solid> things = stackalloc Solid[count];
+        for (var i = 0; i < count; i++)
+        {
+            things[i] = hides[near[i]];
+        }
+
+        var stood = CoverRule.Between(ground, fromXCm, fromZCm, toXCm, toZCm, things, reach);
+        return stood.Thing >= 0 ? stood with { Thing = near[stood.Thing] } : stood;
+    }
+
+    /// <summary>
+    /// The same for a window, which asks of places that it shows, wherever they are: the ground is asked about when both lie within the small world,
+    /// where it is known, and else only what is solid, as the cell does. The words, the pointer and the shots of a fight all ask here.
+    /// </summary>
+    /// <param name="ground">The ground, or null for level ground.</param>
+    /// <param name="from">Where the one who shoots is, in centimetres.</param>
+    /// <param name="to">Where the one who is shot at is.</param>
+    /// <param name="reach">How close one stands to have cover.</param>
+    /// <returns>The least that anything lets through, what does it, and where.</returns>
+    public Stood Stands(Ground? ground, (int XCm, int ZCm) from, (int XCm, int ZCm) to, CoverReach reach) =>
+        Between(CoarseMap.Reaches(from.XCm, from.ZCm) && CoarseMap.Reaches(to.XCm, to.ZCm) ? ground : null, from.XCm, from.ZCm, to.XCm, to.ZCm, reach);
+
+    /// <summary>Whether the two are hidden from each other: by what stands between them, or by the ground.</summary>
+    /// <param name="ground">The ground, or null for level ground.</param>
+    /// <param name="fromXCm">The first place's x, in centimetres.</param>
+    /// <param name="fromZCm">The first place's z, in centimetres.</param>
+    /// <param name="toXCm">The other's x, in centimetres.</param>
+    /// <param name="toZCm">The other's z, in centimetres.</param>
+    /// <param name="reach">How close one stands to a corner to see past it.</param>
+    /// <returns>Whether they are; it is the same from both.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is a ground, and a place lies outside the small world.</exception>
+    public bool Hides(Ground? ground, int fromXCm, int fromZCm, int toXCm, int toZCm, CoverReach reach) =>
+        Between(ground, fromXCm, fromZCm, toXCm, toZCm, reach).By == Covered.Hidden;
+
+    /// <summary>Where the first of what <see cref="Between(Ground?, int, int, int, int)"/> finds begins: that is where a shot along the line ends.</summary>
     /// <param name="ground">The ground, or null for level ground.</param>
     /// <param name="fromXCm">The first place's x, in centimetres.</param>
     /// <param name="fromZCm">The first place's z, in centimetres.</param>

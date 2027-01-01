@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Runtime.CompilerServices;
 using Gametest.Logic.Fights.Opponent;
+using Gametest.Logic.Places;
 
 namespace Gametest.Logic.Fights;
 
@@ -71,6 +72,22 @@ public sealed record FightFigures
     /// <summary>How much of its recovery a heavy that came to nothing costs, in thousandths, 0 to 1000.</summary>
     public required int StoppedRecoveryPerMille { get; init => field = Within(value, 0, 1000); }
 
+    /// <summary>For how long a lock on one who is hidden stands still before it is lost, in turns, 0 to 600.</summary>
+    public required int LockKeptTurns { get; init => field = Within(value, 0, 600); }
+
+    /// <summary>How much of a shot gets to one who has something thin in front of him, in thousandths, 0 to 1000.</summary>
+    public required int ThinLets { get; init => field = Within(value, 0, 1000); }
+
+    /// <summary>How much of a shot gets to one who has something solid in front of him, in thousandths, 0 to 1000.</summary>
+    public required int SolidLets { get; init => field = Within(value, 0, 1000); }
+
+    /// <summary>How close to a thing one has cover of it: 0 to 500 cm from it, and 0 to 200 cm to the side past its corner.</summary>
+    public required CoverReach Reach
+    {
+        get;
+        init => field = new(Within(value.NearCm, 0, 500, nameof(CoverReach.NearCm)), Within(value.CornerCm, 0, 200, nameof(CoverReach.CornerCm)));
+    }
+
     /// <summary>The figures of each ability: every ability there is, and no other. What is handed in is copied.</summary>
     public required IReadOnlyDictionary<FightAbility, FightAbilityFigures> Abilities { get; init => field = Whole(value); }
 
@@ -80,6 +97,17 @@ public sealed record FightFigures
     /// <summary>The figures of an ability, or null for a number nobody knows.</summary>
     /// <param name="ability">The ability.</param>
     public FightAbilityFigures? Of(FightAbility ability) => Abilities.GetValueOrDefault(ability);
+
+    /// <summary>How much of a shot gets to one who is covered so, in thousandths of an uncovered one: nothing to one who is hidden.</summary>
+    /// <param name="by">How he is covered against the one who fires.</param>
+    public int Lets(Covered by) => by switch
+    {
+        Covered.Open => 1000,
+        Covered.Thin => ThinLets,
+        Covered.Solid => SolidLets,
+        Covered.Hidden => 0,
+        _ => throw new ArgumentOutOfRangeException(nameof(by), by, "nobody is covered so"),
+    };
 
     /// <summary>The value, if it is within its limits.</summary>
     /// <exception cref="ArgumentOutOfRangeException">It is not; the exception names the property that asks.</exception>

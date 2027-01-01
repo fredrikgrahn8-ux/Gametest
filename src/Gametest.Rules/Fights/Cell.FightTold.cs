@@ -5,7 +5,8 @@ namespace Gametest.Rules;
 
 // Who is told of a shot. Whoever fired it, or sees who did, is told so (ShotsTold), and does not hear it as well; everybody else hears
 // it as roughly as in every other world (Cell.Hearing.cs), and is told besides, without the shooter, when it is hit or sees who is.
-// Whom it was fired at, and what it did to him, is told to whoever fired it, to him, and to whoever sees him.
+// Whom it was fired at, and what it did to him, is told to whoever fired it, to him, and to whoever sees him. What took of it on its way
+// (By) is told to whoever is told both of them.
 // Whom one sees is what Perceived has worked out in the same turn, and it is asked of nothing else.
 //
 // Nobody is told of harm that was not taken. Of one who stands here it was taken in the run. Of one on another server only that
@@ -18,7 +19,7 @@ public sealed partial class Cell
     private const uint WordComesInTurns = 2;
 
     // The shots that are told after the coming tick and those that wait. Of both, and of the words that have come since the last run,
-    // the heft is what may be told, and the harm is 0.
+    // the heft and what took of it are what may be told, and the harm is 0.
     private readonly List<FightShot> shotsToTell = [];
     private readonly List<FightShot> shotsThatWait = [];
     private readonly List<FightShot> wordsThatCame = [];
@@ -85,26 +86,27 @@ public sealed partial class Cell
     }
 
     private ShotToTell ToTell(FightShot s) => new(
-        new ToldShot(s.Who, s.At, s.Ability, s.Heft, (byte)Math.Min(TurnsSince(s.Turn, Turn), byte.MaxValue)),
+        new ToldShot(s.Who, s.At, s.Ability, s.Heft, (byte)Math.Min(TurnsSince(s.Turn, Turn), byte.MaxValue), s.By),
         KeyOf(s),
         PlaceInShots(s.Who),
         PlaceInShots(s.At));
 
     // What one member is told of one shot, whose two are at these places in its row: the shooter when it is him or sees him, and the target
-    // with what the shot did when it is either of the two or sees the target. A shot that did nothing is nothing without its shooter.
+    // with what the shot did when it is either of the two or sees the target. What took of it is said of the two together. A shot that did
+    // nothing is nothing without its shooter.
     private static ToldShot? ToldTo(int playerId, Member member, ToldShot shot, int who, int at)
     {
         var knowsTarget = playerId == shot.Shooter || playerId == shot.Target || member.SeesInShot(at);
         if (playerId == shot.Shooter || member.SeesInShot(who))
         {
-            return knowsTarget ? shot : shot with { Target = 0, Heft = (byte)FightHeft.None };
+            return knowsTarget ? shot : shot with { Target = 0, Heft = (byte)FightHeft.None, By = 0 };
         }
 
-        return shot.Heft != 0 && knowsTarget ? shot with { Shooter = 0 } : null;
+        return shot.Heft != 0 && knowsTarget ? shot with { Shooter = 0, By = 0 } : null;
     }
 
     // A shot of the run: told now, or when the server of the one it was fired at has said what came of it. It goes to every neighbour
-    // near enough, and its harm to that one server.
+    // near enough, and its harm to that one server. What took of it is asked for the places that the run judged it by, and here alone.
     private void Tells(FightEvent went)
     {
         if (went is not { At: { } at, Ability: { } ability })
@@ -112,21 +114,26 @@ public sealed partial class Cell
             return;
         }
 
-        var shot = new FightShot(went.Who, went.Number, went.Turn, at, went.HarmTenths, (byte)ability, (byte)went.Heft);
+        var (from, to) = (stands[went.Who].At, stands[at].At);
+        var shot = new FightShot(went.Who, went.Number, went.Turn, at, went.HarmTenths, (byte)ability, (byte)went.Heft, (byte)CoveredFrom(from, to));
         shotsKnown.Add((shot.Who, shot.Number, shot.Turn));
+        // At one who is between two servers nothing goes off: a press waits (Cell.FightPresses.cs), and an aim that is done is stopped (GetsThere in Cell.Fight.cs). Should it ever, nobody has taken anything of it here.
         if (shot.HarmTenths == 0 || !across.TryGetValue(at, out var he))
         {
-            var taken = shot with { HarmTenths = 0 };
+            var taken = IsOnHisWay(at) ? NotTaken(shot) : shot with { HarmTenths = 0 };
             shotsToTell.Add(taken);
-            GoesPast(taken, stands[shot.Who].At, stands[at].At);
+            GoesPast(taken, from, to);
             return;
         }
 
-        var waits = shot with { HarmTenths = 0, Heft = 0 };
+        var waits = NotTaken(shot);
         shotsThatWait.Add(waits);
         shotsAcross.Add((he.Server, shot));
-        GoesPast(waits, stands[shot.Who].At, stands[at].At, he.Server);
+        GoesPast(waits, from, to, he.Server);
     }
+
+    // What may be said of a shot whose harm nobody has said to be taken: that it was fired.
+    private static FightShot NotTaken(FightShot shot) => shot with { HarmTenths = 0, Heft = 0, By = 0 };
 
     // One from another server that has no harm for anybody here. Where the one it was fired at is not here either, nobody but that one's
     // server knows whether it did any.

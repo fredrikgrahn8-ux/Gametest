@@ -68,6 +68,21 @@ public partial class CellWatchTests
         Assert.Empty(OthersOf(states, 2));
     }
 
+    // One rule for him and for them (CoverRule): past the corner that the other stands at both see, and what is hidden is hidden from both.
+    [Theory]
+    [InlineData(850, -1_770, true)]
+    [InlineData(500, -1_800, false)]
+    public void HeSeesAndIsSeenByTheRuleOfCover(int xCm, int zCm, bool isSeen)
+    {
+        var cell = Born(new State(TheCar.Watch.MiddleXCm + xCm, TheCar.Watch.MiddleZCm + zCm, 0));
+        cell.Mark(1, Start + 1, Watch.Id);
+        cell.RunFight(Start + 1);
+        var him = OthersOf(cell.Tick(Start + 1), 1).SingleOrDefault();
+        var player = cell.WatchSees!.Others.SingleOrDefault();
+        Assert.Equal((isSeen ? Watch.Id : 0, isSeen ? 1 : 0), (him?.PlayerId ?? 0, player?.PlayerId ?? 0));
+        Assert.Equal((isSeen, isSeen), (him?.Hands is > (byte)HandsHold.NotTold, player?.Hands is > (byte)HandsHold.NotTold));
+    }
+
     [Fact]
     public void TickGivesHisPictureToNobody()
     {

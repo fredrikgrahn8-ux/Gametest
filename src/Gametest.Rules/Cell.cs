@@ -2267,7 +2267,7 @@ public sealed partial class Cell
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
     /// <summary>
-    /// Each own player as a read copy for a neighbour: its latest state, its place number, its helmet, the lock it
+    /// Each own player as a read copy for a neighbour: its latest state (in a <see cref="Fight"/> facing as <see cref="RunsAhead"/> has it), its place number, its helmet, the lock it
     /// holds, if any, as it stands after the last tick: the target's id and the quality in tenths, its condition, the
     /// server turn of its last shot, and a shot it fired since the last tick at a player on another cell, if any.
     /// </summary>
@@ -3170,6 +3170,7 @@ public sealed partial class Cell
             member.Outgoing = null;
         }
 
+        ForgetWhoIsHidden();
         return KeepsWhatHeSees(states);
     }
 
@@ -3551,21 +3552,22 @@ public sealed partial class Cell
 
     // What the receiver notices of the other right now: the line over the coarse ground (always clear in a cell without
     // ground, or when either end is outside the small world), skipped when a clear line would notice nothing, as for
-    // the buoys.
+    // the buoys. In a fight whoever is not hidden is seen over the ground too: it is in the same answer (IsHidden).
     private Channels Perceives(Member receiver, Other other, int distanceCm)
     {
         var strengths = StrengthsOf(other);
-        if (Perceiving.Perceives(strengths, distanceCm, true, CurrentConditions()) == Channels.None)
+        var overOpen = Perceiving.Perceives(strengths, distanceCm, true, CurrentConditions());
+        if (overOpen == Channels.None)
         {
             return Channels.None;
         }
 
-        if (Behind(receiver.State, other.State.XCm, other.State.ZCm))
+        if (IsHidden(receiver.State, other.State))
         {
             return Perceiving.Heard(strengths, distanceCm, CurrentConditions());
         }
 
-        return Perceiving.Perceives(strengths, distanceCm, IsOverLand(receiver.State, other.State), CurrentConditions());
+        return Fight is not null || IsOverLand(receiver.State, other.State) ? overOpen : Perceiving.Perceives(strengths, distanceCm, false, CurrentConditions());
     }
 
     // Whether the coarse ground leaves the line between two places clear; it does where it is not known.
@@ -3589,15 +3591,20 @@ public sealed partial class Cell
     }
 
     // Whether a place lies within the small world, where the ground can be asked about it.
-    private static bool InWorld(State state) =>
-        Math.Abs((long)state.XCm) <= CoarseMap.HalfSizeCm && Math.Abs((long)state.ZCm) <= CoarseMap.HalfSizeCm;
+    private static bool InWorld(State state) => CoarseMap.Reaches(state.XCm, state.ZCm);
+
+    // Where the others are told that a member is: as it sent, but in a fight whoever runs faces the way it runs (RunsAhead).
+    private State ToldOf(Member member) =>
+        Fight is not null && member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
+            ? member.State with { HeadingCentiDegrees = (short)RunsAhead.Heading(previous.State, member.State, last - previous.Turn) }
+            : member.State;
 
     private Other Copy(int playerId, Member member)
     {
         var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
         var copy = new Other(
             playerId,
-            member.State,
+            ToldOf(member),
             Place: member.Place,
             Helmet: (byte)member.Helmet,
             LockTarget: target,
@@ -3618,7 +3625,7 @@ public sealed partial class Cell
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
-    // before a shadow.
+    // before a shadow. A bridge faces as it sent, also at a run: it has no state before it to tell its way by (ToldOf).
     private Other[] Seen()
     {
         Other[] seen =

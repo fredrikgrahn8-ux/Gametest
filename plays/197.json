@@ -1,0 +1,516 @@
+{
+  "title": {
+    "sv": "Det som står emellan",
+    "en": "What stands between"
+  },
+  "intro": "Nu spelar det roll vad du står bakom. En *hög* låda döljer dig helt. En *låg* låda tar en del av skotten, om du står tätt bakom den: *plåten* en del, *bromsskon* det mesta. Ingen tangent behövs: din skärm säger med två ord vad du har framför dig. Du spelar ensam i *ett* fönster mot bärgaren från förra gången, i ungefär en halvtimme. Det är sex meningar. *Han skjuter nästan hela tiden*, och flera gånger ska du låta honom göra det: att falla kostar ingenting, och du står upp igen där du började. *Alla frågor kommer när du står där ute*, där han inte skjuter. *Du kan sluta efter vilket steg som helst*: svara {Inte spelad} på det du inte kom till.",
+  "unlocks": "Efter det här vet vi om du ser vad du står bakom, och om det spelar någon roll. Hur mycket plåten och bromsskon tar, och hur nära man måste stå, är siffror i en fil: de kan ändras till nästa omgång utan att något byggs om.",
+  "english": "*What stands between two people decides what they see, lock and hit: a hull hides, a brake shoe takes most of a shot, a plate some of it, and the screen says which before anybody presses.* One start, one window, about thirty minutes, against the salvager of #196. What was answered there is not asked again.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "what stands between (#$PR, on #196)",
+  "sentenceFiles": [
+    "sentences/what-stands-between.feature"
+  ],
+  "newLooks": [
+    {
+      "what": "the words \"thin cover\", \"good cover\" and \"hidden\", by the marked one and on one's own line",
+      "askedAgainAt": "F6"
+    },
+    {
+      "what": "sparks on the thing that takes a round, and the round's line that ends there",
+      "askedAgainAt": "F6"
+    }
+  ],
+  "feel": "a do I see what I am behind, without looking for it / b does it matter for how the fight goes / c the corner: fair, odd / d the run between two things: too dangerous, right, too easy; 1 to 5 each, or some words",
+  "also": {
+    "sv": "Tre frågor, svara med siffran först. *1*: är skillnaden mellan plåten och bromsskon för liten, lagom eller för stor? *2*: hur mycket störde det att din person inte lutar sig ut vid hörnet? *3*: hörde du när något framför tog skottet?",
+    "en": "Three answers: 1 the difference between the plate and the brake shoe: too small, right or too large; 2 how much did it disturb that one does not lean out at the corner; 3 could I hear when something in front took the shot"
+  },
+  "untried": [
+    {
+      "id": "alone",
+      "what": {
+        "sv": "knappen som startar med ett enda fönster, och att göra det större",
+        "en": "the button that starts with one window only, and making it larger"
+      }
+    },
+    {
+      "id": "walk",
+      "what": {
+        "sv": "att gå med [W] och ta små steg åt sidan med [A] och [D]",
+        "en": "walking with [W] and taking small steps aside with [A] and [D]"
+      }
+    },
+    {
+      "id": "turn",
+      "what": {
+        "sv": "att vända sig med höger musknapp",
+        "en": "turning with the right mouse button"
+      }
+    },
+    {
+      "id": "fights",
+      "what": {
+        "sv": "att markera honom med ett klick och skjuta med [1] och [2] på din dator",
+        "en": "marking him with a click and firing with [1] and [2] on your computer"
+      }
+    },
+    {
+      "id": "run",
+      "what": {
+        "sv": "att springa med [Shift] och [W]",
+        "en": "running with [Shift] and [W]"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 2,
+    "note": "Det finns bara ett fönster, och det tar emot tangenterna hela tiden. Gå med [W] [A] [S] [D]: du joggar från början, och *springer* medan du håller [Shift]. *Dra med höger* musknapp vänder dig, *dra med vänster* vrider bara bilden. *Klicka* på honom markerar honom. Trycker du [Esc] släpper du honom, och trycker du en gång till kommer {Log out}: tryck [Esc] igen, så går det bort. [1] är det snabba skottet och [2] det tunga. Håll [Alt] om du vill att skärmen förklarar orden.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "sätt på ljudet. Ha den här sidan på telefonen om du kan: du läser ett par steg i taget innan du går in.",
+        "until": "Du hör ljud från datorn."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* PowerShell-fönster från startmenyn, och kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "ifStuck": "Tappar du bort var du är: se på bilden. Du började ungefär femtio meter från bilen. Gå ut från den tills ingen siktar på dig, och börja om det steg du är på. Han går samma varv hela tiden, knappt två minuter, så det kommer alltid en ny chans. *Föll du* när du inte ville det: vänta tills det har stått {Whole again}, och börja om steget. Dräkten blir hel igen *bara* när någon av er har fallit: är talet efter {Suit} lågt när du vill börja ett steg, gå in till honom och låt dig falla först. Försvinner markeringen: klicka på honom igen. Kom {Log out} när du inte ville det: tryck [Esc] igen. Försvinner fönstret: vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten.",
+  "starts": [
+    {
+      "title": {
+        "sv": "den fallna bilen, med något emellan",
+        "en": "the fallen car, with something between"
+      },
+      "minutes": 28,
+      "preset": "fight-alone",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2027-01-01",
+          "by": "AI, with a script that went through the page's steps in order, alone in a small window, in 21 minutes: it pressed the keys, clicked on him and dragged with the right mouse button; the window was not made larger with its button, nobody listened to the sounds, and logging out was not tried; the step aside from the plate, put in afterwards, was not tried"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Vad du står bakom, 5 min",
+          "you": "gå till plåten och bromsskon och runt den, och läs din rad"
+        },
+        {
+          "what": "Vad det är värt, 7 min",
+          "you": "låt honom skjuta i tjugo sekunder på fyra ställen, och läs talet"
+        },
+        {
+          "what": "Från skydd till skydd, 3 min",
+          "you": "spring med [Shift] mellan plåten och bromsskon, och jogga ut"
+        },
+        {
+          "what": "Hörnet, 4 min",
+          "you": "ta små steg åt sidan vid den höga lådan, och skjut"
+        },
+        {
+          "what": "Han har skydd, 4 min",
+          "you": "skjut när skärmen säger att han har något framför sig"
+        },
+        {
+          "what": "Strider som du vill, 5 min",
+          "you": "slåss, och sluta när du vill"
+        }
+      ],
+      "steps": [
+        {
+          "use": "start-alone"
+        },
+        {
+          "in": "alone",
+          "do": "fönstret är litet: gör det större med knappen uppe till höger i ramen, om du vill. Jämför sedan med bilden, utan att gå: du står vid *S*, och framåt är uppåt. Leta upp den *höga* lådan rakt fram, *plåten*, som är en låg låda snett åt vänster, och *bromsskon*, den längsta av de låga lådorna, mitt emellan de två höga.",
+          "until": "Du vet ungefär vart *1*, *2*, *3* och *4* är. Bärgaren går sitt varv runt alltihop, samma väg hela tiden.",
+          "picture": "plays/197-way.svg",
+          "relies": [
+            "alone"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "*läs det här steget och de två nästa innan du börjar*, för där inne skjuter han. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga då med [W] till *1*: tätt bakom plåten, på sidan mot där du började.",
+          "until": "Du står mindre än en meter från plåten, och har den mellan dig och bilen. Efter några sekunder kommer han fram till *höger* om den höga lådan där borta.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            1
+          ],
+          "looksWrong": "börjar han sikta på dig innan du är framme gör det inget: gå vidare med nästa steg.",
+          "relies": [
+            "walk"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "*klicka* på honom en gång. Läs sedan *två* ställen: intill siffran *vid honom*, och raden med {Suit} nere till vänster, som är *din*.",
+          "until": "Din rad säger {thin cover} efter {Suit}. Du har inte tryckt på något för det. Vid honom står bara siffran, för han har inget framför sig.",
+          "shows": [
+            1
+          ],
+          "looksWrong": "nu skjuter han. Det är rätt: han ger ingen tid innan han skjuter på den som har markerat honom, fast {Someone aims at you} kan stå överst. Det är ingen brådska ändå, för plåten tar en del. Blir han inte markerad: vrid dig med *höger* musknapp tills han inte är bakom din egen person, och klicka igen.",
+          "relies": [
+            "turn",
+            "fights"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "börja med att ta små steg åt sidan med [A] eller [D] tills du är förbi plåtens ände: orden går bort. Gå tillbaka bakom den, så kommer de igen. Gå sedan *runt änden* på plåten och vänd dig mot *2* med *höger* musknapp, för [W] går dit din person är vänd. Gå med [W] till *2*: tätt bakom bromsskon, på samma sida som du kommer från. Läs din rad. Gå sedan runt änden på bromsskon till *3*, på *hans* sida, och läs den igen.",
+          "until": "Vid plåten gick orden bort när du steg ut, och kom igen bakom den. På vägen till *2* står det inget om skydd. Vid *2* säger din rad {good cover}. Vid *3* är orden borta igen.",
+          "up": [
+            "W",
+            "A",
+            "D"
+          ],
+          "shows": [
+            1
+          ],
+          "looksWrong": "orden byts en liten stund efter att du har flyttat dig, ungefär en femtedels sekund. Ibland står det {thin cover} vid *honom*: då går han förbi en låg låda. Träffar hans långa salva dig kan du bara gå i tre sekunder. Allt det är rätt."
+        },
+        {
+          "in": "alone",
+          "do": "stå kvar vid *3* *tills du faller*. Det kostar ingenting: du står upp igen där du började, och då är dräkten hel.",
+          "until": "Du står där du började, och det har stått {Whole again}. Stå kvar där medan du svarar: han låter dig vara där ute.",
+          "shows": [
+            1
+          ],
+          "looksWrong": "det tar ungefär en halv minut. Skjut inte tillbaka, för då kan det bli han som faller. Gör han det ändå: jogga ut till där du började."
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "alone",
+          "do": "nu ska du se vad skyddet är *värt*. *Läs det här steget och det nästa först*. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga till *1*, klicka på honom när han kommer fram, och vänta på hans första skott. Läs talet efter {Suit}. *Skjut inte*. Räkna långsamt till tjugo, och läs talet igen.",
+          "until": "Du vet ungefär hur mycket talet sjönk bakom *plåten*. Han skjuter ungefär fem gånger på den tiden.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            2
+          ],
+          "looksWrong": "ett av skotten är ofta den långa salvan, och den tar mycket mer än de andra. Det är därför du räknar ända till tjugo. Du behöver inte skriva upp något: det räcker att minnas ungefär."
+        },
+        {
+          "in": "alone",
+          "do": "gå runt änden på plåten, vänd dig mot bromsskon med *höger* musknapp, och ställ dig *halvvägs* dit, mitt i det öppna. Läs talet, räkna till tjugo, och läs det igen. Stå sedan kvar tills du faller.",
+          "until": "Du vet ungefär hur mycket det sjönk i det *öppna*. Din rad hade inga ord om skydd där. Du har rest dig där du började, och det har stått {Whole again}.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            2
+          ],
+          "looksWrong": "faller du innan du har räknat klart har det öppna tagit *minst* så mycket som du hade kvar. Det räcker som svar."
+        },
+        {
+          "in": "alone",
+          "do": "samma sak bakom *bromsskon*. *Läs det här steget och det nästa först*. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga förbi *1* till *2*, tätt bakom bromsskon, och klicka på honom. Vänta på hans första skott, läs talet, räkna till tjugo, och läs det igen.",
+          "until": "Din rad säger {good cover}, och du vet ungefär hur mycket talet sjönk bakom *bromsskon*.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            2
+          ],
+          "looksWrong": "skillnaden mellan plåten och bromsskon kan bli liten, eller tvärtom: med så få skott har slumpen mycket att säga till om. Svara som det blev. Går han bakom den höga lådan till vänster kan det stå {hidden} en stund: då når inget fram åt något håll."
+        },
+        {
+          "in": "alone",
+          "do": "gå runt änden på bromsskon till *3*, på hans sida. Läs talet, räkna till tjugo, och läs det igen. Stå sedan kvar tills du faller.",
+          "until": "Orden är borta, och talet sjunker ungefär som i det öppna. Du har rest dig där du började, och det har stått {Whole again}. Stå kvar där medan du svarar på de två frågorna.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            3
+          ],
+          "looksWrong": "faller du innan du har räknat klart har hans sida tagit *minst* så mycket som du hade kvar. Det räcker som svar."
+        },
+        {
+          "ask": 2
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "alone",
+          "do": "nu springer du mellan skydden. *Läs det här steget och det nästa först*. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga till *1*, klicka på honom, och vänta på hans första skott. Gå fram till änden på plåten, vänd dig mot *2* med *höger* musknapp, håll [Shift] och [W], och *spring* dit. Släpp [Shift] när du är nästan framme, och ställ dig tätt bakom bromsskon.",
+          "until": "Du är framme på några sekunder, och din rad säger {good cover}. Du kan ha blivit träffad på vägen.",
+          "up": [
+            "Shift",
+            "W"
+          ],
+          "shows": [
+            4
+          ],
+          "looksWrong": "träffar hans långa salva dig i det öppna kan du bara gå i tre sekunder, och då blir det långsamt och dyrt. Det kan hända, och det är rätt.",
+          "relies": [
+            "run"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "vänta tills han har skjutit en gång till. Vänd dig då mot *1* med *höger* musknapp, spring tillbaka på samma sätt, och ställ dig tätt bakom plåten. Vänd dig sedan mot där du började med *höger* musknapp, och jogga rakt ut dit med [W].",
+          "until": "Du kom fram. Talet efter {Suit} har sjunkit, men du står upp. Du är ute, och ingen siktar på dig. Stå kvar där medan du svarar.",
+          "up": [
+            "Shift",
+            "W"
+          ],
+          "shows": [
+            4
+          ],
+          "looksWrong": "han kan skjuta ett eller två skott till medan du joggar ut. Faller du på vägen: försök *en* gång till, och svara sedan som det är."
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "alone",
+          "do": "nu *hörnet*, vid *4*. *Läs det här steget och de tre nästa först*. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga då med [W] *rakt in i den höga lådan rakt fram*, strax till höger om dess *vänstra* hörn, tills det tar stopp. Vänd dig inte efter det. Ta små steg åt *vänster* med korta tryck på [A], tills du ser honom förbi hörnet. Klicka på honom.",
+          "until": "Han är markerad. Hörnet är till höger om dig, mindre än en meter bort.",
+          "up": [
+            "W",
+            "A"
+          ],
+          "shows": [
+            5
+          ],
+          "looksWrong": "ser du honom inte fast du är förbi hörnet: vänta några sekunder, så kommer han fram till höger om den andra höga lådan.",
+          "relies": [
+            "walk"
+          ]
+        },
+        {
+          "in": "alone",
+          "do": "ta korta steg åt *höger* med [D], tills det står {hidden} på *båda* ställena: vid honom och på din rad. Tryck [1] *en* gång.",
+          "until": "Skottet slår i lådan framför dig: det gnistrar på den, och det låter därifrån. Ingenting når honom, och ingenting når dig.",
+          "up": [
+            "D"
+          ],
+          "numbers": "shots",
+          "shows": [
+            5,
+            6
+          ],
+          "looksWrong": "du kan se honom på skärmen fast det står {hidden}. Kameran är bakom dig, så den ser förbi hörnet. Det är din persons ögon som räknas. {Someone aims at you} kan stå kvar en stund, för han har inte släppt dig."
+        },
+        {
+          "in": "alone",
+          "do": "ta nu *ett kort steg i taget* åt *vänster* med [A], och vänta en halv sekund efter varje, tills {hidden} går bort. Gör det inom ungefär *tio sekunder*. Vänta tills siffran vid honom är över 50, och tryck [1] några gånger.",
+          "until": "Din rad säger {good cover} i stället för {hidden}. Dina skott når honom. Han skjuter på dig, men det mesta av det slår i lådan.",
+          "up": [
+            "A"
+          ],
+          "numbers": "shots",
+          "shows": [
+            5
+          ],
+          "looksWrong": "står det inga ord alls tog du ett för långt steg, eller så har *han* gått åt sidan: ta ett kort steg åt höger igen. *Det här vet vi om*: din person lutar sig inte ut, så det ser ut som om skottet går rakt genom lådan. Titta på honom i stället, där gnistrar det när du träffar. Dröjer du längre än tio sekunder kommer han joggande runt för att leta: då byts ordet för att *han* flyttar sig."
+        },
+        {
+          "in": "alone",
+          "do": "när du har sett det: vänd dig om med *höger* musknapp, och jogga rakt ut till där du började med [W].",
+          "until": "Du är ute, och ingen siktar på dig. Stå kvar där medan du svarar.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            5
+          ],
+          "looksWrong": "han kan skjuta ett skott eller två till på vägen. Faller du har du svarat klart på det här steget ändå."
+        },
+        {
+          "ask": 5
+        },
+        {
+          "in": "alone",
+          "do": "nu skjuter *du* på den som har skydd. *Läs hela steget först*. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga till *2*, tätt bakom bromsskon, och klicka på honom. Han går fram och tillbaka där borta, och längst till *höger* går han förbi en låg låda. *När det står* {thin cover} *vid honom*: tryck [1]. Gör det två eller tre gånger.",
+          "until": "Det gnistrar på lådan framför honom, och du hör att något slår i den. Resten av skottet når honom.",
+          "up": [
+            "W"
+          ],
+          "numbers": "shots",
+          "shows": [
+            6
+          ],
+          "looksWrong": "orden står bara ett par sekunder varje gång, och det kan gå en halv minut mellan gångerna. Gnistorna är *små* på det hållet, och borta på ett ögonblick: titta på lådan och inte på honom."
+        },
+        {
+          "in": "alone",
+          "do": "stanna där, och slåss med [1] och [2] tills en av er faller. Var det han: jogga ut till där du började med en gång.",
+          "until": "Det har stått {Whole again}, och du står där du började. Stå kvar där medan du svarar.",
+          "up": [
+            "W"
+          ],
+          "numbers": "shots",
+          "shows": [
+            6
+          ],
+          "looksWrong": "var talet efter {Suit} lågt när du gick in kan det bli du som faller. Det gör inget."
+        },
+        {
+          "ask": 6
+        },
+        {
+          "in": "alone",
+          "do": "slåss nu *precis som du vill*, upp till tre gånger, och sluta när du vill. Använd det som står där, eller låt bli. Jogga ut mellan striderna och vänta på {Whole again}. Jogga ut när du är klar, och stå där medan du svarar.",
+          "until": "Du har fått nog, eller vill ha en till: lägg märke till vilket.",
+          "up": [
+            "W"
+          ],
+          "numbers": "shots"
+        },
+        {
+          "in": "page",
+          "do": "tänk efter medan du minns det, för du får frågorna nedanför. *Såg du vad du stod bakom*, utan att leta efter det? *Spelade det någon roll* för hur det gick? Kändes hörnet rättvist? Och är *skillnaden* mellan plåten och bromsskon för liten, lagom eller för stor?",
+          "until": "Du vet ungefär vad du tycker. Han tar inga skydd och går inte runt dina: det lär han sig i en senare del, så säg inget om det än."
+        },
+        {
+          "use": "close-alone"
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Jag ser vad jag är bakom",
+        "en": "I see what I am behind"
+      },
+      "given": {
+        "sv": "jag har markerat honom och står i det öppna",
+        "en": "I have marked him and stand in the open"
+      },
+      "when": {
+        "sv": "jag går fram bakom en plåt, och sedan bakom bromsskon",
+        "en": "I walk up behind a plate, and then behind the brake shoe"
+      },
+      "then": {
+        "sv": "min rad säger {thin cover}, och sedan {good cover}, utan att jag trycker på något",
+        "en": "my line says {thin cover}, and then {good cover}, without my pressing anything"
+      }
+    },
+    {
+      "title": {
+        "sv": "Det som skyddar mer kostar mindre",
+        "en": "What covers more costs less"
+      },
+      "given": {
+        "sv": "han skjuter på mig och jag svarar inte",
+        "en": "he shoots at me and I do not answer"
+      },
+      "when": {
+        "sv": "jag står tjugo sekunder i det öppna, tjugo bakom plåten och tjugo bakom bromsskon",
+        "en": "I stand twenty seconds in the open, twenty behind the plate and twenty behind the brake shoe"
+      },
+      "then": {
+        "sv": "min dräkt tappar mest i det öppna, mindre bakom plåten och minst bakom bromsskon",
+        "en": "my suit loses most in the open, less behind the plate and least behind the brake shoe"
+      }
+    },
+    {
+      "title": {
+        "sv": "Kom runt den, och det är slut",
+        "en": "Come round it and it is over"
+      },
+      "given": {
+        "sv": "jag står bakom bromsskon och min rad säger {good cover}",
+        "en": "I stand behind the brake shoe and my line says {good cover}"
+      },
+      "when": {
+        "sv": "jag går runt till hans sida av den",
+        "en": "I walk round to his side of it"
+      },
+      "then": {
+        "sv": "orden är borta, och hans skott gör lika mycket som i det öppna",
+        "en": "the words are gone, and his shots do as much as in the open"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag kommer över",
+        "en": "I get across"
+      },
+      "given": {
+        "sv": "jag är i skydd och han skjuter på mig",
+        "en": "I am in cover and he shoots at me"
+      },
+      "when": {
+        "sv": "jag springer till nästa sak som skyddar",
+        "en": "I run to the next thing that covers"
+      },
+      "then": {
+        "sv": "jag blir skadad men kommer fram",
+        "en": "I am hurt but get there"
+      }
+    },
+    {
+      "title": {
+        "sv": "Vid hörnet",
+        "en": "At the corner"
+      },
+      "given": {
+        "sv": "jag är dold bakom den höga lådan och han kan inte se mig",
+        "en": "I am hidden behind the hull and he cannot see me"
+      },
+      "when": {
+        "sv": "jag tar steg åt sidan mot dess hörn",
+        "en": "I step sideways towards its corner"
+      },
+      "then": {
+        "sv": "ordet byts, jag kan skjuta på honom, och han kan skjuta på mig men det mesta träffar lådan",
+        "en": "the word changes, I can shoot at him, and he can shoot at me but most of it hits the hull"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag ser vad som tog det",
+        "en": "I see what took it"
+      },
+      "given": {
+        "sv": "han står bakom något",
+        "en": "he stands behind something"
+      },
+      "when": {
+        "sv": "jag skjuter på honom",
+        "en": "I shoot at him"
+      },
+      "then": {
+        "sv": "jag hade läst vad han är bakom innan jag tryckte, och jag ser och hör skott slå i det",
+        "en": "I had read what he is behind before I pressed, and I see and hear shots strike it"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och ger dig meningsfilen som du ska lägga in på main. Sedan säger jag till när det går att merga, och i vilken ordning. *Merga inget innan dess*."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, så tittar jag på det."
+    }
+  ]
+}

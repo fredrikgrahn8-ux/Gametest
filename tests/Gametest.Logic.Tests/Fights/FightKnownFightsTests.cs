@@ -32,6 +32,10 @@ public class FightKnownFightsTests
         LockLostPerTenth = 6,
         StoppedHeatPerMille = 500,
         StoppedRecoveryPerMille = 500,
+        LockKeptTurns = 50,
+        ThinLets = 600,
+        SolidLets = 370,
+        Reach = new(150, 75),
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [Burst] = new(FightKind.Action, AimTurns: 0, HarmTenths: 240, Heat: 700, RecoveryTurns: 0, GoesWhenOver: false),

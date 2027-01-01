@@ -11,12 +11,15 @@ namespace Gametest.Rules.Tests.Fights;
 
 /// <summary>
 /// A cell server's turn without its network: what <c>CellHost.SendWorld</c> does, on today's <see cref="Cell"/>, and the encoding
-/// after it. The world is the evening's. With figures the fight is in the cell, and what the crowd presses goes to it as
-/// <c>CellHost</c> gives it what the windows press; the crowd's own fighters are then not asked. The crowd's walls are not in the
-/// cell, so every shot hits: more work than a fight with cover.
+/// after it. The world is the evening's, or another that is asked for. With figures the fight is in the cell, and what the crowd
+/// presses goes to it as <c>CellHost</c> gives it what the windows press; the crowd's own fighters are then not asked. In the
+/// evening's world the crowd's walls are not in the cell, so every shot hits: more work than a fight with cover. The car's things are.
 /// </summary>
 internal sealed class FightServer
 {
+    /// <summary>The preset of the world with the fallen car, where a crowd <see cref="FightSpread.AtTheCar"/> belongs.</summary>
+    public const string TheCarsWorld = "fight-car";
+
     private readonly FightCrowd _crowd;
     private readonly Cell _cell;
     private readonly WorldClock _clock;
@@ -30,21 +33,23 @@ internal sealed class FightServer
     private Neighbourhood? _grid;
 
     /// <summary>
-    /// A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight. The walkers
-    /// are there besides, each with one of the crowd marked. With a round the one who keeps watch walks it, whom the cell bears and steers itself.
+    /// A server where everybody in the crowd has joined and marked somebody, with today's shots or, with figures, with the fight. The
+    /// world is the preset's of that name. The walkers are there besides, each with one of the crowd marked. With a round the one who keeps
+    /// watch walks it, whom the cell bears and steers itself.
     /// </summary>
-    public FightServer(FightCrowd crowd, FightFigures? fight = null, RoundWalkers? walkers = null, WatchRound? watched = null)
+    public FightServer(FightCrowd crowd, FightFigures? fight = null, string world = "evening", RoundWalkers? walkers = null, WatchRound? watched = null)
     {
         _crowd = crowd;
         _walkers = walkers;
         _figures = fight;
         _fellsAtMost = fight is null ? 0 : (int)Math.Ceiling(fight.Abilities.Values.Max(a => a.HarmTenths) * (1 + (fight.HarmVariesPerMille / 1000.0)) * Math.Max(1, fight.OverHarmPerMille / 1000.0));
         _bytesTo = new int[crowd.People.Keys.Max() + (walkers?.Ids.Count ?? 0) + 1];
-        var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "evening.json"));
+        var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", $"{world}.json"));
         _cell = new Cell(Ground.SmallWorld)
         {
             WorkSites = preset.WorkSites,
             Silo = preset.Silo,
+            Car = preset.Car,
             Disturbs = preset.Silo,
             SideBySide = preset.Silo,
             TwoHands = preset.Silo,
@@ -55,7 +60,8 @@ internal sealed class FightServer
             Distress = preset.Distress,
             Fight = fight is null ? null : new(fight, 0x9E37_79B9_7F4A_7C15, "{}"),
             Watch = watched is null ? null : new(watched),
-            Trial = watched is null ? null : new(new TrialRules(60, 100), _ => new WatchWorld(watched).FirstPost),
+            Trial = watched is not null ? new(new TrialRules(60, 100), _ => new WatchWorld(watched).FirstPost)
+                : preset.Trial is { } trial ? new TrialWorld(trial, preset.PlaceFor) : null,
         };
         _clock = WorldClock.Start(preset.Clock, 0);
         _cell.SetDay(_clock, 0);
@@ -100,6 +106,16 @@ internal sealed class FightServer
     /// <summary>How many bytes the shots of the last <see cref="Turn"/> took, seen and heard, of all that it sent.</summary>
     public long ShotBytes { get; private set; }
 
+    /// <summary>
+    /// How many times the last <see cref="Turn"/> asked whether one person sees another: once for everybody that each is told of, and in
+    /// every fifth turn, when what each perceives is judged anew, once more for each of the others, for the whole crowd is within reach.
+    /// The fight's own come to them, one a lock and one a shot. Counted from what is sent, so nobody may lie there.
+    /// </summary>
+    public int SightAsks { get; private set; }
+
+    /// <summary>Whether the fallen car stands in the server's world, and not only among the crowd's walls.</summary>
+    public bool HasTheCar => _cell.Car;
+
     /// <summary>The most bytes that one person got of the last <see cref="Turn"/>, of all that is sent and without the envelopes.</summary>
     public int MostToOne { get; private set; }
 
@@ -114,6 +130,9 @@ internal sealed class FightServer
 
     /// <summary>How many lie there; none after <see cref="StandUpAgain"/>.</summary>
     public int Lying => _cell.Members.Count(m => IsDown(m.PlayerId));
+
+    /// <summary>Whether what everybody perceives of everybody is judged anew in a turn.</summary>
+    public static bool JudgesAnewIn(uint turn) => turn % Buoy.DecideEveryTurns == 0;
 
     /// <summary>Takes his state of a turn, as his client sends it.</summary>
     public UpdateResult Step(uint turn, int id) => _cell.Update(id, new PlayerState(FightCrowd.ClientTurn(turn), _crowd.At(id)));
@@ -326,6 +345,7 @@ internal sealed class FightServer
         var states = _cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
         _cell.SetDay(_clock, (long)turn * TurnClock.TurnMilliseconds);
         var ticks = _cell.Tick(turn);
+        SightAsks = JudgesAnewIn(turn) ? states.Count * (states.Count - 1) : 0;
         foreach (var (playerId, call) in _cell.CallsToTell())
         {
             toPlayers.Add((playerId, true, call));
@@ -385,6 +405,7 @@ internal sealed class FightServer
             }
 
             ticked.Add(playerId);
+            SightAsks += full.Others.Length;
             if (!_outboxes.TryGetValue(playerId, out var outbox))
             {
                 outbox = new Outbox(playerId);

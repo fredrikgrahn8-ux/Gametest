@@ -1,4 +1,5 @@
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using MessagePack;
 
 namespace Gametest.Rules.Protocol;
@@ -53,16 +54,21 @@ public sealed record ShotsTold(
 /// <param name="Ability">What was fired, a <see cref="FightAbility"/> as a byte.</param>
 /// <param name="Heft">
 /// Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte. It is said only of harm that the target's own server
-/// has taken from the target. 0 is all else: it struck something solid, or nobody took it, or its server has not said so in time.
+/// has taken from the target. 0 is all else: what stands between took all of it, or nobody took it, or its server has not said so in time.
 /// </param>
 /// <param name="Ago">How many turns before <see cref="ShotsTold.Turn"/> it was fired.</param>
+/// <param name="By">
+/// How the target was covered against the shooter in the turn it was fired, a <see cref="Covered"/> as a byte: what stands between took none
+/// of it, some, most or all. It is said to whoever is told both of them, and else it is 0, as for a shot whose harm nobody has said to be taken.
+/// </param>
 [MessagePackObject]
 public readonly record struct ToldShot(
     [property: Key(0)] int Shooter,
     [property: Key(1)] int Target,
     [property: Key(2)] byte Ability,
     [property: Key(3)] byte Heft,
-    [property: Key(4)] byte Ago);
+    [property: Key(4)] byte Ago,
+    [property: Key(5)] byte By = 0);
 
 /// <summary>
 /// A shot, for another cell server: with its harm for the one where the player it hits stands, which takes it from that player, and
@@ -81,6 +87,10 @@ public readonly record struct ToldShot(
 /// Whether it was a graze, a hit or a bite, a <see cref="FightHeft"/> as a byte. Without harm it says that the harm has been taken, and
 /// 0 that there was none, or that the sender does not know whether it will be.
 /// </param>
+/// <param name="By">
+/// How the target was covered against the shooter in the turn it was fired, a <see cref="Covered"/> as a byte, by the server it was fired on,
+/// which has taken it off the harm. No other reckons it. 0 also when the sender does not know whether the harm will be taken.
+/// </param>
 [MessagePackObject]
 public readonly record struct FightShot(
     [property: Key(0)] int Who,
@@ -89,12 +99,14 @@ public readonly record struct FightShot(
     [property: Key(3)] int At,
     [property: Key(4)] int HarmTenths,
     [property: Key(5)] byte Ability,
-    [property: Key(6)] byte Heft)
+    [property: Key(6)] byte Heft,
+    [property: Key(7)] byte By = 0)
 {
-    /// <summary>Whether it can be a shot: players, harm, ability and heft are such as there are.</summary>
+    /// <summary>Whether it can be a shot: players, harm, ability, heft and cover are such as there are.</summary>
     /// <returns>Whether it can.</returns>
     public bool IsValid() =>
-        Who > 0 && At > 0 && HarmTenths is >= 0 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft);
+        Who > 0 && At > 0 && HarmTenths is >= 0 and <= FightFigures.MostTenths && Enum.IsDefined((FightAbility)Ability) && Enum.IsDefined((FightHeft)Heft)
+        && Enum.IsDefined((Covered)By);
 }
 
 /// <summary>One shot, as two servers know that they speak of the same: nobody fires twice in a turn.</summary>
@@ -177,6 +189,7 @@ public readonly record struct WalkPutBack(
 /// <param name="PutBack">Where the player was put back to lately for a step that was no walk; null for nowhere, and in a save.</param>
 /// <param name="AimsAt">The player it began the aim at; 0 without an aim, and when it has let go of that one.</param>
 /// <param name="HasWorked">Whether its hands have been at work since the last run, while its hand-over waited to be sent. Never in a save.</param>
+/// <param name="HiddenSince">The server turn since which the one it has marked is hidden from it, from which it is counted how long the lock is kept; 0 while that one is seen.</param>
 [MessagePackObject]
 public sealed record SavedFight(
     [property: Key(0)] int SuitTenths,
@@ -199,7 +212,8 @@ public sealed record SavedFight(
     [property: Key(17)] uint SlowedIn = 0,
     [property: Key(18)] WalkPutBack? PutBack = null,
     [property: Key(19)] int AimsAt = 0,
-    [property: Key(20)] bool HasWorked = false) : IInternalMessage
+    [property: Key(20)] bool HasWorked = false,
+    [property: Key(21)] uint HiddenSince = 0) : IInternalMessage
 {
     private static readonly int Abilities = Enum.GetValues<FightAbility>().Length;
 
@@ -211,14 +225,14 @@ public sealed record SavedFight(
         ArgumentNullException.ThrowIfNull(saved);
         return new(
             saved.SuitTenths, saved.BodyTenths, saved.Heat, saved.Reckoned, saved.ActsFrom, saved.RepliesFrom, saved.ShowsUntil, saved.Told, [.. saved.ReadyFrom], saved.Marked, saved.Lock,
-            saved.Aims is { } aims ? (byte)aims : (byte)0, saved.AimsFrom, saved.GoesAt, saved.OnlyWalksUntil, AimsAt: saved.AimsAt);
+            saved.Aims is { } aims ? (byte)aims : (byte)0, saved.AimsFrom, saved.GoesAt, saved.OnlyWalksUntil, AimsAt: saved.AimsAt, HiddenSince: saved.HiddenSince);
     }
 
     /// <summary>What <see cref="Fighter.From"/> makes the fighter from.</summary>
     /// <returns>The same, as the rules have it.</returns>
     public FighterSaved ToFighterSaved() => new(
         SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, ReadyFrom, Marked, Lock,
-        Aims == 0 ? null : (FightAbility)Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt);
+        Aims == 0 ? null : (FightAbility)Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt, HiddenSince);
 
     /// <summary>Whether a number can be what a body has left, in tenths of a point.</summary>
     /// <param name="tenths">The number; null, for not known, can be too.</param>
@@ -237,7 +251,7 @@ public sealed record SavedFight(
     public bool Equals(SavedFight? other) =>
         other is not null
         && (SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom) == (other.SuitTenths, other.BodyTenths, other.Heat, other.Reckoned, other.ActsFrom, other.RepliesFrom)
-        && (ShowsUntil, Told, Marked, Lock) == (other.ShowsUntil, other.Told, other.Marked, other.Lock)
+        && (ShowsUntil, Told, Marked, Lock, HiddenSince) == (other.ShowsUntil, other.Told, other.Marked, other.Lock, other.HiddenSince)
         && (Aims, AimsFrom, GoesAt, AimsAt, OnlyWalksUntil) == (other.Aims, other.AimsFrom, other.GoesAt, other.AimsAt, other.OnlyWalksUntil)
         && (AimBeganXCm, AimBeganZCm, SlowedIn, PutBack, HasWorked) == (other.AimBeganXCm, other.AimBeganZCm, other.SlowedIn, other.PutBack, other.HasWorked)
         && ReadyFrom.AsSpan().SequenceEqual(other.ReadyFrom);
@@ -252,7 +266,7 @@ public sealed record SavedFight(
         }
 
         hash.Add((SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom));
-        hash.Add((ShowsUntil, Told, Marked, Lock));
+        hash.Add((ShowsUntil, Told, Marked, Lock, HiddenSince));
         hash.Add((Aims, AimsFrom, GoesAt, AimsAt, OnlyWalksUntil));
         hash.Add((AimBeganXCm, AimBeganZCm, SlowedIn, PutBack, HasWorked));
         return hash.ToHashCode();

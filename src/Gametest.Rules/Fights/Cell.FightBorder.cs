@@ -285,14 +285,14 @@ public sealed partial class Cell
             {
                 var worth = fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, (FightAbility)shot.Ability, fightEvents);
                 shotsFelt.Add(shot with { HarmTenths = worth });
-                var seen = shot with { HarmTenths = 0, Heft = stands[shot.At].Left > 0 ? shot.Heft : (byte)0 };
+                var seen = stands[shot.At].Left > 0 ? shot with { HarmTenths = 0 } : NotTaken(shot);
                 shotsToTell.Add(seen);
                 GoesPast(seen, SoundOf(KeyOf(seen)) is { } sound ? new(sound.XCm, sound.ZCm, 0) : member.State, member.State);
             }
             else
             {
                 shotsNotTaken.Add(shot);
-                shotsToTell.Add(shot with { HarmTenths = 0, Heft = 0 });
+                shotsToTell.Add(NotTaken(shot));
             }
         }
 

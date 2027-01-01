@@ -18,15 +18,18 @@ internal sealed class SolidGrid
     private readonly int columns;
     private readonly int rows;
     private readonly Solid[][] squares;
+    private readonly int[][] numbers;
 
     /// <summary>Lays them out.</summary>
     /// <param name="solids">What hides; at least one.</param>
-    public SolidGrid(IReadOnlyList<Solid> solids)
+    /// <param name="first">The number of the first of them; the next has the next.</param>
+    public SolidGrid(IReadOnlyList<Solid> solids, int first)
     {
         round = new(solids.Min(s => s.On.MinXCm), solids.Min(s => s.On.MinZCm), solids.Max(s => s.On.MaxXCm), solids.Max(s => s.On.MaxZCm));
         columns = Square(round.MaxXCm, round.MinXCm) + 1;
         rows = Square(round.MaxZCm, round.MinZCm) + 1;
         squares = [.. Enumerable.Range(0, columns * rows).Select(i => solids.Where(s => Touches(s.On, i % columns, i / columns)).ToArray())];
+        numbers = [.. Enumerable.Range(0, columns * rows).Select(i => Enumerable.Range(0, solids.Count).Where(n => Touches(solids[n].On, i % columns, i / columns)).Select(n => first + n).ToArray())];
     }
 
     /// <summary>Whether one of them stands in the straight line between two places, higher than the line (<see cref="Sightline.Passes"/>).</summary>
@@ -46,7 +49,7 @@ internal sealed class SolidGrid
         var last = Square(Math.Max(fromXCm, toXCm) + SlackCm, round.MinXCm, columns);
         for (var column = Square(Math.Min(fromXCm, toXCm) - SlackCm, round.MinXCm, columns); column <= last; column++)
         {
-            var (south, north) = Within(column, fromXCm, fromZCm, toXCm, toZCm);
+            var (south, north) = Within(column, fromXCm, fromZCm, toXCm, toZCm, SlackCm);
             var top = Square(north + SlackCm, round.MinZCm, rows);
             for (var row = Square(south - SlackCm, round.MinZCm, rows); row <= top; row++)
             {
@@ -63,8 +66,62 @@ internal sealed class SolidGrid
         return false;
     }
 
-    // How far south and north the line comes within one column.
-    private (double South, double North) Within(int column, int fromXCm, int fromZCm, int toXCm, int toZCm)
+    /// <summary>Finds what comes so near the line between two places: all of that, and perhaps more from the same squares.</summary>
+    /// <param name="fromXCm">The first place's x, in centimetres.</param>
+    /// <param name="fromZCm">The first place's z, in centimetres.</param>
+    /// <param name="toXCm">The other's x, in centimetres.</param>
+    /// <param name="toZCm">The other's z, in centimetres.</param>
+    /// <param name="nearCm">How near.</param>
+    /// <param name="found">The numbers of what is found, from the lowest, each of them once. It has room for all there are.</param>
+    /// <param name="count">How many are in it already.</param>
+    /// <returns>How many are in it now.</returns>
+    public int Near(int fromXCm, int fromZCm, int toXCm, int toZCm, int nearCm, Span<int> found, int count)
+    {
+        var slack = SlackCm + nearCm;
+        Obstacle grown = new(round.MinXCm - slack, round.MinZCm - slack, round.MaxXCm + slack, round.MaxZCm + slack);
+        if (grown.Crossed(fromXCm, fromZCm, toXCm, toZCm) is null)
+        {
+            return count;
+        }
+
+        var last = Square(Math.Max(fromXCm, toXCm) + slack, round.MinXCm, columns);
+        for (var column = Square(Math.Min(fromXCm, toXCm) - slack, round.MinXCm, columns); column <= last; column++)
+        {
+            var (south, north) = Within(column, fromXCm, fromZCm, toXCm, toZCm, slack);
+            var top = Square(north + slack, round.MinZCm, rows);
+            for (var row = Square(south - slack, round.MinZCm, rows); row <= top; row++)
+            {
+                foreach (var number in numbers[(row * columns) + column])
+                {
+                    count = With(number, found, count);
+                }
+            }
+        }
+
+        return count;
+    }
+
+    // Puts a number in its place among them, if it is not there.
+    private static int With(int number, Span<int> found, int count)
+    {
+        var at = count;
+        while (at > 0 && found[at - 1] > number)
+        {
+            at--;
+        }
+
+        if (at > 0 && found[at - 1] == number)
+        {
+            return count;
+        }
+
+        found[at..count].CopyTo(found[(at + 1)..]);
+        found[at] = number;
+        return count + 1;
+    }
+
+    // How far south and north the line comes within one column, and so far to both sides of it.
+    private (double South, double North) Within(int column, int fromXCm, int fromZCm, int toXCm, int toZCm, int slack)
     {
         var wide = (double)toXCm - fromXCm;
         if (Math.Abs(wide) < SlackCm)
@@ -72,9 +129,9 @@ internal sealed class SolidGrid
             return (Math.Min(fromZCm, toZCm), Math.Max(fromZCm, toZCm));
         }
 
-        var west = round.MinXCm + ((double)column * SquareCm) - SlackCm;
+        var west = round.MinXCm + ((double)column * SquareCm) - slack;
         var one = ZAt(west);
-        var other = ZAt(west + SquareCm + (2 * SlackCm));
+        var other = ZAt(west + SquareCm + (2 * slack));
         return (Math.Min(one, other), Math.Max(one, other));
 
         double ZAt(double x) => fromZCm + (((double)toZCm - fromZCm) * Math.Clamp((x - fromXCm) / wide, 0, 1));

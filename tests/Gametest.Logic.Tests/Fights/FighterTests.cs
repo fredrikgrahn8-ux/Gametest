@@ -314,7 +314,7 @@ public class FighterTests
         Assert.Equal((300, 0, 5_000, 100u), (saved.SuitTenths, saved.BodyTenths, saved.Heat, saved.Reckoned));
         Assert.Equal((210u, 205u, 230u, 7u), (saved.ActsFrom, saved.RepliesFrom, saved.ShowsUntil, saved.Told));
         Assert.Equal([0u, 240u, 280u], saved.ReadyFrom);
-        Assert.Equal((2, 4_000), (saved.Marked, saved.Lock));
+        Assert.Equal((2, 4_000, 190u), (saved.Marked, saved.Lock, saved.HiddenSince));
         Assert.Equal((Fire, 199u, 205u, 215u), (saved.Aims, saved.AimsFrom, saved.GoesAt, saved.OnlyWalksUntil));
 
         var he = Worn();
@@ -629,6 +629,7 @@ public class FighterTests
         he.SetReady(Pulse, 280);
         he.TakeAim(Fire, 199, 205, 2);
         he.OnlyWalksUntil = 215;
+        he.HiddenSince = 190;
         return he;
     }
 

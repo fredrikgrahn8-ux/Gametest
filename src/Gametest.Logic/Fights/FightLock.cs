@@ -26,6 +26,16 @@ public static class FightLock
         };
     }
 
+    /// <summary>What is left of a lock while the marked one is hidden: all of it, for as long as the figures say, and then nothing.</summary>
+    /// <param name="now">The lock before this turn.</param>
+    /// <param name="hiddenTurns">How many turns the other has been hidden, the first of them counted.</param>
+    /// <param name="figures">The figures of the fight.</param>
+    public static int Hidden(int now, uint hiddenTurns, FightFigures figures)
+    {
+        _ = Within(now, 0, Full, nameof(now));
+        return hiddenTurns <= (uint)figures.LockKeptTurns ? now : 0;
+    }
+
     /// <summary>The lock one has left when one is hit oneself: never below 0.</summary>
     /// <param name="now">The lock before the hit.</param>
     /// <param name="harmTenths">What the hit does, in tenths of a point, 0 or more.</param>

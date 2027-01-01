@@ -274,7 +274,7 @@ public class PointingTests
         Pointing.At(from, to - from, Pixel, boxes, ground ?? Level, free ?? NoWalls, sees ?? Sees);
 
     // How far one comes from one place toward another before the first of some boxes.
-    private static Func<Vector3, Vector3, float> Walls(params (Vector3 Least, Vector3 Most)[] boxes) => (from, to) => boxes.Min(box =>
+    internal static Func<Vector3, Vector3, float> Walls(params (Vector3 Least, Vector3 Most)[] boxes) => (from, to) => boxes.Min(box =>
     {
         var (enters, leaves) = (0f, 1f);
         for (var i = 0; i < 3; i++)

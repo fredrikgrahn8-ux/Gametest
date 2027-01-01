@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Logic.Places;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Fights;
@@ -142,6 +143,10 @@ public static partial class GuiStates
         new("in a fight, you can only walk", Fight with { Suit = new(42, BodyState.Healthy) { OnlyWalks = true }, InHand = [GuiWords.ControlledBurst(2, Harm), GuiWords.CoveringFire(6, 2, HeavyHarm)] }) { Still = 9 },
         new("in a fight, an aim that was refused", Fight with { Word = new(WordKind.NotFired, (int)FightRefusal.Moves) }) { Still = 9 },
         new("in a fight, the salvager has raised the weapon", Fight with { Target = new(Watch.Place, 72), AimedAt = new(50, null) }) { Still = 9 },
+        new("in a fight, he is behind something thin", Fight with { Target = new(2, 72) { Cover = Covered.Thin } }) { Still = 9 },
+        new("in a fight, both have good cover", Fight with { Target = new(2, 72) { Cover = Covered.Solid }, Suit = new(74, BodyState.Healthy) { Cover = Covered.Solid }, AimedAt = new(50, null) }) { Still = 9 },
+        new("in a fight, he is hidden", Fight with { Target = new(2, 72) { Cover = Covered.Hidden }, Suit = new(100, BodyState.Healthy) { Cover = Covered.Hidden } }) { Still = 9 },
+        new("in a fight, both in cover, and you can only walk", Fight with { Target = new(2, 72) { Cover = Covered.Thin }, Suit = new(42, BodyState.Healthy) { OnlyWalks = true, Cover = Covered.Solid } }) { Still = 9 },
         new("in a fight, refused at work", Fight with
         {
             InHand = [GuiWords.ControlledBurst(0, Harm) with { HandsBusy = true }, GuiWords.CoveringFire(0, 2, HeavyHarm) with { HandsBusy = true }],
