@@ -62,6 +62,12 @@ public static class OpponentCover
             cover = cover with { Hits = now > 0 ? [.. before, (turn, now)] : [.. before] };
         }
 
+        if (cover.ComesTo is { } to)
+        {
+            var at = RoundWalk.Nearest(round, self.XCm, self.ZCm);
+            return cover with { Nearest = Headway(cover.ComesBack ? RoundWalk.AheadCm(round, to, at) : RoundWalk.AheadCm(round, at, to)) };
+        }
+
         if (cover.Leg is not { } leg)
         {
             return cover;
@@ -83,13 +89,13 @@ public static class OpponentCover
             return cover with { ThereSince = turn, LooksSince = null, Nearest = null };
         }
 
-        if (cover.Nearest is not { } nearest || away <= nearest.Cm - ThereCm)
-        {
-            return cover with { Nearest = (away, 0) };
-        }
+        var headway = Headway(away);
+        return headway.Turns >= NoHeadwayTurns ? Leaves(cover, turn) with { StuckIn = turn } : cover with { Nearest = headway };
 
-        var turns = nearest.Turns + (turn > memory.AskedIn ? 1 : 0);
-        return turns >= NoHeadwayTurns ? Leaves(cover, turn) : cover with { Nearest = (nearest.Cm, turns) };
+        // Only turns that he is asked in count as such in which he has come no nearer.
+        (int Cm, int Turns) Headway(int left) => cover.Nearest is not { } nearest || left <= nearest.Cm - ThereCm
+            ? (left, 0)
+            : (nearest.Cm, nearest.Turns + (turn > memory.AskedIn ? 1 : 0));
 
         int AwayCm((int XCm, int ZCm) place) => OpponentMoment.LengthCm((long)place.XCm - self.XCm, (long)place.ZCm - self.ZCm);
     }
@@ -284,7 +290,7 @@ public static class OpponentCover
     }
 
     // It is over when the other has left its place, as far as he sees; when the other, where he last saw it, stands in the open from where he is, and for far
-    // enough about it to go to and fro; and when he is there. Out of his sight on the way he goes on there, and then looks for it. However it ends, the
+    // enough about it to go to and fro; when he is there; and when he has got nowhere for as long as he looks for one in vain. Out of his sight on the way he goes on there, and then looks for it. However it ends, the
     // other may stay for as long again. He has turned round: that he does not see the other then is no reason to turn back.
     private static OpponentFight.Turned StillComes(OpponentFight.Turned turn, WatchCover place)
     {
@@ -293,14 +299,15 @@ public static class OpponentCover
         turn = turn with { Fight = fight with { TurnedIn = now.Turn } };
         var hasLeft = cover.Sits!.Value.Since == now.Turn;
         var stretch = !hasLeft && IsOpenFrom(now, place, spot: null, fight) ? StretchInTheOpen(now, place, fight, spot) : null;
-        if (!hasLeft && stretch is null && spot != cover.ComesTo && RoundWalk.GoesBack(round, spot, cover.ComesTo!.Value) == cover.ComesBack)
+        var isStuck = cover.Nearest is { } nearest && nearest.Turns >= now.Figures.GivesUpTurns;
+        if (!hasLeft && !isStuck && stretch is null && spot != cover.ComesTo && RoundWalk.GoesBack(round, spot, cover.ComesTo!.Value) == cover.ComesBack)
         {
             return turn;
         }
 
         return turn with
         {
-            Now = Remembers(now, cover with { ComesTo = null, Asked = null, Keeps = stretch, Sits = cover.Sits.Value with { Since = now.Turn } }),
+            Now = Remembers(now, cover with { ComesTo = null, Nearest = null, StuckIn = isStuck ? now.Turn : cover.StuckIn, Asked = null, Keeps = stretch, Sits = cover.Sits.Value with { Since = now.Turn } }),
             Fight = turn.Fight with { Leg = null, Back = cover.ComesBack, Searches = false },
         };
     }

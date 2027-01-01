@@ -108,7 +108,10 @@ public sealed record OpponentCovering
     /// </summary>
     public int? Leg { get; init; }
 
-    /// <summary>The nearest that he has been to the spot on his way, in centimetres, and in how many turns since then he has been asked and come no nearer.</summary>
+    /// <summary>
+    /// How near he has been on his way to the spot, or along the round to where he comes round somebody, in centimetres, and in how many turns since then he has
+    /// been asked and come no nearer.
+    /// </summary>
     public (int Cm, int Turns)? Nearest { get; init; }
 
     /// <summary>The turn he came to the spot in, null before that.</summary>
@@ -119,6 +122,9 @@ public sealed record OpponentCovering
 
     /// <summary>The turn he last left a spot in, or gave up the way to one; null for not yet.</summary>
     public uint? LeftIn { get; init; }
+
+    /// <summary>The turn he last gave up a way in, to a spot or round somebody, because he got nowhere on it; null for not yet.</summary>
+    public uint? StuckIn { get; init; }
 
     /// <summary>The turn he was driven out of a spot in, null when that is over.</summary>
     public uint? DrivenOutIn { get; init; }

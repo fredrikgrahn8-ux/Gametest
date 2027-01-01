@@ -442,6 +442,47 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
         Assert.All(watch.Until(() => !IsComing(watch), AtTheShoe).SkipLast(1), d => Assert.Equal((OpponentGoes.Strolls, 0), (d.Goes, d.Marks)));
     }
 
+    // His steps lead him nowhere, and the other is there to be seen all the while: after as long as he looks for one in vain he lets it be, and has the weapon
+    // up again. He may come round after as long as at first, and then he gets there.
+    [Fact]
+    public void WhoGetsNowhereOnTheWayRoundGivesItUp()
+    {
+        var watch = Coming(new(0, 850), AtTheShoe);
+        watch.Go(5, AtTheShoe);
+        Assert.Null(watch.Memory.Cover.StuckIn);
+        watch.IsHeld = true;
+        var given = watch.Until(() => !IsComing(watch), AtTheShoe);
+        Assert.InRange(given.Count, Comes.GivesUpTurns, Comes.GivesUpTurns + 1);
+        Assert.Equal((OpponentGoes.Strolls, He), (given[^1].Goes, given[^1].Marks));
+        var (turn, cover) = (watch.Turn - 1, watch.Memory.Cover);
+        Assert.Equal((turn, turn, null, null), (cover.StuckIn, cover.Sits!.Value.Since, cover.Keeps, cover.Nearest));
+
+        watch.IsHeld = false;
+        watch.Until(() => IsComing(watch), AtTheShoe);
+        Assert.InRange(watch.Turn - 1, turn + Sits, turn + Sits + (3 * EachTurns));
+        watch.Until(() => !IsComing(watch), AtTheShoe);
+        Assert.Equal((turn, Covered.Open), (watch.Memory.Cover.StuckIn, FromHim(watch, AtTheShoe)));
+    }
+
+    // Turns that did not come are none in which he got nowhere, and one who is slowed gets there.
+    [Fact]
+    public void TurnsLeftOutOnTheWayRoundAreNotCounted()
+    {
+        var watch = Coming(new(0, 850), AtTheShoe);
+        watch.IsHeld = true;
+        for (var i = 0; i < 5; i++)
+        {
+            watch.Go(5, AtTheShoe);
+            watch.Stalls(Comes.GivesUpTurns / 2);
+        }
+
+        Assert.True(IsComing(watch));
+        watch.IsHeld = false;
+        watch.Self = watch.Self with { OnlyWalks = true };
+        watch.Until(() => !IsComing(watch), AtTheShoe);
+        Assert.Null(watch.Memory.Cover.StuckIn);
+    }
+
     // He lets go of it, and the next fight begins with a count of its own.
     [Fact]
     public void TheCountEndsWithTheFight()

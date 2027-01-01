@@ -596,7 +596,7 @@ public partial class OpponentCoverTests
         var left = watch.Turn - 1;
         Assert.Equal((OpponentGoes.Strolls, He), (does.Goes, does.Marks));
         Assert.Equal(1, CmFromTheRound(does.To!.Value), 1.0);
-        Assert.Equal(left, watch.Memory.Cover.LeftIn);
+        Assert.Equal((left, left), (watch.Memory.Cover.LeftIn, watch.Memory.Cover.StuckIn));
         watch.IsHeld = false;
         watch.Until(() => watch.Turn == left + 50, () => Hit(20), () => [InTheYard]);
         Assert.Empty(Chosen(watch));
