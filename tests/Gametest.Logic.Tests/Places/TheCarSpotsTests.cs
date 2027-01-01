@@ -11,7 +11,6 @@ namespace Gametest.Logic.Tests.Places;
 /// </summary>
 public class TheCarSpotsTests(ITestOutputHelper output)
 {
-    private const int ClientTurnsPerSecond = 15;
     private const int OutCm = 60;
 
     private static readonly bool[] BothWays = [false, true];
@@ -72,12 +71,11 @@ public class TheCarSpotsTests(ITestOutputHelper output)
         var faults =
             from way in ways
             from back in BothWays
-            let steps = back ? Steps(way.To, way.From) : Steps(way.From, way.To)
-            from step in steps.Zip(steps.Skip(1))
+            from step in back ? JoggedWay.Steps(way.To, way.From) : JoggedWay.Steps(way.From, way.To)
             let verdict = StepCheck.Check(
-                Land, step.First.XCm, step.First.ZCm, step.Second.XCm, step.Second.ZCm, 1, ClientTurnsPerSecond, FootSpeeds.WalkCmPerSecond, Obstacles)
+                Land, step.From.XCm, step.From.ZCm, step.To.XCm, step.To.ZCm, 1, JoggedWay.ClientTurnsPerSecond, FootSpeeds.WalkCmPerSecond, Obstacles)
             where verdict != StepVerdict.Taken
-            select $"{way.Spot} and leg {way.Leg}{(back ? ", back" : "")}, {step.First} to {step.Second}: {verdict}";
+            select $"{way.Spot} and leg {way.Leg}{(back ? ", back" : "")}, {step.From} to {step.To}: {verdict}";
         Assert.Empty(faults);
     }
 
@@ -155,22 +153,6 @@ public class TheCarSpotsTests(ITestOutputHelper output)
         }
 
         yield return to;
-    }
-
-    // A straight way in steps of one of a client's turns at the jog, the last as short as it has to be.
-    private static List<(int XCm, int ZCm)> Steps((int XCm, int ZCm) from, (int XCm, int ZCm) to)
-    {
-        const double stepCm = (double)FootSpeeds.WalkCmPerSecond / ClientTurnsPerSecond;
-        var lengthCm = LengthCm(from, to);
-        var places = new List<(int XCm, int ZCm)>();
-        for (var step = 0; step * stepCm < lengthCm; step++)
-        {
-            var share = step * stepCm / lengthCm;
-            places.Add((from.XCm + Whole((to.XCm - from.XCm) * share), from.ZCm + Whole((to.ZCm - from.ZCm) * share)));
-        }
-
-        places.Add(to);
-        return places;
     }
 
     // The nearest that a way comes to any thing, asked at least each centimetre of it.
