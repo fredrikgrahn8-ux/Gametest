@@ -103,6 +103,33 @@ public partial class OpponentCoverTests
         Assert.Equal((OpponentGoes.Stands, null), (watch.Next(InTheYard) is var there ? there.Goes : default, there.To));
     }
 
+    // Put on another leg as he looks, from which there is no way to it, he means it no longer: back on the first one, unhurt, he does not run there.
+    [Fact]
+    public void WhatHeCannotReachFromWhereHeIsPutIsForgotten()
+    {
+        var watch = InAFight(OnTheFirst, InTheYard);
+        watch.Next(Hit(20), InTheYard);
+        Assert.Equal(("E1", null), (watch.Memory.Cover.Spot?.Name, watch.Memory.Cover.Leg));
+        var closeBy = PutOn(new(2, 800), -600);
+        watch.Go(6, closeBy);
+        Assert.Equal((null, null, null), (watch.Memory.Cover.Spot, watch.Memory.Cover.LooksSince, watch.Memory.Cover.LeftIn));
+        watch.Go(Ours.Cover!.HurtOverTurns, closeBy);
+        PutOn(OnTheFirst, -600);
+        for (var i = 0; i < 40; i++)
+        {
+            Assert.Equal((i, OpponentGoes.Strolls, null, He), (i, watch.Next(InTheYard) is var does ? does.Goes : default, does.To, does.Marks));
+            Assert.Empty(Chosen(watch));
+        }
+
+        OpponentOther PutOn(RoundSpot spot, int dxCm)
+        {
+            watch.StandAt(RoundWalk.At(Round, spot));
+            var it = watch.Off(dxCm);
+            watch.Self = watch.Self with { HeadingCentiDegrees = watch.WayTo(it) };
+            return it;
+        }
+    }
+
     [Fact]
     public void OnTheWayHeNeverPresses()
     {
@@ -271,38 +298,83 @@ public partial class OpponentCoverTests
 
     // The one who drove him out stands where it stood, behind his back all the time, and hits him. Where his way turns he turns, and jogs when he has.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void DrivenOutHeHasTheWeaponDownForAWhile(bool isSlowed)
+    [InlineData(1_100, false)]
+    [InlineData(1_100, true)]
+    [InlineData(-900, false)]
+    public void DrivenOutHeHasTheWeaponDownForAWhile(int zCm, bool isSlowed)
     {
+        var (roundIt, back) = (Other(1_370, zCm), zCm > 0);
         var watch = AtE1(@lock: 100);
-        watch.Go(10, RoundIt);
+        watch.Go(10, roundIt);
         watch.Self = watch.Self with { OnlyWalks = isSlowed };
-        var (fight, stood) = (watch.Memory.Fight!.Since, AwayFrom(watch, RoundIt));
+        var (fight, stood) = (watch.Memory.Fight!.Since, AwayFrom(watch, roundIt));
         var turnedRound = 0;
         for (var i = 0; i < 25; i++)
         {
             var was = watch.Self;
             var isOff = CmFromTheRound((was.XCm, was.ZCm)) > 5;
-            var does = watch.Next(Hit(3), RoundIt);
+            var does = watch.Next(Hit(3), roundIt);
             Assert.Equal((i, 0, null, isOff), (i, does.Marks, does.Presses, does.To is not null));
             var turnsRound = Math.Abs(Turned(does.HeadingCentiDegrees - was.HeadingCentiDegrees)) > 4_500;
             Assert.Equal((i, isSlowed || turnsRound ? OpponentGoes.Strolls : OpponentGoes.Jogs), (i, does.Goes));
             turnedRound += turnsRound ? 1 : 0;
             Assert.InRange(Turned(does.HeadingCentiDegrees - Way(watch.Self.XCm - was.XCm, watch.Self.ZCm - was.ZCm)), -350, 350);
-            Assert.InRange(Math.Abs(Turned(does.HeadingCentiDegrees - watch.WayTo(RoundIt))), isOff ? 8_000 : 9_001, 18_000);
-            Assert.True(does.Back);
+            Assert.InRange(Math.Abs(Turned(does.HeadingCentiDegrees - watch.WayTo(roundIt))), isOff ? 8_000 : 9_001, 18_000);
+            Assert.Equal(back, does.Back);
         }
 
         Assert.InRange(turnedRound, 1, 2);
-        Assert.True(AwayFrom(watch, RoundIt) > stood + (isSlowed ? 250 : 900));
+        Assert.True(AwayFrom(watch, roundIt) > stood + (isSlowed ? 250 : 900));
         Assert.False(watch.Memory.Fight!.Searches);
 
         // Then he turns to that one and goes on with the fight, with no new warning. His lock is not enough for the long burst yet.
         watch.Lock = 79;
-        var way = watch.WayTo(RoundIt);
-        Assert.Equal((OpponentGoes.Strolls, He, way, true), (watch.Next(RoundIt) is var then ? then.Goes : default, then.Marks, then.HeadingCentiDegrees, then.Back));
-        Assert.Equal((fight, Quick), (watch.Memory.Fight!.Since, watch.Next(RoundIt).Presses));
+        var way = watch.WayTo(roundIt);
+        Assert.Equal((OpponentGoes.Strolls, He, way, back), (watch.Next(roundIt) is var then ? then.Goes : default, then.Marks, then.HeadingCentiDegrees, then.Back));
+        Assert.Equal((fight, Quick), (watch.Memory.Fight!.Since, watch.Next(roundIt).Presses));
+    }
+
+    // The other runs past him to the other side as he runs, and is then on the way that he has chosen: he does not turn.
+    [Fact]
+    public void TheWayHeRunsIsChosenOnce()
+    {
+        var watch = AtE1();
+        watch.Go(10, RoundIt);
+        Assert.True(watch.Next(RoundIt).Back);
+        Assert.All(watch.Go(24, Other(1_380, -900)), d => Assert.True(d.Back));
+    }
+
+    // It falls just after, and it is over: with the next one he fights from his round he does as with anybody.
+    [Fact]
+    public void WithTheFightTheTimeDrivenOutIsOver()
+    {
+        var watch = AtE1();
+        watch.Go(10, RoundIt);
+        Assert.Equal(0, watch.Next(RoundIt).Marks);
+        Assert.NotNull(watch.Memory.Cover.DrivenOutIn);
+
+        // He has his back to it: he sees it lie there when it is near.
+        watch.Next(watch.Off(300) with { IsDown = true });
+        Assert.Equal((null, null), (watch.Memory.Fight, watch.Memory.Cover.DrivenOutIn));
+        var another = watch.Off(-1_500) with { Id = 8 };
+        Assert.Equal(8, watch.Next(new Told(HitBy: 8), another).Marks);
+        Assert.Equal(8, watch.Next(another).Marks);
+    }
+
+    // It has gone from him for two seconds and is far off as the crate comes to cover him no longer: he does not run from one who leaves. When it has
+    // fired again he does, a second later.
+    [Fact]
+    public void WhoLeavesDoesNotDriveHimOut()
+    {
+        var watch = AtE1();
+        var leaves = Other(-900, 100) with { GoesFromHim = true };
+        watch.Go(25, leaves);
+        Assert.NotNull(watch.Memory.Fight!.HoldsFireAt);
+        var gone = Other(1_370, 2_400) with { GoesFromHim = true };
+        Assert.Equal(Covered.Open, CoversAt("E1", gone));
+        Assert.All(watch.Go(20, gone), d => Assert.Equal((OpponentGoes.Stands, He), (d.Goes, d.Marks)));
+        Assert.All(watch.Go(10, gone with { HasFired = true }), d => Assert.Equal((OpponentGoes.Stands, He), (d.Goes, d.Marks)));
+        Assert.Equal(0, watch.Next(gone with { HasFired = true }).Marks);
     }
 
     [Fact]
@@ -328,30 +400,29 @@ public partial class OpponentCoverTests
         Assert.InRange(watch.Turn - 1, left + 50, left + 250);
     }
 
-    // The other jogs after him to the crate, round it and on, as near as four metres, and fires all the while.
+    // The other jogs to and fro between the yard and the far side of the crate, and fires: so there is soon something to get behind again, and it is the
+    // rest alone that keeps him from it. He does go again when it is over.
     [Fact]
     public void HeDoesNotRunToAndFro()
     {
-        var watch = InAFight(OnTheFirst, InTheYard, @lock: 100);
-        (int XCm, int ZCm)[] way = [(900, -500), (1_700, -500), (1_900, 300), (1_700, 900)];
+        var watch = InAFight(OnTheFirst, InTheYard, Ours with { Cover = Ours.Cover! with { WithinCm = 1_500 } }, @lock: 100);
+        (int XCm, int ZCm)[] way = [(700, 1_200), (1_370, 1_200), (700, 1_200), (-300, 100)];
         var (at, next) = ((XCm: -300.0, ZCm: 100.0), 0);
         var (began, left) = (new List<uint>(), new List<uint>());
-        for (var i = 0; i < 400; i++)
+        for (var i = 0; i < 1_200; i++)
         {
             var before = watch.Memory.Cover;
             watch.Next(Hit(i % 6 == 0 ? 20 : 0), Other((int)at.XCm, (int)at.ZCm, Pace.Walk));
             var now = watch.Memory.Cover;
             began.AddRange(now.LooksSince is { } since && before.LooksSince != since ? [since] : []);
             left.AddRange(now.LeftIn is { } gone && before.LeftIn != gone ? [gone] : []);
-            var target = next < way.Length ? way[next] : watch.At;
-            var (dx, dz) = (target.XCm - at.XCm, target.ZCm - at.ZCm);
+            var (dx, dz) = (way[next].XCm - at.XCm, way[next].ZCm - at.ZCm);
             var away = Math.Sqrt((dx * dx) + (dz * dz));
-            next += away < 50 ? 1 : 0;
-            at = away < (next < way.Length ? 50 : 400) ? at : (at.XCm + (dx * 50 / away), at.ZCm + (dz * 50 / away));
+            (at, next) = away < 50 ? (at, (next + 1) % way.Length) : ((at.XCm + (dx * 50 / away), at.ZCm + (dz * 50 / away)), next);
         }
 
-        Assert.Single(began);
-        Assert.Single(left);
+        Assert.InRange(began.Count, 3, 1_200 / Ours.Cover!.RestsTurns);
+        Assert.All(began.Skip(1).Zip(left), b => Assert.True(b.First >= b.Second + Ours.Cover.RestsTurns, $"{b}"));
     }
 
     // Out of his sight from the second turn of the way, or first when he stands there.
@@ -738,6 +809,9 @@ public partial class OpponentCoverTests
         }
 
         public List<OpponentDoes> Go(int turns, params OpponentOther[] others) => [.. Enumerable.Range(0, turns).Select(_ => Next(others))];
+
+        // Somebody so far from where he is now, along x.
+        public OpponentOther Off(int dxCm) => Other(At.XCm + dxCm, At.ZCm);
 
         public void Stalls(int turns) => Turn += (uint)turns;
 

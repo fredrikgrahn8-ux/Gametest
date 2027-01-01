@@ -2,9 +2,9 @@ namespace Gametest.Logic.Fights.Opponent;
 
 /// <summary>
 /// The part of the opponent's mind that fights: when he does, whom he fires at and when, where his feet go meanwhile, and when he lets go.
-/// It is asked before the watch in each turn, one row after the other: he lets go; he stands through his aim; he goes round to find the
-/// other; he gets behind something (<see cref="OpponentCover"/>); he stops for the heavy shot; and else he goes to and fro on a leg of his round,
-/// and fires the quick one on the way.
+/// It is asked before the watch in each turn, one row after the other: he lets go; he runs to a spot, or from one that he was driven out of
+/// (<see cref="OpponentCover"/>); he stands through his aim; he stands at his spot, or goes back from it; he goes round to find the other; he looks
+/// for a spot; he stops for the heavy shot; and else he goes to and fro on a leg of his round, and fires the quick one on the way.
 /// <para>
 /// What a shot does, and when he can press again, is nowhere here: the rules say it to him as to anybody (<see cref="OpponentSelf"/>). What
 /// sets one grade of him apart from another is in <see cref="OpponentFigures"/>; the numbers here are the same for all.
