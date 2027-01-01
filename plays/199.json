@@ -3,9 +3,9 @@
     "sv": "Han tar skydd",
     "en": "He takes cover"
   },
-  "intro": "Bärgaren använder nu platsen han vaktar. *Träffar du honom några gånger springer han och ställer sig bakom en låg låda*, och står du själv stilla bakom något kommer han runt. Du spelar ensam i *ett* fönster, i ungefär femton minuter. Det är fyra meningar och sedan en strid som du vill. *Han tar skydd i ungefär sex strider av tio*, en eller två gånger i varje, och alltid om du skjuter på honom redan från där du börjar. Gör han det inte i en strid är det alltså inget fel. Att falla kostar ingenting: du står upp igen där du började. *Alla frågor kommer när du står där ute*, där han inte skjuter. *Du kan sluta efter vilket steg som helst*: svara {Inte spelad} på det du inte kom till.",
+  "intro": "Bärgaren använder nu platsen han vaktar. *Träffar du honom några gånger springer han och ställer sig bakom en låg låda*, och står du själv stilla bakom något kommer han runt. Du spelar ensam i *ett* fönster, i ungefär tjugo minuter. Det är fyra meningar och sedan en strid som du vill. *Han tar skydd i ungefär sex strider av tio*, en eller två gånger i varje, och nästan alltid om du skjuter från där du börjar medan han går på din sida. Gör han det inte i en strid är det alltså inget fel. Att falla kostar ingenting: du står upp igen där du började. *Alla frågor kommer när du står där ute*, där han inte skjuter. *Du kan sluta efter vilket steg som helst*: svara {Inte spelad} på det du inte kom till.",
   "unlocks": "Efter det här vet vi om det blir *mer av en strid* när han använder platsen, eller om den bara blir längre. Hur snart han tar skydd, hur länge han står där, och vad du vinner på att gå runt honom är siffror i en fil: de kan ändras till nästa omgång utan att något byggs om.",
-  "english": "*The salvager uses the place he guards: hurt, he runs and gets behind something; gone round, he runs from it; and whoever stays still behind something is come round.* One start, one window, about fifteen minutes, after #197. It is no harder fight: the question is whether it is more of one.",
+  "english": "*The salvager uses the place he guards: hurt, he runs and gets behind something; gone round, he runs from it; and whoever stays still behind something is come round.* One start, one window, about twenty minutes, after #197. It is no harder fight: the question is whether it is more of one.",
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "he takes cover (#$PR, on #197)",
@@ -72,7 +72,7 @@
         "sv": "den fallna bilen, där han tar skydd",
         "en": "the fallen car, where he takes cover"
       },
-      "minutes": 15,
+      "minutes": 20,
       "preset": "fight-alone",
       "tried": [
         {
@@ -83,11 +83,11 @@
       ],
       "overview": [
         {
-          "what": "Han tar skydd, och du driver ut honom, 5 min",
-          "you": "skjut på honom från öppen mark tills han springer, och gå sedan runt honom"
+          "what": "Han tar skydd, och du driver ut honom, 8 min",
+          "you": "skjut på honom från öppen mark, och gå runt honom så fort han springer"
         },
         {
-          "what": "Han stannar inte där, 3 min",
+          "what": "Han stannar inte där, 4 min",
           "you": "samma strid, men stå kvar där du står"
         },
         {
@@ -95,7 +95,7 @@
           "you": "stå stilla tills han kommer runt, två gånger"
         },
         {
-          "what": "En strid som du vill, 2 min",
+          "what": "En strid som du vill, 3 min",
           "you": "slåss, och säg om det är mer av en strid"
         }
       ],
@@ -105,8 +105,8 @@
         },
         {
           "in": "alone",
-          "do": "fönstret är litet: gör det större med knappen uppe till höger i ramen, om du vill. Jämför sedan med bilden, utan att gå: du står vid *S*, och framåt är uppåt. Leta upp *bromsskon*, den längsta av de låga lådorna, mitt emellan de två höga. *1* är den öppna marken strax till höger om den.",
-          "until": "Du vet ungefär vart *1* och *2* är. Bärgaren går sitt varv runt alltihop, samma väg hela tiden.",
+          "do": "fönstret är litet: gör det större med knappen uppe till höger i ramen, om du vill. Jämför sedan med bilden, utan att gå: du står vid *S*, och framåt är uppåt. Leta upp *bromsskon*, den längsta av de låga lådorna, mitt emellan de två höga. *1* är den öppna marken strax till höger om den. Lägg märke till den prickade vägen från *1* till *3*: den ska du gå så fort han springer.",
+          "until": "Du vet ungefär vart *1*, *2* och *3* är. Bärgaren går sitt varv runt alltihop, samma väg hela tiden.",
           "picture": "plays/199-way.svg",
           "relies": [
             "alone"
@@ -115,7 +115,7 @@
         {
           "in": "alone",
           "do": "*läs det här steget och de två nästa innan du börjar*, för där inne skjuter han. Stå där du börjar och titta på honom. Vänta tills han har gått åt *vänster* och *försvunnit bakom den höga lådan längst bort till vänster*. Jogga då med [W] in till *1*, på den öppna marken, till vänster om den låga lådan som står närmast dig, och vänd dig mot honom med *höger* musknapp när han kommer fram längst bort, så att du ser honom till *höger* om din egen person. *Klicka* på honom, och tryck [1] varje gång den är orange, tills han springer.",
-          "until": "Efter några träffar tittar han bort från dig, sänker vapnet och *springer* till en låg låda. Lägg märke till två saker: *vad gjorde han precis innan han sprang*, och *sköt han medan han sprang*?",
+          "until": "Efter några träffar tittar han bort från dig, sänker vapnet och *springer* till en låg låda. Gå *genast* vidare till nästa steg. Lägg märke till två saker: *vad gjorde han precis innan han sprang*, och *sköt han medan han sprang*?",
           "up": [
             "W"
           ],
@@ -132,8 +132,8 @@
         },
         {
           "in": "alone",
-          "do": "nu står han bakom lådan, och det står {thin cover} vid hans siffra. Gå *runt honom* med [W], åt det håll där det är fritt, tills orden är *borta*. Vänd dig mot honom och fortsätt skjuta med [1].",
-          "until": "En eller två sekunder efter att orden försvann *vänder han ryggen till och springer därifrån*. Han skjuter inte på en liten stund.",
+          "do": "*börja gå när han springer*, inte när han står där. Jogga med [W] rakt till *3*, den prickade vägen i bilden, så att den låga lådan på vägen dit är strax till *höger* om dig. Håll ett öga på honom medan du går. Vänd dig mot honom när du är framme, åt *vänster* med *höger* musknapp, och fortsätt skjuta med [1].",
+          "until": "Det står {thin cover} vid hans siffra när han är framme, och orden försvinner när du har kommit runt. Ungefär två sekunder efter att de försvann *vänder han ryggen till och springer därifrån*. Han skjuter inte på en liten stund.",
           "up": [
             "W"
           ],
@@ -141,7 +141,7 @@
           "shows": [
             2
           ],
-          "looksWrong": "han står där i högst åtta sekunder. Hinner du inte runt går han därifrån ändå, *vänd mot dig* och skjutande: då räknas det inte. Fortsätt i så fall striden, för han springer ofta till en låda en gång till. Medan han springer bort kan orden komma tillbaka ett ögonblick, för lådan är fortfarande mellan er."
+          "looksWrong": "han står där i högst åtta sekunder. Står orden kvar när du är framme: gå några steg till åt samma håll. Hinner du inte runt går han därifrån ändå, *vänd mot dig* och skjutande: då räknas det inte. Slåss i så fall färdigt och *gör om den här striden en gång* innan du svarar. Sprang han till en annan låda än den i bilden: gå dit där inget står emellan er. Medan han springer bort kan orden komma tillbaka ett ögonblick, för lådan är fortfarande mellan er."
         },
         {
           "in": "alone",
@@ -155,7 +155,7 @@
             1,
             2
           ],
-          "looksWrong": "du har ungefär fjorton sekunder på dig att komma ut. Föll du själv står du upp där du började, och det kostar ingenting."
+          "looksWrong": "du har ungefär fjorton sekunder på dig att komma ut. Föll du själv står du upp där du började, och det kostar ingenting. Drev du inte ut honom: börja om från steget där du joggar till *1*, *en gång*, och svara sedan som det är."
         },
         {
           "ask": 1
@@ -201,7 +201,7 @@
           "shows": [
             4
           ],
-          "looksWrong": "han kommer bara om du står *stilla*: varje gång du flyttar dig mer än ett par meter börjar han räkna om. Går han bakom en hög låda så att han inte ser dig kommer han i stället joggande för att leta. Det är en annan sak, och den är från förra delen. Står du kvar länge kommer han runt en gång till."
+          "looksWrong": "han kommer bara om du står *helt stilla*. Går han bakom en hög låda så att han inte ser dig kommer han i stället joggande för att leta. Det är en annan sak, och den är från förra delen. Står du kvar länge kommer han runt en gång till."
         },
         {
           "in": "alone",
