@@ -39,9 +39,12 @@ public sealed class RoundsTaken(FightFigures figures, Func<ShotSeenNow, TakenBy?
         if (known.Rounds is null)
         {
             // Nothing of a shot is shown for longer than that.
-            foreach (var old in shots.Where(s => shot.AtMs - s.Value.AtMs > 2 * ShotsShown.ShownMs).Select(s => s.Key).ToArray())
+            foreach (var (number, old) in shots)
             {
-                shots.Remove(old);
+                if (shot.AtMs - old.AtMs > 2 * ShotsShown.ShownMs)
+                {
+                    shots.Remove(number);
+                }
             }
 
             shots[shot.Number] = known = (shot.AtMs, new (TakenBy?, bool)[rounds]);
