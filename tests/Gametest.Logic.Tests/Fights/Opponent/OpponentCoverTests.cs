@@ -847,6 +847,7 @@ public partial class OpponentCoverTests
                     // The one turn that may be answered otherwise: with the weapon down already he has let go of one (row 9), and asked again he fights
                     // nobody and marks somebody else who is inside (row 4). It is what he does in the next turn if nothing has changed.
                     Assert.NotEqual(over.Id, again.Marks);
+                    Assert.Equal((Turn, OpponentGoes.Stands, null), (Turn, again.Goes, Memory.Fight));
                     Assert.Equal((Turn, OpponentMind.Next(sees with { Turn = Turn + 1 }, memory, Round, figures, cover).Does), (Turn, again));
                 }
                 else
