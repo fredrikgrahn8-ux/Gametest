@@ -133,7 +133,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
     }
 
     // One player and he in a cell of their own, a turn at a time as the cell server runs it.
-    private sealed class Fight
+    internal sealed class Fight
     {
         private const uint Start = 1_000;
         private const int JogCm = FootSpeeds.WalkCmPerSecond / 10;
@@ -150,8 +150,14 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
         private byte presses;
         private uint? firstShot;
 
-        // He goes his round alone until he is where this one is to begin; the player comes then.
+        // He goes his round alone until he is where this one is to begin; the player comes then, to a place that may be chosen by where he is.
         public Fight(int number, State? start)
+            : this(number, number / (double)Fights, him => start ?? Outside(him))
+        {
+        }
+
+        // How much of his round he has gone when the player comes: 0 is at his first post.
+        public Fight(int number, double share, Func<State, State> start)
         {
             cell = new(Ground.SmallWorld)
             {
@@ -164,7 +170,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
             RunsCell();
             var corners = TheCar.Watch.Corners;
             var round = corners.Select((c, i) => Cell.DistanceCm(At(c), At(corners[(i + 1) % corners.Count]))).Sum();
-            for (var gone = 0; gone < round * number / Fights;)
+            for (var gone = 0; gone < (int)(round * share);)
             {
                 var was = Him;
                 RunsCell();
@@ -172,7 +178,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
             }
 
             began = Turn;
-            You = start ?? Outside();
+            You = start(Him);
             cell.Join(Player, You, "abc", 1);
 
             static State At((int XCm, int ZCm) at) => new(at.XCm, at.ZCm, 0);
@@ -194,6 +200,9 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
 
         public int HisShots { get; private set; }
 
+        // What suit and body of the player have left, in points.
+        public double Left => cell.FighterOf(Player) is { } you ? (you.SuitTenths + you.BodyTenths) / 10.0 : 0;
+
         // The turn of the first shot of anybody, or of this one while there has been none.
         public uint FirstShot => firstShot ?? Turn;
 
@@ -209,7 +218,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
         // Towards the nearest place in the open that is 18 m from him. True when the player is there.
         public bool GoesIn()
         {
-            var to = Open().MinBy(p => Cell.DistanceCm(You, p));
+            var to = Open(Him).MinBy(p => Cell.DistanceCm(You, p));
             JogsTowards(to);
             return Cell.DistanceCm(You, to) == 0;
         }
@@ -259,18 +268,16 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
         }
 
         // 18 m from him, inside what he keeps, and nothing solid between.
-        private IEnumerable<State> Open()
+        public static IEnumerable<State> Open(State him)
         {
-            var him = Him;
             return Enumerable.Range(0, 72)
                 .Select(i => OnTheWay(him, i, AwayCm))
                 .Where(p => FromTheMiddleCm(p) <= InsideCm && IsOpen(him, p));
         }
 
         // Sixty metres from him behind such a place, the one that is straightest out from the car. The way in is free.
-        private State Outside()
+        private static State Outside(State him)
         {
-            var him = Him;
             return Enumerable.Range(0, 72)
                 .Where(i => OnTheWay(him, i, AwayCm) is var at && FromTheMiddleCm(at) <= InsideCm && IsOpen(him, OnTheWay(him, i, 6_000)))
                 .Select(i => OnTheWay(him, i, 6_000))
