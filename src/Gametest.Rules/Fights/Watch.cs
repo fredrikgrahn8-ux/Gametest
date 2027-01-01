@@ -36,7 +36,8 @@ public static class Watch
 
 /// <summary>What a cell goes by where somebody keeps watch.</summary>
 /// <param name="Round">The round he walks. He is born and stands up at its first corner, which is his first post.</param>
-public sealed record WatchWorld(WatchRound Round)
+/// <param name="Spots">The spots that he can get behind, as he knows his place; null for one who never does.</param>
+public sealed record WatchWorld(WatchRound Round, IReadOnlyList<CoverSpot>? Spots = null)
 {
     /// <summary>His first post, and which way he looks there: away from what the round goes round.</summary>
     public State FirstPost
@@ -88,6 +89,18 @@ public enum WatchDid
 
     /// <summary>He fights that one no more, for one of them fell, and does not raise the weapon at it until it has been outside, begins again, or has been let be for long enough.</summary>
     Quiet,
+
+    /// <summary>He goes to get behind something. It is said when he begins to look at the spot, and the weapon goes down.</summary>
+    TakesCover,
+
+    /// <summary>He leaves a spot, or the way to it, whatever ended it but that he got nowhere (<see cref="Stuck"/>).</summary>
+    LeavesCover,
+
+    /// <summary>He sets out to come round one who stays behind something, at a run, or a few steps with the weapon up.</summary>
+    ComesRound,
+
+    /// <summary>He gives up the way to a spot or round somebody, for he has got nowhere on it.</summary>
+    Stuck,
 }
 
 /// <summary>One thing that the one who keeps watch has done.</summary>
@@ -95,7 +108,8 @@ public enum WatchDid
 /// <param name="Whom">At whom, by the player's number; 0 for what is at nobody.</param>
 /// <param name="Ability">What he pressed; null for all else.</param>
 /// <param name="Number">His own number of the press, by which its answer is known; 0 for all else.</param>
-public readonly record struct WatchSaid(WatchDid Did, int Whom, FightAbility? Ability = null, byte Number = 0)
+/// <param name="At">The name of the spot; null for what is at none.</param>
+public readonly record struct WatchSaid(WatchDid Did, int Whom, FightAbility? Ability = null, byte Number = 0, string? At = null)
 {
     /// <summary>What the log says of it. A thing that has no line here is said by its name: a word that is missing stops no server.</summary>
     /// <returns>The line, without whose it is.</returns>
@@ -113,6 +127,10 @@ public readonly record struct WatchSaid(WatchDid Did, int Whom, FightAbility? Ab
         WatchDid.HoldsFire => string.Create(CultureInfo.InvariantCulture, $"holds his fire at player {Whom}, who goes"),
         WatchDid.GivesUp => string.Create(CultureInfo.InvariantCulture, $"gives up player {Whom}"),
         WatchDid.Quiet => string.Create(CultureInfo.InvariantCulture, $"lets player {Whom} be, for one of them fell"),
+        WatchDid.TakesCover => $"takes cover at {At}",
+        WatchDid.LeavesCover => $"leaves cover at {At}",
+        WatchDid.ComesRound => string.Create(CultureInfo.InvariantCulture, $"comes round player {Whom}, who stays behind something"),
+        WatchDid.Stuck => At is null ? "gets nowhere, and gives it up" : $"gets nowhere on the way to {At}",
         _ => string.Create(CultureInfo.InvariantCulture, $"{Did}, player {Whom}"),
     };
 }

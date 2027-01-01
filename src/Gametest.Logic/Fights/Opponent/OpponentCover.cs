@@ -290,8 +290,9 @@ public static class OpponentCover
     }
 
     // It is over when the other has left its place, as far as he sees; when the other, where he last saw it, stands in the open from where he is, and for far
-    // enough about it to go to and fro; when he is there; and when he has got nowhere for as long as he looks for one in vain. Out of his sight on the way he goes on there, and then looks for it. However it ends, the
-    // other may stay for as long again. He has turned round: that he does not see the other then is no reason to turn back.
+    // enough about it to go to and fro; when he is there; and when he has got nowhere for as long as he looks for one in vain. Out of his sight on the
+    // way he goes on there, and then looks for it. However it ends, the other may stay for as long again. He has turned round: that he does not see the
+    // other then is no reason to turn back.
     private static OpponentFight.Turned StillComes(OpponentFight.Turned turn, WatchCover place)
     {
         var (now, fight, _, _) = turn;

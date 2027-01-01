@@ -32,5 +32,14 @@ public class WatchSaidTests
     public void WhatHePressedIsSaidWithIt() =>
         Assert.Equal("press 3, CoveringFire at player 7", new WatchSaid(WatchDid.Presses, 7, FightAbility.CoveringFire, 3).Line());
 
+    [Theory]
+    [InlineData(WatchDid.TakesCover, "NW", "takes cover at NW")]
+    [InlineData(WatchDid.LeavesCover, "NW", "leaves cover at NW")]
+    [InlineData(WatchDid.ComesRound, null, "comes round player 7, who stays behind something")]
+    [InlineData(WatchDid.Stuck, "NW", "gets nowhere on the way to NW")]
+    [InlineData(WatchDid.Stuck, null, "gets nowhere, and gives it up")]
+    public void ASpotIsSaidByItsName(WatchDid did, string? at, string line) =>
+        Assert.Equal(line, new WatchSaid(did, 7, At: at).Line());
+
     private static string WithoutALine(WatchDid did) => $"{did}, player 7";
 }

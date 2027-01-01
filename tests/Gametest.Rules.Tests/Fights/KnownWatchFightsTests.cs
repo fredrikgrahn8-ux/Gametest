@@ -149,6 +149,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
         private readonly uint began;
         private byte presses;
         private uint? firstShot;
+        private int roundHim = 1;
 
         // He goes his round alone until he is where this one is to begin; the player comes then, to a place that may be chosen by where he is.
         public Fight(int number, State? start)
@@ -156,15 +157,15 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
         {
         }
 
-        // How much of his round he has gone when the player comes: 0 is at his first post.
-        public Fight(int number, double share, Func<State, State> start)
+        // How much of his round he has gone when the player comes: 0 is at his first post. Without spots he knows of nothing to get behind.
+        public Fight(int number, double share, Func<State, State> start, bool hasSpots = true)
         {
             cell = new(Ground.SmallWorld)
             {
                 Car = Alone.Car,
                 Fight = new(Figures, (ulong)(number + 1) * 0x9E37_79B9_7F4A_7C15, "{}"),
                 Trial = new(Alone.Trial!, Alone.StartOf),
-                Watch = Alone.Watch,
+                Watch = hasSpots ? Alone.Watch : Alone.Watch! with { Spots = null },
             };
             cell.Tick(Turn);
             RunsCell();
@@ -200,6 +201,12 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
 
         public int HisShots { get; private set; }
 
+        // What the log says that he has done, from when the player has come.
+        public List<(uint Turn, WatchSaid Said)> Said { get; } = [];
+
+        // Whether anything covers him from the player.
+        public bool HeIsCovered => Solids.Between(Ground.SmallWorld, You.XCm, You.ZCm, Him.XCm, Him.ZCm, Figures.Reach).By != Covered.Open;
+
         // What suit and body of the player have left, in points.
         public double Left => cell.FighterOf(Player) is { } you ? (you.SuitTenths + you.BodyTenths) / 10.0 : 0;
 
@@ -221,6 +228,28 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
             var to = Open(Him).MinBy(p => Cell.DistanceCm(You, p));
             JogsTowards(to);
             return Cell.DistanceCm(You, to) == 0;
+        }
+
+        // Round him at a jog, and a little nearer while he is more than nine metres off. The other way when something is in this one.
+        public void GoesRoundHim()
+        {
+            var (him, step) = (Him, cell.FighterOf(Player)!.OnlyWalks(Turn + 1) ? CreepCm : JogCm);
+            var (dx, dz) = ((double)You.XCm - him.XCm, (double)You.ZCm - him.ZCm);
+            var away = Math.Sqrt((dx * dx) + (dz * dz));
+            var nearer = away > 900 ? 0.3 : 0;
+            for (var tries = 0; tries < 2; tries++)
+            {
+                var (x, z) = ((-roundHim * dz) - (dx * nearer), (roundHim * dx) - (dz * nearer));
+                var part = step / Math.Sqrt((x * x) + (z * z));
+                var to = You with { XCm = You.XCm + (int)(x * part), ZCm = You.ZCm + (int)(z * part) };
+                if (IsOpen(You, to))
+                {
+                    You = to;
+                    return;
+                }
+
+                roundHim = -roundHim;
+            }
         }
 
         public void Marks() => cell.Mark(Player, Turn + 1, Watch.Id);
@@ -252,6 +281,11 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
             Turn++;
             cell.KeepWatch(Turn, isMine: true);
             cell.Steer(Turn);
+            if (began != 0)
+            {
+                Said.AddRange(cell.WatchToLog().Select(s => (Turn, s)));
+            }
+
             foreach (var told in cell.RunFight(Turn))
             {
                 HeFell |= told is { Who: Watch.Id, Kind: FightEventKind.Fell };
@@ -276,7 +310,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
         }
 
         // Sixty metres from him behind such a place, the one that is straightest out from the car. The way in is free.
-        private static State Outside(State him)
+        public static State Outside(State him)
         {
             return Enumerable.Range(0, 72)
                 .Where(i => OnTheWay(him, i, AwayCm) is var at && FromTheMiddleCm(at) <= InsideCm && IsOpen(him, OnTheWay(him, i, 6_000)))

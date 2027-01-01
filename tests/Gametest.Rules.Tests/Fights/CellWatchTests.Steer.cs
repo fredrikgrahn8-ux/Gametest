@@ -14,7 +14,7 @@ namespace Gametest.Rules.Tests.Fights;
 public partial class CellWatchTests
 {
     // With the angle, the ways and the times that the plan gives him.
-    private static readonly FightFigures AsPlanned = Ours with
+    internal static readonly FightFigures AsPlanned = Ours with
     {
         LockGrows = 750,
         LockGrowsSlow = 300,
@@ -595,7 +595,7 @@ public partial class CellWatchTests
         Assert.Equal((born + 9, WatchDid.Raises, 1), watch.Said.Last());
     }
 
-    private static State FromTheMiddle(int xCm, int zCm) => new(TheCar.Watch.MiddleXCm + xCm, TheCar.Watch.MiddleZCm + zCm, 0);
+    internal static State FromTheMiddle(int xCm, int zCm) => new(TheCar.Watch.MiddleXCm + xCm, TheCar.Watch.MiddleZCm + zCm, 0);
 
     // Behind the half that he passes last (K2 in TheCar): he passes the other in the first minute, and would see one who stands there.
     private static State Hidden => FromTheMiddle(400, -1_900);
@@ -607,7 +607,7 @@ public partial class CellWatchTests
     private static int Between(int from, int to) => Heading.Normalise(to - from);
 
     // The cell's turns, with him in it and players whose windows send where they are said to be, as a host runs them.
-    private sealed class Steered
+    internal sealed class Steered
     {
         public Steered(FightFigures figures, WatchWorld? round = null, ulong seed = 0x9E37_79B9_7F4A_7C15)
         {
@@ -633,6 +633,9 @@ public partial class CellWatchTests
         public bool Strolls { get; set; }
 
         public List<(uint Turn, WatchDid Did, int Whom)> Said { get; } = [];
+
+        // The same with all that is said of it.
+        public List<(uint Turn, WatchSaid Said)> Log { get; } = [];
 
         public IReadOnlyList<(int PlayerId, WorldState Message)> States { get; private set; } = [];
 
@@ -686,6 +689,7 @@ public partial class CellWatchTests
                 Acts?.Invoke();
                 Cell.KeepWatch(Turn, IsHis);
                 Cell.Steer(Turn);
+                Log.AddRange(Cell.WatchToLog().Select(s => (Turn, s)));
                 Said.AddRange(Cell.WatchToLog().Select(s => (Turn, s.Did, s.Whom)));
                 Presses.AddRange(Cell.WatchToLog().Where(s => s.Did == WatchDid.Presses).Select(s => (Turn, s.Ability!.Value, s.Number)));
                 Events.AddRange(Cell.RunFight(Turn));
