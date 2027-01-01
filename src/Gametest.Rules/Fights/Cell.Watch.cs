@@ -245,6 +245,8 @@ public sealed partial class Cell
     /// What one is told who has just been taken up from a save made before the one who keeps watch was born here, or in that turn: that the one
     /// he had in sight until then has gone. At the birth itself he was not here to be told (<see cref="KeepWatch"/>), as when the only server
     /// fell with everybody on it.
+    /// Nobody is told whose server fell before the first save, nor whoever comes by a shadow's bridge and not from a save: that takes a neighbour
+    /// that takes over both them and the post.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <returns>The leave message; null for anybody else, and while nobody keeps watch here.</returns>

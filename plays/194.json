@@ -22,7 +22,7 @@
       "askedAgainAt": "F28"
     }
   ],
-  "feel": "a does he look as if he keeps watch, or as if he walks in a circle / b his head first and then the body: seen, natural / c did you know why he raised the weapon, and what to do about it / d the time from when you walked in till the weapon went up: too short, too long / e how near you came behind him, and was it exciting; 1 to 5 each, or some words",
+  "feel": "a does he look as if he keeps watch, or as if he walks in a circle / b when he turned to you at the tall box, his head first and then the body: seen, natural / c did you know why he raised the weapon, and what to do about it / d the time from when you walked in till the weapon went up: too short, too long / e how near you came behind him, and was it exciting; 1 to 5 each, or some words",
   "also": {
     "sv": "Titta på hans fötter när han vänder sig på stället, och när han sätter av. Vad ser du?",
     "en": "His feet when he turns on the spot, and when he sets off"
@@ -86,8 +86,8 @@
       "tried": [
         {
           "system": "Linux",
-          "date": "2026-12-31",
-          "by": "AI, with a script that walked the way from inside the client; of the mouse and the keys only the click that starts was real"
+          "date": "2027-01-01",
+          "by": "AI, with a script that pressed the keys and dragged with both mouse buttons; the window was not made larger with its button, nobody listened to the steps, and logging out was not tried"
         }
       ],
       "overview": [
@@ -97,7 +97,7 @@
         },
         {
           "what": "Han hör dig, 4 min",
-          "you": "jogga runt utanför, bakom hans rygg, med [W]"
+          "you": "stå bakom honom på håll, och jogga åt sidan med [D]"
         },
         {
           "what": "Du kryper fram bakom honom, 8 min",
@@ -148,15 +148,18 @@
         },
         {
           "in": "alone",
-          "do": "vänta tills han går *bort* från dig, på andra sidan bilen eller med ryggen mot dig. Vänd dig åt höger och jogga med [W], lika långt från bilen hela tiden, i ungefär fem sekunder. Släpp och titta på honom.",
-          "until": "Han stannar, vänder huvudet mot dig och sedan kroppen. Ibland står det också {The salvager hears you}. Rör dig inte: efter några sekunder går han vidare på sitt varv.",
+          "do": "stå still och vänta på honom. Han kommer från höger, stannar en stund framför lådan och går vidare åt vänster. *När han har gått förbi lådans vänstra ände och går bort från dig*: dra med *höger* musknapp så att du ser honom strax till *vänster* om din egen person. Håll sedan [D] i ungefär tre sekunder, och titta på honom hela tiden. Du joggar då åt sidan utan att vända dig.",
+          "until": "Efter ungefär två sekunder stannar han och vänder sig mot dig. Han är liten på det här hållet, men du ser att han vänder sig. Rör dig inte: han tittar en stund och går sedan vidare på sitt varv. Huvudet och kroppen får du se närmare i nästa del.",
           "up": [
-            "W"
+            "D"
           ],
           "shows": [
             2
           ],
-          "looksWrong": "han kan börja titta på dig innan du ens har satt av, om du redan hördes. Vänta då tills han har gått vidare och gör om det."
+          "looksWrong": "han kan titta på dig redan när han kommer från höger eller stannar framför lådan: då har han sett dig. Vänta tills han har gått vidare. Hann han bort innan du joggade: vänta på nästa varv.",
+          "relies": [
+            "turn"
+          ]
         },
         {
           "ask": 2
@@ -176,7 +179,7 @@
         {
           "in": "alone",
           "do": "stå still och vänta på honom. Han kommer från höger, stannar en stund *framför* lådan, går vidare åt vänster och stannar *en gång till*, till vänster om lådan. Räkna inte då: du ser honom ju fortfarande. *När han har gått vidare därifrån och är helt borta bakom lådan*: räkna långsamt till åtta.",
-          "until": "Han har stannat två gånger där du ser honom, och är sedan borta. Det tar ungefär fyrtio sekunder från det att han lämnade stället framför lådan, och den sista biten ser du honom gå bort från dig. Du behöver inte räkna exakt: mellan fyra och tolv sekunder går bra. Han kan titta på dig när han går förbi, men han siktar inte."
+          "until": "Han har stannat två gånger där du ser honom, och är sedan borta. Det tar ungefär fyrtio sekunder från det att han lämnade stället framför lådan, och den sista biten ser du honom gå bort från dig. Du behöver inte räkna exakt: mellan fyra och tio sekunder går bra. Han kan titta på dig när han går förbi, men han siktar inte."
         },
         {
           "in": "alone",
@@ -209,8 +212,8 @@
         {
           "in": "alone",
           "do": "håll vänster [Ctrl] och [W], och kryp runt änden, in på den sida av lådan som är mot bilen, och tätt längs den till dess andra ände. *Hör du hans steg fortfarande där: vänta tills de tystnar.* Är det tyst: stanna inte, utan kryp förbi änden och ut till *3*. Håll samtidigt *vänster* musknapp och vrid bilden åt höger.",
-          "until": "Han har stannat vid lådan med ryggen mot dig, ungefär tolv meter bort. Du ser honom till höger om din egen person. Kryp då rakt mot honom och se hur nära du kommer. Släpp sedan allt. Hann du inte fram i tid: gå ut till *1* igen och ta nästa varv.",
-          "looksWrong": "han vänder sig och siktar när du är närmare än ungefär tio meter. Han gör det också när han går vidare, och det gör han efter bara sex sekunder: då får han syn på dig. Båda är rätt, och han skjuter inte. Frågan gäller *medan han stod*.",
+          "until": "Han har stannat vid lådan med ryggen mot dig, ungefär tolv meter bort. Du ser honom till höger om din egen person. Kryp då rakt mot honom och se hur nära du kommer. Släpp sedan allt, och titta på hans huvud och kropp när han vänder sig. Hann du inte fram i tid, eller fick han syn på dig för att du räknade för fort: gå ut till *1* igen och ta nästa varv.",
+          "looksWrong": "texten {The salvager hears you} kan komma några sekunder när du kryper in. Den säger att ljudet når honom, men den som kryper vänder han sig inte efter: kryp vidare. Han vänder sig och siktar när du är närmare än ungefär tio meter. Han gör det också när han går vidare, och det gör han efter bara sex sekunder: då får han syn på dig. Båda är rätt, och han skjuter inte. Frågan gäller *medan han stod*.",
           "up": [
             "Ctrl",
             "W"
@@ -295,18 +298,18 @@
         "en": "he has his back to me and I am outside the place"
       },
       "when": {
-        "sv": "jag joggar",
-        "en": "I jog"
+        "sv": "jag joggar åt sidan",
+        "en": "I jog sideways"
       },
       "then": {
-        "sv": "han stannar och tittar åt mitt håll, först med huvudet och sedan med kroppen, och efter en stund går han vidare",
-        "en": "he stops and looks my way, the head first and then the body, and after a while he goes on"
+        "sv": "han stannar och vänder sig mot mig, och efter en stund går han vidare",
+        "en": "he stops and turns to me, and after a while he goes on"
       }
     },
     {
       "title": {
-        "sv": "Han hör inte den som kryper",
-        "en": "He does not hear one who creeps"
+        "sv": "Den som kryper kan komma nära",
+        "en": "One who creeps can come near"
       },
       "given": {
         "sv": "han har stannat på ett av sina ställen och tittar utåt, och jag kommer från bilen med hans rygg mot mig",

@@ -15,7 +15,8 @@ public sealed class FightLoadFactAttribute : FactAttribute
 
     /// <summary>
     /// The environment variable that says which server is measured first of the two that are compared: "today" (also when it is not set)
-    /// or "fight", and of what those who keep watch cost "players" (also when it is not set) or "watches". Whoever runs it more than once changes it from run to run, so that neither has the better place each time.
+    /// or "fight", and of what those who keep watch cost "players" (also when it is not set) or "watches". Whoever runs it more than once
+    /// changes it from run to run, so that neither has the better place each time.
     /// </summary>
     public const string First = "GAMETEST_FIGHT_FIRST";
 
