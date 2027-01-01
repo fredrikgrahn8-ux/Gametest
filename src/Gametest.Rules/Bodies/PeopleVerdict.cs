@@ -118,7 +118,7 @@ public static class PeopleVerdict
 
         if (IsHeldBack(Row(Alone), today, [today, fifteen, eighteen, newWay]))
         {
-            return (PeopleAnswer.Again, $"RUN IT AGAIN\nThe computer seems to hold the pictures back: with the twelve one came every {Ms(today.AverageMs)}, and it was not for the work with them.\nTurn power saving off, and any limit of the pictures a second in the graphics card's settings (\"max frame rate\", \"vertical sync\"). If it is a laptop, plug in the charger.\n{CloseAndPress}");
+            return (PeopleAnswer.Again, $"RUN IT AGAIN\nThe computer seems to hold the pictures back: with the twelve a new picture came only every {Ms(today.AverageMs)}, and it was not for the work with them.\nTurn power saving off, and any limit of the pictures a second in the graphics card's settings (\"max frame rate\", \"vertical sync\"). If it is a laptop, plug in the charger.\n{CloseAndPress}");
         }
 
         var mostUnlike = Math.Max(MostUnlikeMs, (today.AverageMs - Row(Alone).AverageMs) * MostUnlike);
@@ -173,14 +173,14 @@ public static class PeopleVerdict
         (PeopleAnswer.Again, $"RUN IT AGAIN\nThe test's own people were not made as they should be, so they were not measured. It is the test's fault and not your computer's.\nWhat is wrong: {string.Join("; ", faults.Distinct())}.\n{CloseAndPress}");
 
     /// <summary>
-    /// Whether something else than the work decides how often a picture comes: a power saver, a limit, or the screen. Then twelve people cost nothing, at one of the steps or where it would be a no; or all sit on a step although neither card nor
+    /// Whether something else than the work decides how often a picture comes: a power saver, a limit, or the screen. Then twelve people cost nothing, at one of the steps or where it would be a no; or each sits on one of the steps although neither card nor
     /// processor is busy. A computer that lies near a step by itself is busy the whole time, and one person costs it less than twelve. How much the pictures differ is not asked: one that is held can miss now and then, and a calm one hardly differs.
     /// </summary>
     private static bool IsHeldBack(PeopleRow alone, PeopleRow today, IReadOnlyList<PeopleRow> judged)
     {
         var costsNothing = IsSame(alone.AverageMs, today.AverageMs);
         return (costsNothing && (Step(today) is not null || !Passes(today)))
-            || (Step(today) is { } step && judged.All(r => Step(r) == step) && Math.Max(today.CardMs, today.ProcessorMs) < today.AverageMs * LeastBusy);
+            || (judged.All(r => Step(r) is not null) && Math.Max(today.CardMs, today.ProcessorMs) < today.AverageMs * LeastBusy);
     }
 
     private static double? Step(PeopleRow row) => steps.Where(s => IsSame(row.AverageMs, s)).Cast<double?>().FirstOrDefault();

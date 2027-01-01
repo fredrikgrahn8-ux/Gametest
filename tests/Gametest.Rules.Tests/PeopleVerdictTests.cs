@@ -301,6 +301,22 @@ public class PeopleVerdictTests
     }
 
     [Theory]
+    // Each picture waits for the screen: you alone made the first step, today's twelve the second and more triangles the third.
+    [InlineData(9, PeopleAnswer.Again)]
+    // The same numbers, and the card works the whole time: then they are its own.
+    [InlineData(32, PeopleAnswer.NotTwelve)]
+    public void WhenTheRowsSitOnOneStepEachItIsTheWorkThatTellsWhetherTheyAreHeld(double card, PeopleAnswer expected)
+    {
+        var rows = Held(14, 33.3, card);
+        foreach (var row in new[] { Eighteen, NewWay })
+        {
+            rows[row] = rows[row] with { AverageMs = 50, NineteenOfTwentyMs = 50.2 };
+        }
+
+        Assert.Equal(expected, PeopleVerdict.Of(rows).Answer);
+    }
+
+    [Theory]
     [InlineData(8, 16.7, PeopleAnswer.Yes)]
     [InlineData(22, 33.3, PeopleAnswer.NotTwelve)]
     [InlineData(33.3, 50.0, PeopleAnswer.NotTwelve)]
