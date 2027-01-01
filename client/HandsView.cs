@@ -128,8 +128,8 @@ public partial class HandsView : VBoxContainer
     /// <summary>The weapon that is shown.</summary>
     internal WeaponFrame Shown => mix.Frame;
 
-    /// <summary>The feed of the weapon that is shown.</summary>
-    internal CarbinePart ShownFeed => mix.Parts[CarbineSlot.Feed];
+    /// <summary>The parts of the weapon that is shown.</summary>
+    internal CarbineParts ShownParts => mix.Parts;
 
     /// <summary>What the carbine is made of, how used it is, and which copy.</summary>
     internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
@@ -268,7 +268,7 @@ public partial class HandsView : VBoxContainer
     {
         var sameWeapon = asked.Frame == mix.Frame;
         var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
-        var sameSliders = sameWeapon && asked.Parts.Feeding.KeepsItsLength == mix.Parts.Feeding.KeepsItsLength;
+        var sameSliders = sameWeapon && CarbineBench.IsTheSame(asked.Parts, mix.Parts);
         mix = asked;
         pickers.Show(mix);
         if (!sameSliders)

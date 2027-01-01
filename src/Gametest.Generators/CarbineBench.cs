@@ -22,6 +22,8 @@ public static class CarbineBench
 
     // The slider that is only a stock's.
     internal const string StockKey = "stock";
+    private const string MagazineKey = "magazine";
+    private const string SightKey = "sight-height";
 
     /// <summary>The eight sliders in the recipe's order; ranges are the recipe's own, in its units.</summary>
     public static IReadOnlyList<BenchSlider> Sliders { get; } =
@@ -32,8 +34,8 @@ public static class CarbineBench
         new("receiver-height", "receiver height", 50, 80, 1, "mm"),
         new(StockKey, "stock length", 200, 280, 1, "mm"),
         new("grip-angle", "grip angle", 100, 250, 10, "deg"),
-        new("magazine", "magazine length", 120, 240, 1, "mm"),
-        new("sight-height", "sight height", 30, 70, 1, "mm"),
+        new(MagazineKey, "magazine length", 120, 240, 1, "mm"),
+        new(SightKey, "sight height", 30, 70, 1, "mm"),
     ];
 
     /// <summary>The sliders of any frame's weapon: the same eight, in its own range.</summary>
@@ -51,6 +53,22 @@ public static class CarbineBench
         ArgumentNullException.ThrowIfNull(frame);
         return slider.Key != StockKey || frame.Slots.Contains(CarbineSlot.Stock);
     }
+
+    /// <summary>The part that is as it is whatever a slider says, so that there is nothing to move: a feed of one length, or a sight with a line of its own. Null where the slider is heard.</summary>
+    public static CarbinePart? FixedBy(BenchSlider slider, CarbineParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(slider);
+        ArgumentNullException.ThrowIfNull(parts);
+        return slider.Key switch
+        {
+            MagazineKey when parts.Feeding.KeepsItsLength => parts[CarbineSlot.Feed],
+            SightKey when parts[CarbineSlot.Sight].LowLine is not null => parts[CarbineSlot.Sight],
+            _ => null,
+        };
+    }
+
+    /// <summary>Whether the sliders are about the same with one weapon's parts as with another's.</summary>
+    public static bool IsTheSame(CarbineParts one, CarbineParts other) => Sliders.All(slider => FixedBy(slider, one) == FixedBy(slider, other));
 
     /// <summary>
     /// The recipe with one number set to what it is to be on a weapon of this range: <see cref="WeaponRange.As"/> gives the asked number back.

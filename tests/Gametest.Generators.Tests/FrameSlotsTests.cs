@@ -460,4 +460,29 @@ public class FrameSlotsTests
         Assert.Equal(["barrel", "barrel-diameter", "receiver", "receiver-height", "grip-angle", "magazine", "sight-height"], CarbineBench.Sliders.Where(slider => CarbineBench.IsFor(slider, Bare)).Select(s => s.Key));
         Assert.All(CarbineLibrary.AllFrames, frame => Assert.All(CarbineBench.Sliders, slider => Assert.True(CarbineBench.IsFor(slider, frame))));
     }
+
+    /// <summary>What the bench says cannot be moved is what the slider moves nothing of, on every example: the whole weapon is the same at both its ends.</summary>
+    [Theory]
+    [InlineData("magazine", "feed")]
+    [InlineData("sight-height", "sight")]
+    public void ASliderThatMovesNothingIsToldOf(string key, string what)
+    {
+        var slider = CarbineBench.Sliders.Single(s => s.Key == key);
+        var place = CarbineBench.Sliders.ToList().IndexOf(slider);
+        var heard = new HashSet<bool>();
+        foreach (var example in CarbineLibrary.Examples.Concat(CarbineLibrary.DraftExamples.Where(e => e.Frame != Bare)))
+        {
+            var range = example.Frame.Range;
+            var own = CarbineBench.SlidersOf(range)[place];
+            string At(int number) => string.Join(' ', example.Frame.Assemble(range.As(CarbineBench.With(CarbineBench.Middle(), range, place, number)), example.Parts).Select(p => MeshAssert.Hash(p.Mesh)));
+            var isMoved = At(own.Min) != At(own.Max);
+            var fixedBy = CarbineBench.FixedBy(slider, example.Parts);
+            Assert.True(isMoved == fixedBy is null, $"{example.Name}: {fixedBy?.Name ?? "nothing"} is said to be fixed, and the slider moves {(isMoved ? "it" : "nothing")}");
+            Assert.True(fixedBy is null || fixedBy == example.Parts[what == "feed" ? CarbineSlot.Feed : CarbineSlot.Sight]);
+            heard.Add(isMoved);
+        }
+
+        Assert.Equal(2, heard.Count);
+        Assert.All(CarbineBench.Sliders.Where(s => s.Key is not ("magazine" or "sight-height")), s => Assert.Null(CarbineBench.FixedBy(s, CarbineParts.FirstOf(CarbineLibrary.FindFrame("frame-pistol")))));
+    }
 }
