@@ -132,8 +132,7 @@ internal sealed class FightServer
         {
             if (_walkers.KeepWatch)
             {
-                var he = _cell.FighterOf(id)!;
-                _walkers.Think(turn, id, he.Lock, he.Marked ?? 0);
+                _walkers.Think(turn, id, _cell.FighterOf(id)!);
             }
 
             taken += _cell.Update(id, PlayerState.Of(FightCrowd.ClientTurn(turn), _walkers.At(id), lamp: false, working: false, way: 0, strolls: true)) == UpdateResult.Updated ? 1 : 0;
@@ -356,8 +355,15 @@ internal sealed class FightServer
 
         var from = Stopwatch.GetTimestamp();
         var ofShots = new Dictionary<int, int>();
+        var toWatches = new Dictionary<int, ShotsTold>();
         foreach (var (playerId, shots) in _cell.ShotsToTell())
         {
+            if (IsAWatch(playerId))
+            {
+                toWatches[playerId] = shots;
+                continue;
+            }
+
             toPlayers.Add((playerId, true, shots));
             ofShots[playerId] = Codec.Encode(shots).Length;
         }
@@ -374,7 +380,7 @@ internal sealed class FightServer
         {
             if (IsAWatch(playerId))
             {
-                _walkers!.Sees(playerId, full);
+                _walkers!.Sees(playerId, full, toWatches.GetValueOrDefault(playerId));
                 continue;
             }
 
