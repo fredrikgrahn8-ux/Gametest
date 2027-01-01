@@ -79,7 +79,6 @@ text = "preset: across-the-border"
 
 [node name="MeasureButtons" type="HBoxContainer" parent="Center/Lines"]
 layout_mode = 2
-theme_override_constants/separation = 24
 
 [node name="MeasureForward" type="Button" parent="Center/Lines/MeasureButtons"]
 unique_name_in_owner = true
@@ -90,6 +89,11 @@ text = "Measure renderer: Forward+"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Measure renderer: Mobile"
+
+[node name="MeasurePeople" type="Button" parent="Center/Lines/MeasureButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Measure: twelve people"
 
 [node name="Bench" type="Button" parent="Center/Lines/MeasureButtons"]
 unique_name_in_owner = true

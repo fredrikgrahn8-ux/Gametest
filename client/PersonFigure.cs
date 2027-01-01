@@ -115,6 +115,9 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The body, for whoever dresses it or looks at it.</summary>
     public PlaceholderBody Body => body;
 
+    /// <summary>The suit, for whoever measures it; null for one who has the undersuit alone.</summary>
+    internal WornSuit? Worn => dress as WornSuit;
+
     /// <summary>The hands on the weapon, for whoever measures how it is held.</summary>
     internal WeaponHands Weapon => weapon;
 

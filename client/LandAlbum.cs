@@ -78,8 +78,25 @@ internal sealed partial class LandAlbum : Node3D
     // For a picture of a weather on its way: so many seconds go in the next frame, and none after it.
     private double? step;
 
+    // Whether somebody else says what is to be shown (Show), and not the command line; and whether twelve stand close round the own player.
+    private readonly bool isShownByOther;
+    private bool standsClose;
+    private bool hasGround;
+
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandAlbum() => land = new LandView(LandLook.Rich);
+
+    /// <summary>For a page that says what is to be shown (<see cref="Show"/>), in this look from the first.</summary>
+    internal LandAlbum(LandLook look) => (land, isShownByOther) = (new LandView(look), true);
+
+    /// <summary>All who have stood in it, the own player first; whoever is not in the picture is not visible.</summary>
+    internal IReadOnlyList<Player> People => people;
+
+    /// <summary>The look that is seen: not the one that was asked for, if the land could not be drawn in it.</summary>
+    internal LandLook Look => land.IsShown ? land.Look : LandLook.Old;
+
+    /// <summary>The camera, for whoever measures what it sees.</summary>
+    internal Camera3D Camera => camera;
 
     /// <summary>Whether the command line asks for them.</summary>
     public static bool Asked(IReadOnlyList<string> args) => args.Any(a => a.StartsWith(FolderOption, StringComparison.Ordinal));
@@ -102,7 +119,10 @@ internal sealed partial class LandAlbum : Node3D
         AddChild(outpost);
         AddChild(shotView);
         land.Know(outpost);
-        _ = Draw();
+        if (!isShownByOther)
+        {
+            _ = Draw();
+        }
     }
 
     public override void _ExitTree() => light.Dispose();
@@ -173,9 +193,7 @@ internal sealed partial class LandAlbum : Node3D
             var lines = (await File.ReadAllLinesAsync(list)).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(w => w.Length > 5 && w[0][0] != '#').ToArray();
             // From before the ground is there: one frame of the land alone would take a minute.
             RenderingServer.RenderLoopEnabled = !lines.Any(w => w.Contains(StillWord));
-            var heights = await Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
-            ground.Import(heights, GroundView.MatchSpacingCm, camera, vertexGrid: false);
-            await land.GroundIsThere(heights);
+            await MakeGround();
             foreach (var words in lines)
             {
                 await Draw(tree, words, Path.Combine(folder, words[0] + ".png"));
@@ -190,53 +208,72 @@ internal sealed partial class LandAlbum : Node3D
         }
     }
 
+    private async Task MakeGround()
+    {
+        var heights = await Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
+        ObjectDisposedException.ThrowIf(!IsInstanceValid(this), this);
+        ground.Import(heights, GroundView.MatchSpacingCm, camera, vertexGrid: false);
+        await land.GroundIsThere(heights);
+        hasGround = true;
+    }
+
+    /// <summary>What a line of words says, on the screen for as long as nothing else is said; done when all of it is there. No picture is taken. It ends with an <see cref="ObjectDisposedException"/> if this goes meanwhile.</summary>
+    /// <param name="words">As on a line of the list: a name first, which is not used.</param>
+    internal async Task Show(string[] words)
+    {
+        standsClose = false;
+        if (!hasGround)
+        {
+            await MakeGround();
+        }
+
+        await Arrange(GetTree(), words);
+    }
+
+    /// <summary>
+    /// Twelve people close by, as near as the first level of detail is seen, each on its way and going nowhere: the own player with his back to the camera, five as near as he and six behind them in the gaps, whose faces are seen. Half of them aim.
+    /// They stand round where the own player stood, and the camera where it sees all of them.
+    /// </summary>
+    internal void StandClose()
+    {
+        const int many = 12;
+        const float own = 3.5f;
+        const float near = 3.2f;
+        const float behind = 4.9f;
+        const float eye = 1.9f;
+        const int ownAt = 6;
+        var (ahead, from) = (-people[0].GlobalBasis.Z, people[0].Position);
+        var eyes = from - (own * ahead);
+        eyes.Y = ground.DrawnSurface(eyes.X, eyes.Z).Height + eye;
+        camera.LookAtFromPosition(eyes, eyes + ahead + (0.14f * Vector3.Down), Vector3.Up);
+        for (var i = 0; i < many; i++)
+        {
+            var at = i == 0 ? ownAt : i <= ownAt ? i - 1 : i;
+            var way = ahead.Rotated(Vector3.Up, Mathf.DegToRad(42 - (at * 84f / (many - 1))));
+            var away = i == 0 ? own : at % 2 == 0 ? near : behind;
+            // That far to the middle of the room that a person is in, which is where his level of detail is reckoned from.
+            var flat = away;
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var middle = ground.DrawnSurface(eyes.X + (flat * way.X), eyes.Z + (flat * way.Z)).Height + (float)PersonLevels.MiddleHeight;
+                flat = Mathf.Sqrt((away * away) - ((eyes.Y - middle) * (eyes.Y - middle)));
+            }
+
+            var feet = eyes + (flat * way);
+            var turned = i == 0 ? ahead : (-way).Rotated(Vector3.Up, Mathf.DegToRad((i % 3 * 25) - 25));
+            Put(i, ground.WorldCm(feet.X) / 100.0, ground.WorldCm(feet.Z) / 100.0, 180 - Mathf.RadToDeg(Mathf.Atan2(-turned.X, -turned.Z)), true);
+        }
+
+        people.ForEach(p => p.GetNode<Label3D>("Id").Visible = false);
+        walks.Clear();
+        (view, wanted, standsClose) = (null, null, true);
+    }
+
     private async Task Draw(SceneTree tree, string[] words, string path)
     {
         var isStill = words.Contains(StillWord);
         RenderingServer.RenderLoopEnabled = !isStill;
-        var face = words[2].Split(':');
-        now = ((uint)(((Number(face[0]) * 60) + Number(face[1])) * DayClock.DayLengthMs / 1440), words[3] switch { "fog" => 1, "rain" => 2, _ => 0 });
-        var look = LandLooks.Of(words[1]) ?? throw new FormatException($"'{words[1]}' is no look");
-        if (look != land.Look)
-        {
-            land.Show(look);
-        }
-
-        Stand(words);
-        var state = Given(words, "silo");
-        silo.Visible = state != "none";
-        land.ShowSilo(SiloState.Named.FirstOrDefault(s => s.Name == state).State ?? SiloState.Closed);
-        traces.ShowMarks(new TracesNear(turn, words.Contains("prints") ? Prints(words) : []), OnGround);
-        border.Replace(words.Contains("border") ? [Line(words)] : [], 1990, (x, z) => ground.Drawn(x, ground.DrawnHeight((int)(x * 100), (int)(z * 100)) + 0.04f, z));
-        crates.ShowThings(new ThingsNear(++turn, Given(words, "things") == "none" ? [] : Things(words)), OnGround);
-        buoys.Show(new You(100, 0, 0, words.Contains("lit") ? [.. Enumerable.Range(0, byte.MaxValue).Select(id => new SensorNotice((byte)id, 1))] : null));
-        land.Hurry(now.Day, now.Weather);
-        Do(words);
-        silo.ShowName(words.Contains("quiet"), true, camera);
-        if (Given(words, "since")?.Split(',') is { } since)
-        {
-            // First the other weather, all there; then so many seconds of this one.
-            var to = now;
-            while (!land.IsReady)
-            {
-                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            }
-
-            now.Weather = (byte)Number(since[0]);
-            land.Hurry(now.Day, now.Weather);
-            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            (now, step) = (to, Number(since[1]));
-        }
-        else
-        {
-            step = null;
-        }
-
-        for (var frame = 0; frame < FramesToSettle || !land.IsReady; frame++)
-        {
-            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-        }
+        await Arrange(tree, words);
 
         if (Given(words, "act") is { } act)
         {
@@ -288,6 +325,61 @@ internal sealed partial class LandAlbum : Node3D
         {
             await Measure(tree, words[0]);
         }
+    }
+
+    /// <summary>All that the words say is put there, and waited for until it is.</summary>
+    private async Task Arrange(SceneTree tree, string[] words)
+    {
+        var face = words[2].Split(':');
+        now = ((uint)(((Number(face[0]) * 60) + Number(face[1])) * DayClock.DayLengthMs / 1440), words[3] switch { "fog" => 1, "rain" => 2, _ => 0 });
+        var look = LandLooks.Of(words[1]) ?? throw new FormatException($"'{words[1]}' is no look");
+        if (look != land.Look)
+        {
+            land.Show(look);
+        }
+
+        Stand(words);
+        var state = Given(words, "silo");
+        silo.Visible = state != "none";
+        land.ShowSilo(SiloState.Named.FirstOrDefault(s => s.Name == state).State ?? SiloState.Closed);
+        traces.ShowMarks(new TracesNear(turn, words.Contains("prints") ? Prints(words) : []), OnGround);
+        border.Replace(words.Contains("border") ? [Line(words)] : [], 1990, (x, z) => ground.Drawn(x, ground.DrawnHeight((int)(x * 100), (int)(z * 100)) + 0.04f, z));
+        crates.ShowThings(new ThingsNear(++turn, Given(words, "things") == "none" ? [] : Things(words)), OnGround);
+        buoys.Show(new You(100, 0, 0, words.Contains("lit") ? [.. Enumerable.Range(0, byte.MaxValue).Select(id => new SensorNotice((byte)id, 1))] : null));
+        land.Hurry(now.Day, now.Weather);
+        Do(words);
+        silo.ShowName(words.Contains("quiet"), true, camera);
+        if (Given(words, "since")?.Split(',') is { } since)
+        {
+            // First the other weather, all there; then so many seconds of this one.
+            var to = now;
+            while (!land.IsReady)
+            {
+                await NextFrame(tree);
+            }
+
+            now.Weather = (byte)Number(since[0]);
+            land.Hurry(now.Day, now.Weather);
+            await NextFrame(tree);
+            await NextFrame(tree);
+            (now, step) = (to, Number(since[1]));
+        }
+        else
+        {
+            step = null;
+        }
+
+        for (var frame = 0; frame < FramesToSettle || !land.IsReady; frame++)
+        {
+            await NextFrame(tree);
+        }
+    }
+
+    // Whoever goes back to the menu meanwhile takes all of this away, and then there is nothing to wait for.
+    private async Task NextFrame(SceneTree tree)
+    {
+        await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        ObjectDisposedException.ThrowIf(!IsInstanceValid(this) || !IsInsideTree(), this);
     }
 
     /// <summary>
@@ -361,6 +453,19 @@ internal sealed partial class LandAlbum : Node3D
     /// <summary>What each is drawn doing, as in a match.</summary>
     private void TellDeeds()
     {
+        if (standsClose)
+        {
+            for (var i = 0; i < people.Count; i++)
+            {
+                // As one who creeps toward another with a lock on him, or as one who strolls.
+                var aims = i % 4 >= 2;
+                people[i].ShownSpeed = 1.5;
+                people[i].Seen = PersonDeeds.OfOwn(new OwnKnown { Speed = people[i].ShownSpeed, Strolls = !aims, Marks = aims, Locks = aims });
+            }
+
+            return;
+        }
+
         var own = people[0];
         known = known with { XCm = ground.WorldCm(own.Position.X), ZCm = ground.WorldCm(own.Position.Z), Speed = own.ShownSpeed };
         own.Seen = PersonDeeds.OfOwn(known);
