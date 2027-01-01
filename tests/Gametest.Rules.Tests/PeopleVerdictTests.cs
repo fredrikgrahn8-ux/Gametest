@@ -259,6 +259,99 @@ public class PeopleVerdictTests
         Assert.Contains("33.3 ms", words, StringComparison.Ordinal);
     }
 
+    [Theory]
+    // Held to 60, 30 or 20 pictures a second: you alone take as long as the twelve, however much there is to draw.
+    [InlineData(16.7, 16.7)]
+    [InlineData(16.4, 16.9)]
+    [InlineData(33.3, 33.3)]
+    [InlineData(33.6, 33.3)]
+    [InlineData(50.0, 50.0)]
+    // To another number, which nobody has: it would be a no, and twelve people cannot cost nothing.
+    [InlineData(40.0, 40.1)]
+    // You alone at one step and the twelve at the next, as when each picture waits for the screen; and you alone between two steps.
+    [InlineData(16.7, 33.3)]
+    [InlineData(22.0, 33.3)]
+    public void WhenTheComputerHoldsThePicturesBackItIsRunAgain(double alone, double twelve)
+    {
+        // The card was done long before: it had 9 ms to do.
+        var rows = Held(alone, twelve, 9);
+
+        var (answer, words) = PeopleVerdict.Of(rows);
+
+        Assert.Equal(PeopleAnswer.Again, answer);
+        Assert.StartsWith("RUN IT AGAIN\nThe computer seems to hold the pictures back", words, StringComparison.Ordinal);
+        Assert.Contains("power saving", words, StringComparison.Ordinal);
+        Assert.Contains("limit", words, StringComparison.Ordinal);
+        Assert.Contains("If it is a laptop, plug in the charger", words, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // The twelve are slowed to the limit, and more triangles slow it further.
+    [InlineData(33.3, 33.3, 36.0)]
+    [InlineData(33.3, 38.0, 45.0)]
+    public void WhenOnlyTheLighterRowsAreHeldBackItIsNoNo(double today, double fifteen, double eighteen)
+    {
+        var rows = Held(33.3, today, 9);
+        foreach (var (row, average) in new[] { (Fifteen, fifteen), (Eighteen, eighteen), (NewWay, eighteen) })
+        {
+            rows[row] = rows[row] with { AverageMs = average, NineteenOfTwentyMs = average + 1, CardMs = average - 1 };
+        }
+
+        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(rows).Answer);
+    }
+
+    [Theory]
+    [InlineData(8, 16.7, PeopleAnswer.Yes)]
+    [InlineData(22, 33.3, PeopleAnswer.NotTwelve)]
+    [InlineData(33.3, 50.0, PeopleAnswer.NotTwelve)]
+    [InlineData(16.7, 33.3, PeopleAnswer.NotTwelve)]
+    public void AComputerThatIsBusyAllTheTimeAndLiesNearSuchANumberIsNotAskedToRunItForEver(double alone, double twelve, PeopleAnswer expected)
+    {
+        // All of the twelve's rows at the very number, but the card works for the whole of the picture, and you alone cost less.
+        Assert.Equal(expected, PeopleVerdict.Of(Held(alone, twelve, twelve - 1)).Answer);
+        // Or it is the processor that does.
+        Assert.Equal(expected, PeopleVerdict.Of([.. Held(alone, twelve, 9).Select(r => r with { ProcessorMs = r.AverageMs - 1 })]).Answer);
+    }
+
+    [Theory]
+    [InlineData(4.0, 4.2)]
+    [InlineData(20.0, 20.3)]
+    public void AComputerThatHardlyFeelsTwelvePeopleIsNotHeldBack(double alone, double twelve) =>
+        Assert.Equal(PeopleAnswer.Yes, PeopleVerdict.Of(Held(alone, twelve, 3)).Answer);
+
+    [Fact]
+    public void WhatIsWrongWithTheFormsIsNeverAYesOrANo()
+    {
+        var (answer, words) = PeopleVerdict.NotMade(["a form is not of the same kind as its file's", "player 3 has not one jacket"]);
+
+        Assert.Equal(PeopleAnswer.Again, answer);
+        Assert.StartsWith("RUN IT AGAIN\n", words, StringComparison.Ordinal);
+        Assert.Contains("a form is not of the same kind as its file's", words, StringComparison.Ordinal);
+        Assert.Contains("player 3 has not one jacket", words, StringComparison.Ordinal);
+        Assert.EndsWith("If it says the same again, send the whole table.", words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhoeverIsToPressAgainIsToldWhereTheButtonIs()
+    {
+        PeopleRow[][] runs = [Rows((TodayAgain, 30, 32)), Rows((NewWay, 15, 20)), Held(33.3, 33.3, 9), Rows((Coarse, 27, 30)), [.. Rows().Select(r => r with { Triangles = 2_000_000 })]];
+        Assert.All(runs.Select(r => PeopleVerdict.Of(r).Words).Append(PeopleVerdict.NotMade(["x"]).Words), words =>
+        {
+            Assert.Contains("go back with Esc and press \"Measure: twelve people\" in the start menu", words, StringComparison.Ordinal);
+            Assert.DoesNotContain("the button", words, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void AYesAndABetweenHoldForTheLookThatWasMeasured()
+    {
+        Assert.Contains("in the look Middle", PeopleVerdict.Of(Rows()).Words, StringComparison.Ordinal);
+        Assert.Contains("in the look Middle", PeopleVerdict.Of(Rows((NewWay, 29, 33))).Words, StringComparison.Ordinal);
+    }
+
+    private static PeopleRow[] Held(double alone, double twelve, double card) =>
+        [.. Rows([.. Enumerable.Range(0, 8).Select(r => (r, r == Alone ? alone : twelve, (r == Alone ? alone : twelve) + 0.2))]).Select(r => r with { CardMs = card })];
+
     /// <summary>A run on a computer that bears it all, with other times where they are given; the last given counts.</summary>
     private static PeopleRow[] Rows(params (int Row, double Average, double Nineteen)[] others)
     {

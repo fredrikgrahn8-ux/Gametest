@@ -67,6 +67,7 @@ internal sealed partial class PeopleTest : Node
     private IReadOnlyList<string> clothesBefore = [];
     private string hour = "";
     private bool isOver;
+    private double settledFor;
 
     public PeopleTest()
     {
@@ -141,7 +142,7 @@ internal sealed partial class PeopleTest : Node
         catch (Exception e)
         {
             GD.PrintErr($"people-test: {e}");
-            Answer($"THE TEST BROKE\nIt is the test's fault and not your computer's. Send the whole table.\nWhat the computer said: {e.GetType().Name}: {e.Message}");
+            Answer($"THE TEST BROKE\nIt is the test's fault and not your computer's. Press Copy and paste it into the chat.\nWhat the computer said: {e.GetType().Name}: {e.Message}");
         }
 
         await Keep("answer");
@@ -156,7 +157,15 @@ internal sealed partial class PeopleTest : Node
         // Before the window is changed, so that whoever has something else in front of it is told and not surprised.
         MustBeInFront(null);
         await Prepare();
+        if (forms!.Faults.Count > 0)
+        {
+            forms.Faults.ForEach(f => GD.PrintErr($"people-test: {f}"));
+            Answer(PeopleVerdict.NotMade(forms.Faults).Words);
+            return 1;
+        }
+
         await WarmUp();
+        await Settle();
         for (var i = 0; i < Rows.Length; i++)
         {
             var row = Rows[i];
@@ -183,7 +192,7 @@ internal sealed partial class PeopleTest : Node
         catch (ArgumentException e)
         {
             GD.PrintErr($"people-test: {e.Message}");
-            words = "NO ANSWER\nThe test could not read its own numbers, so it cannot answer. It is the test's fault and not your computer's. Send the whole table.";
+            words = "NO ANSWER\nThe test could not read its own numbers, so it cannot answer. It is the test's fault and not your computer's. Press Copy and paste it into the chat.";
             code = 1;
         }
 
@@ -194,7 +203,7 @@ internal sealed partial class PeopleTest : Node
     /// <summary>The window, the land and the twelve, with all the forms that the rows need.</summary>
     private async Task Prepare()
     {
-        page.Line = "Loading the outpost and twelve people. It takes a minute or more the first time. Leave this window in front.";
+        page.Line = "Loading the outpost and twelve people. It takes a minute or more the first time, and the picture may stand still. Leave this window in front and do not click. Esc stops.";
         await TakeWindow();
         PersonDress.Wear(Clothes);
         album = new LandAlbum(LandLook.Middle);
@@ -265,7 +274,7 @@ internal sealed partial class PeopleTest : Node
             {
                 await NextFrame();
                 MustBeInFront(null);
-                if (Made() is var madeNow && madeNow != made)
+                if (ShadersAsked() is var madeNow && madeNow != made)
                 {
                     made = madeNow;
                     calm.Restart();
@@ -274,13 +283,35 @@ internal sealed partial class PeopleTest : Node
         }
 
         WorkMemory.GiveBack();
-
-        static double Made() => new[]
-        {
-            RenderingServer.RenderingInfo.PipelineCompilationsCanvas, RenderingServer.RenderingInfo.PipelineCompilationsMesh, RenderingServer.RenderingInfo.PipelineCompilationsSurface,
-            RenderingServer.RenderingInfo.PipelineCompilationsDraw, RenderingServer.RenderingInfo.PipelineCompilationsSpecialization,
-        }.Sum(i => (double)RenderingServer.GetRenderingInfo(i));
     }
+
+    /// <summary>
+    /// The twelve as they are today, seen and not measured, until the computer is done with what loading left for it (<see cref="PeopleSettling"/>): without it the first rows would be slower than the last.
+    /// </summary>
+    private async Task Settle()
+    {
+        await Put(Rows[1]);
+        var (settling, clock, asked) = (new PeopleSettling(), Stopwatch.StartNew(), -1.0);
+        for (var isDone = false; !isDone;)
+        {
+            await NextFrame();
+            MustBeInFront(null);
+            if (clock.Elapsed.TotalSeconds is var at && at - asked >= 0.5)
+            {
+                asked = at;
+                isDone = settling.IsDone(at, ShadersAsked(), System.Environment.CpuUsage.TotalTime.TotalSeconds);
+                page.Line = $"Nothing is measured yet: the computer gets ready with what it has loaded. {at:0} seconds of {PeopleSettling.LeastSeconds:0}, or some more. Leave this window in front and touch nothing. Esc stops.";
+            }
+        }
+
+        settledFor = clock.Elapsed.TotalSeconds;
+    }
+
+    private static double ShadersAsked() => new[]
+    {
+        RenderingServer.RenderingInfo.PipelineCompilationsCanvas, RenderingServer.RenderingInfo.PipelineCompilationsMesh, RenderingServer.RenderingInfo.PipelineCompilationsSurface,
+        RenderingServer.RenderingInfo.PipelineCompilationsDraw, RenderingServer.RenderingInfo.PipelineCompilationsSpecialization,
+    }.Sum(i => (double)RenderingServer.GetRenderingInfo(i));
 
     /// <summary>The whole screen, or as large a window without an edge where the screen is not of that size; and no waiting for the screen.</summary>
     private async Task TakeWindow()
@@ -307,19 +338,21 @@ internal sealed partial class PeopleTest : Node
         }
 
         MustBeInFront(null);
-        if (SizeNow != Size)
+        // A window that is larger than the screen is given too, but then the button for copying can lie outside it.
+        if (SizeNow != Size || (DisplayServer.ScreenGetSize(window.CurrentScreen) is var room && (room.X < Size.X || room.Y < Size.Y)))
         {
             var (has, screen) = (SizeNow, DisplayServer.ScreenGetSize(window.CurrentScreen));
-            throw new StoppedException($"The test needs a picture of {Size.X} by {Size.Y} points, and this window got {has.X} by {has.Y}. Your screen is set to {screen.X} by {screen.Y}. Set it to {Size.X} by {Size.Y} in Windows' display settings, or move the game to a screen that is at least so large, and press the button again.");
+            throw new StoppedException($"The test needs a picture of {Size.X} by {Size.Y} points, and this window got {has.X} by {has.Y}. Your screen is set to {screen.X} by {screen.Y}. Set it to {Size.X} by {Size.Y} in Windows' display settings, or move the game to a screen that is at least so large, and then {PeopleVerdict.PressAgain}.");
         }
 
         if (DisplayServer.WindowGetVsyncMode() != DisplayServer.VSyncMode.Disabled)
         {
-            throw new StoppedException("The pictures wait for the screen here (vsync), and that could not be turned off. So nothing can be measured. Look for \"vertical sync\" in the graphics card's own settings, choose \"let the program decide\", and press the button again.");
+            throw new StoppedException($"The pictures wait for the screen here (vsync), and that could not be turned off. So nothing can be measured. Look for \"vertical sync\" in the graphics card's own settings and choose \"let the program decide\". Then {PeopleVerdict.PressAgain}.");
         }
     }
 
-    private Vector2I SizeNow => GetViewport().GetTexture().GetSize() is var drawn && (Vector2I)drawn == DisplayServer.WindowGetSize() ? (Vector2I)drawn : DisplayServer.WindowGetSize();
+    // Of the picture that is drawn.
+    private Vector2I SizeNow => (Vector2I)GetViewport().GetTexture().GetSize();
 
     private bool IsInFront => isForMachine || (DisplayServer.WindowIsFocused() && DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Minimized);
 
@@ -341,7 +374,7 @@ internal sealed partial class PeopleTest : Node
         }
 
         string Words(string what) =>
-            $"The game's window {what}{(row is null ? "" : $", during \"{row}\"")}. Then the computer draws less, and the times would say nothing. So there is no answer.\nPress the button again, and touch neither the mouse nor the keyboard until the answer stands here. A program that opens a window of its own meanwhile must be closed first.";
+            $"The game's window {what}{(row is null ? "" : $", during \"{row}\"")}. Then the computer draws less, and the times would say nothing. So there is no answer.\nTo try once more, {PeopleVerdict.PressAgain}. Then touch neither the mouse nor the keyboard until the answer stands here. A program that opens a window of its own meanwhile must be closed first.";
     }
 
     private async Task Wait(double seconds, string row)
@@ -414,7 +447,7 @@ internal sealed partial class PeopleTest : Node
         }
 
         var window = GetWindow();
-        text.Append(Said($"{RenderingServer.GetVideoAdapterName()}, {RenderingServer.GetCurrentRenderingMethod()} ({RenderingServer.GetCurrentRenderingDriverName()}); vsync {DisplayServer.WindowGetVsyncMode()}; {SizeNow.X}x{SizeNow.Y} drawn at {window.Scaling3DScale:0.00}; look {(album is null ? "none" : LandLooks.Word(album.Look))}; build {BuildInfo.Read(typeof(PeopleTest).Assembly).Display}"));
+        text.Append(Said($"{RenderingServer.GetVideoAdapterName()}, {RenderingServer.GetCurrentRenderingMethod()} ({RenderingServer.GetCurrentRenderingDriverName()}); vsync {DisplayServer.WindowGetVsyncMode()}; {SizeNow.X}x{SizeNow.Y} drawn at {window.Scaling3DScale:0.00}; look {(album is null ? "none" : LandLooks.Word(album.Look))}; {settledFor:0} s to get ready; build {BuildInfo.Read(typeof(PeopleTest).Assembly).Display}"));
         return text.ToString();
     }
 

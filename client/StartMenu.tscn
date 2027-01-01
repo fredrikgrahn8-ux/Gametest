@@ -85,22 +85,37 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Measure renderer: Forward+"
 
+[node name="Gap1" type="Control" parent="Center/Lines/MeasureButtons"]
+custom_minimum_size = Vector2(16, 0)
+layout_mode = 2
+
 [node name="MeasureMobile" type="Button" parent="Center/Lines/MeasureButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Measure renderer: Mobile"
+
+[node name="Gap2" type="Control" parent="Center/Lines/MeasureButtons"]
+custom_minimum_size = Vector2(16, 0)
+layout_mode = 2
 
 [node name="MeasurePeople" type="Button" parent="Center/Lines/MeasureButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Measure: twelve people"
 
-[node name="Bench" type="Button" parent="Center/Lines/MeasureButtons"]
+[node name="TryButtons" type="HBoxContainer" parent="Center/Lines"]
+layout_mode = 2
+
+[node name="Bench" type="Button" parent="Center/Lines/TryButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Test bench: carbine"
 
-[node name="Walk" type="Button" parent="Center/Lines/MeasureButtons"]
+[node name="Gap3" type="Control" parent="Center/Lines/TryButtons"]
+custom_minimum_size = Vector2(16, 0)
+layout_mode = 2
+
+[node name="Walk" type="Button" parent="Center/Lines/TryButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Walk the ground"

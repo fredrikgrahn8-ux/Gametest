@@ -52,8 +52,20 @@ public static class PeopleVerdict
     /// <summary>How much the rise in triangles drawn may differ from what it should be, and those of the two rows with 18 000 from each other.</summary>
     public const double MostMiscounted = 0.02;
 
-    private const string CloseAndPress = "Close other programs, then press the button again. If it says the same again, send the whole table.";
-    private const string NoAnswer = "So this test gives no answer. Close other programs and press the button once more. If it says the same, send the whole table.";
+    /// <summary>Within so much of a number two times are the same one.</summary>
+    public const double MostAsideMs = 0.3;
+
+    /// <summary>A computer that works for less than this much of a picture's time waits for something else than its work.</summary>
+    public const double LeastBusy = 0.9;
+
+    /// <summary>How the measure is begun again, from the screen that the answer is read on.</summary>
+    public const string PressAgain = "go back with Esc and press \"Measure: twelve people\" in the start menu again";
+
+    private const string CloseAndPress = "Close other programs, " + PressAgain + ". If it says the same again, send the whole table.";
+    private const string NoAnswer = "So this test gives no answer. " + CloseAndPress;
+
+    // 60, 30 and 20 pictures a second, which is what computers and screens hold them to.
+    private static readonly double[] steps = [1000 / 60.0, 2000 / 60.0, 3000 / 60.0];
 
     // What is added to each of the twelve from the second row to the third, and from the third to the fourth.
     private const double FirstRise = 15_000 - 12_250;
@@ -104,6 +116,11 @@ public static class PeopleVerdict
             }
         }
 
+        if (IsHeldBack(Row(Alone), today, [today, fifteen, eighteen, newWay]))
+        {
+            return (PeopleAnswer.Again, $"RUN IT AGAIN\nThe computer seems to hold the pictures back: with the twelve one came every {Ms(today.AverageMs)}, and it was not for the work with them.\nTurn power saving off, and any limit of the pictures a second in the graphics card's settings (\"max frame rate\", \"vertical sync\"). If it is a laptop, plug in the charger.\n{CloseAndPress}");
+        }
+
         var mostUnlike = Math.Max(MostUnlikeMs, (today.AverageMs - Row(Alone).AverageMs) * MostUnlike);
         var unlike = Math.Abs(coarse.AverageMs - today.AverageMs);
         if (Shown(unlike) > Shown(mostUnlike))
@@ -142,13 +159,33 @@ public static class PeopleVerdict
 
         if (bearsEighteen)
         {
-            return (PeopleAnswer.Yes, $"YES, 18 000\nYour computer can show twelve people near by with 18 000 triangles each, in clothes made the new way.\n{Told(newWay)}");
+            return (PeopleAnswer.Yes, $"YES, 18 000\nYour computer can show twelve people near by with 18 000 triangles each, in clothes made the new way. That is in the look Middle, which was measured, and not in a richer one.\n{Told(newWay)}");
         }
 
         return bearsFifteen
-            ? (PeopleAnswer.Between, $"BETWEEN, 15 000\n18 000 triangles for each person is too much, but 15 000 is not.\nAt 18 000: {Told(newWay)}\nAt 15 000, reckoned from three rows: {Told(fifteenNewWay, "one picture would take", "would take")}")
+            ? (PeopleAnswer.Between, $"BETWEEN, 15 000\n18 000 triangles for each person is too much, but 15 000 is not. That is in the look Middle, which was measured, and not in a richer one.\nAt 18 000: {Told(newWay)}\nAt 15 000, reckoned from three rows: {Told(fifteenNewWay, "one picture would take", "would take")}")
             : (PeopleAnswer.No, $"NO\nYour computer can show twelve people near by as they are today, but not with more triangles.\nAt 15 000, reckoned from three rows: {Told(fifteenNewWay, "one picture would take", "would take")}");
     }
+
+    /// <summary>The answer when the people's forms did not become what they were to be: nothing may be read out of them.</summary>
+    /// <param name="faults">What is wrong with them.</param>
+    public static (PeopleAnswer Answer, string Words) NotMade(IReadOnlyList<string> faults) =>
+        (PeopleAnswer.Again, $"RUN IT AGAIN\nThe test's own people were not made as they should be, so they were not measured. It is the test's fault and not your computer's.\nWhat is wrong: {string.Join("; ", faults.Distinct())}.\n{CloseAndPress}");
+
+    /// <summary>
+    /// Whether something else than the work decides how often a picture comes: a power saver, a limit, or the screen. Then twelve people cost nothing, at one of the steps or where it would be a no; or all sit on a step although neither card nor
+    /// processor is busy. A computer that lies near a step by itself is busy the whole time, and one person costs it less than twelve. How much the pictures differ is not asked: one that is held can miss now and then, and a calm one hardly differs.
+    /// </summary>
+    private static bool IsHeldBack(PeopleRow alone, PeopleRow today, IReadOnlyList<PeopleRow> judged)
+    {
+        var costsNothing = IsSame(alone.AverageMs, today.AverageMs);
+        return (costsNothing && (Step(today) is not null || !Passes(today)))
+            || (Step(today) is { } step && judged.All(r => Step(r) == step) && Math.Max(today.CardMs, today.ProcessorMs) < today.AverageMs * LeastBusy);
+    }
+
+    private static double? Step(PeopleRow row) => steps.Where(s => IsSame(row.AverageMs, s)).Cast<double?>().FirstOrDefault();
+
+    private static bool IsSame(double ms, double other) => Shown(Math.Abs(ms - other)) <= MostAsideMs;
 
     private static bool Measured(double ms) => double.IsFinite(ms) && ms > 0;
 
