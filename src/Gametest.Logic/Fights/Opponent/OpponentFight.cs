@@ -160,7 +160,13 @@ public static class OpponentFight
             AwaySince = isSeen && other.GoesFromHim ? fight.AwaySince ?? now.Turn : null,
             HasFired = fight.HasFired || (now.Memory.Pressed is { Ability: FightAbility.ControlledBurst, Turn: var pressed } && pressed >= fight.Since && now.Self.ActsFrom > pressed),
         };
+        var held = fight.HoldsFireAt is not null;
         fight = fight with { HoldsFireAt = HoldsFireAt(now, fight, other, isSeen) };
+        if (held && fight.HoldsFireAt is null && fight.AwaySince is not null)
+        {
+            // It has come nearer or fired, and may still seem to go from him: the two seconds begin over.
+            fight = fight with { AwaySince = now.Turn };
+        }
 
         // He faces what he sees or hears of it. What has gone silent was in that direction; what has gone out of his sight, at that place.
         var towards = now.Notices(other) ? now.Towards(other) : fight.HasHeardSince ? now.Memory.TowardsCentiDegrees : now.Towards(fight.SeenAt);

@@ -293,7 +293,7 @@
         },
         {
           "in": "alone",
-          "do": "nu stannar du kvar. Ha ingen markerad. Vänta där du började tills du *ser* honom. Jogga då in med [W], rakt mot den *höga* lådan som är närmast dig, så att du har den nära när han skjuter. Släpp [W] när det står {Someone aims at you}. *Stå stilla*, och titta på honom.",
+          "do": "nu stannar du kvar. *Läs det här steget och de två nästa innan du börjar*: det är bråttom när han har skjutit. Ha ingen markerad. Vänta där du började tills du *ser* honom. Jogga då in med [W], rakt mot den *höga* lådan som är närmast dig, så att du har den nära när han skjuter. Släpp [W] när det står {Someone aims at you}. *Stå stilla*, och titta på honom.",
           "until": "Efter ungefär fem sekunder skjuter han: det smäller, och talet efter {Suit} nere till vänster sjunker. Från och med nu slåss ni.",
           "up": [
             "W"
@@ -350,7 +350,7 @@
         },
         {
           "in": "alone",
-          "do": "jogga ut till där du började, långt utanför de låga lådorna, innan han har rest sig. Står du redan där: stå kvar. Stå där i en halv minut, och gör ingenting. Sedan kommer fyra frågor. Stå kvar där ute medan du svarar på dem.",
+          "do": "jogga ut till där du började, långt utanför de låga lådorna, med en gång: du har ungefär fjorton sekunder på dig. Står du redan där: stå kvar. Stå där i en halv minut, och gör ingenting. Sedan kommer fyra frågor. Stå kvar där ute medan du svarar på dem.",
           "until": "Det har stått {Whole again}. Han står upp igen och går sitt varv. Ingen skjuter, och ingen siktar på dig.",
           "up": [
             "W"
@@ -358,7 +358,7 @@
           "shows": [
             8
           ],
-          "looksWrong": "lugnet efter ett fall varar i ungefär fjorton sekunder, räknat från fallet. Är du kvar inne på hans plats då, så varnar han dig igen som första gången, och sedan skjuter han. Gå ut, så slutar han."
+          "looksWrong": "lugnet efter ett fall varar i ungefär fjorton sekunder, räknat från fallet. Är du kvar inne på hans plats då, så kan han varna dig igen som första gången, och sedan skjuter han. Gå ut, så slutar han."
         },
         {
           "ask": 5

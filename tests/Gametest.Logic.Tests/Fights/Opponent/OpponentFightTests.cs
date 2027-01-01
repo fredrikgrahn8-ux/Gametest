@@ -37,7 +37,7 @@ public class OpponentFightTests
         HeavyEveryTurns = 120,
         LooksForTurns = 15,
         GivesUpTurns = 100,
-        QuietTurns = 110,
+        QuietTurns = 140,
     };
 
     // On the first leg, which goes towards +z and is 1 707 cm long; so far along it he is at (1 406, 598).
@@ -713,6 +713,35 @@ public class OpponentFightTests
             watch.Go(turns, i => [watch.Off(-awayCm) with { GoesFromHim = true, HasFired = fires?.Invoke(i) == true }]);
             watch.Lock = 79;
             watch.Next(watch.Off(-awayCm) with { GoesFromHim = true });
+            return watch;
+        }
+    }
+
+    // One who has gone for two seconds turns back, and is half a metre nearer while he still takes it for going away: what he sees of a pace is older than
+    // that. He holds his fire no longer, in that turn nor in the next, until it has gone for two seconds anew.
+    [Fact]
+    public void WhoHasComeNearerIsHeldForAgainOnlyWhenTheTwoSecondsHaveBegunOver()
+    {
+        var watch = ComesNearer();
+        Assert.All(Enumerable.Range(1, 19), _ => Assert.Null(Goes(watch).Memory.Fight!.HoldsFireAt));
+        Assert.NotNull(Goes(watch).Memory.Fight!.HoldsFireAt);
+
+        watch = ComesNearer();
+        watch.Lock = 79;
+        Assert.Equal(Quick, Goes(watch).PressedLast);
+
+        static Fought ComesNearer()
+        {
+            var watch = InAFight(@lock: 0);
+            watch.Go(25, _ => [watch.Off(-2_100) with { GoesFromHim = true }]);
+            Assert.NotNull(watch.Memory.Fight!.HoldsFireAt);
+            Assert.Null(Goes(watch).Memory.Fight!.HoldsFireAt);
+            return watch;
+        }
+
+        static Fought Goes(Fought watch)
+        {
+            watch.Next(watch.Off(-2_040) with { GoesFromHim = true });
             return watch;
         }
     }
