@@ -557,6 +557,64 @@ public partial class OpponentCoverTests
         Assert.Equal(7, watch.Memory.Cover.Leg);
     }
 
+    // At the middle of the north side: from the leg that ends there the plate in the yard is reached, and from the one that begins there it is not.
+    [Fact]
+    public void WhatIsReachedFromTheLegHeGoesOnIsReachedFromItsFarEnd()
+    {
+        var it = Other(1_000, -100);
+        var watch = InAFight(new(1, 1_100), it);
+        watch.Until(() => (watch.Self.XCm, watch.Self.ZCm) == Round.Corners[2], it);
+        watch.Next(Hit(20), it);
+        Assert.Equal((new RoundSpot(2, 0), 1), (watch.Memory.Spot, watch.Memory.Fight!.Leg));
+        Assert.Equal(["N1"], Chosen(watch));
+        watch.Until(() => watch.IsAt("N1"), it);
+    }
+
+    // The one he fights has gone for two seconds and is far off, and somebody else hurts him.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhileHeHoldsHisFireHeGoesOnAsHeDoes(bool goesFromHim)
+    {
+        var it = Other(-900, 100) with { GoesFromHim = goesFromHim };
+        var watch = InAFight(new(0, 300), it);
+        watch.Go(25, it);
+        Assert.Equal(goesFromHim, watch.Memory.Fight!.HoldsFireAt is not null);
+        watch.Next(new Told(HitBy: 3, Percent: 20), it);
+        Assert.Equal(goesFromHim ? [] : ["E1"], Chosen(watch));
+    }
+
+    // From the first leg to SE: while he stands there the nearest place of that leg is the first post, but he has not come to it. He stands there as long
+    // as at any when he has.
+    [Fact]
+    public void APostHeIsBesideIsNoneHeHasComeTo()
+    {
+        var it = Other(3_800, -1_000);
+        var watch = At("SE", new(0, 300), it, Ours with { Cover = Ours.Cover! with { WithinCm = 1_500 } });
+        watch.Next(it);
+        Assert.Equal((new RoundSpot(0, 0), null), (watch.Memory.Spot, watch.Memory.AtPostSince));
+        watch.Until(() => CmFromTheRound((watch.Self.XCm, watch.Self.ZCm)) <= 5, it with { IsDown = true });
+        var stood = watch.Until(() => CmFromTheRound((watch.Self.XCm, watch.Self.ZCm)) <= 5 && watch.Memory.Spot.CmAlong > 0, it with { IsDown = true });
+        Assert.Equal(Ours.StandsTurns, stood.Count(d => d.Goes == OpponentGoes.Stands));
+    }
+
+    // He has looked at somebody else before, and on the way he hears both: it is the one he fights that he turns to.
+    [Fact]
+    public void TheSoundOfSomebodyElseDoesNotTurnHim()
+    {
+        var another = Other(1_400, -3_000, Pace.Walk) with { Id = 3, IsSeen = false };
+        var watch = new Played(Ours, new(0, 300), Covers);
+        watch.Next(another);
+        Assert.Equal(3, watch.Memory.LooksAt);
+        watch.Next(Hit(20), InTheYard, another);
+        watch.Until(() => watch.Memory.Cover.Leg is not null, InTheYard, another);
+        var sound = Other(-300, 1_500, Pace.Walk) with { IsSeen = false };
+        var way = watch.WayTo(sound);
+        watch.Next(sound, another);
+        watch.Until(() => watch.IsAt("E1"), another);
+        Assert.Equal((OpponentGoes.Stands, way), (watch.Next(another) is var does ? does.Goes : default, does.HeadingCentiDegrees));
+    }
+
     // A fight with one who stands there: he has it marked, and nothing is between him and his first shot but his lock.
     private static Played InAFight(RoundSpot spot, OpponentOther it, OpponentFigures? figures = null, int @lock = 0)
     {
