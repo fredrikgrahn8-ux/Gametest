@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 858 814" role="img" aria-label="Platsen uppifrån: starten längst ner, de höga och låga lådorna, hans väg runt, och de två ställen där du står">
+<style>.wb{fill:var(--bg,#f3ddc0)}.wt{fill:var(--ink,#1d120a);font:600 19px Barlow,system-ui,sans-serif}.wh{fill:var(--dim,#6a4a30)}.ws{fill:var(--dim,#6a4a30);opacity:.45}.wl{fill:none;stroke:var(--dim,#6a4a30);stroke-width:2;stroke-dasharray:3 7;stroke-linecap:round}.wy{fill:none;stroke:var(--act,#ff6a2a);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}.wk{stroke-dasharray:1 11}.wp{fill:var(--act,#ff6a2a)}.wn{fill:#1c0d04;font:700 19px Barlow,system-ui,sans-serif;text-anchor:middle}</style>
+<rect class="wb" width="858" height="814"/>
+<rect class="wh" x="438.9" y="258.5" width="46.2" height="88.0" rx="3"/>
+<rect class="wh" x="119.9" y="148.5" width="46.2" height="88.0" rx="3"/>
+<rect class="ws" x="290.4" y="240.9" width="35.2" height="13.2"/>
+<rect class="ws" x="283.8" y="378.4" width="26.4" height="13.2"/>
+<rect class="ws" x="305.8" y="103.4" width="26.4" height="13.2"/>
+<rect class="ws" x="413.6" y="154.0" width="8.8" height="33.0"/>
+<rect class="ws" x="193.6" y="308.0" width="8.8" height="33.0"/>
+<rect class="ws" x="455.4" y="25.3" width="13.2" height="26.4"/>
+<rect class="ws" x="147.4" y="443.3" width="13.2" height="26.4"/>
+<rect class="ws" x="382.8" y="471.9" width="26.4" height="13.2"/>
+<rect class="ws" x="206.8" y="9.9" width="26.4" height="13.2"/>
+<rect class="ws" x="576.4" y="190.3" width="13.2" height="26.4"/>
+<rect class="ws" x="26.4" y="278.3" width="13.2" height="26.4"/>
+<path class="wl" d="M319 88.0L412.5 96.2L506 104.5L511.5 167.8L517 231.0L517.0 310.8L517 390.5L412.5 401.5L308 412.5L209.0 401.5L110 390.5L104.5 327.2L99 264.0L99.0 184.2L99 104.5L209.0 96.2L319 88.0"/>
+<path class="wh" d="M419.5 96.8L406.9 100.5L407.8 91.0z"/>
+<path class="wh" d="M517.0 317.8L512.3 305.6L521.7 305.6z"/>
+<path class="wh" d="M202.0 400.7L214.7 397.4L213.6 406.8z"/>
+<path class="wh" d="M99.0 177.2L103.7 189.4L94.3 189.4z"/>
+<circle class="wh" cx="319" cy="88.0" r="8"/>
+<circle class="wh" cx="517" cy="231.0" r="8"/>
+<circle class="wh" cx="308" cy="412.5" r="8"/>
+<circle class="wh" cx="99" cy="264.0" r="8"/>
+<path class="wy" d="M451.0 748.0L363 522L343.2 299.7"/>
+<path class="wy wk" d="M355.2 270.7Q405 215 392 136"/>
+<circle class="wp" cx="462.0" cy="775.5" r="15"/><text class="wn" x="462.0" y="782.5">S</text>
+<circle class="wp" cx="343.2" cy="282.7" r="15"/><text class="wn" x="343.2" y="289.7">1</text>
+<circle class="wp" cx="308.0" cy="273.4" r="15"/><text class="wn" x="308.0" y="280.4">2</text>
+<text class="wt" x="437.8" y="783.2" text-anchor="end">här börjar du</text>
+<text class="wt" x="282" y="252" text-anchor="end">bromsskon</text>
+<text class="wt" x="400" y="130">runt honom</text>
+<text class="wt" x="462" y="250" text-anchor="middle">hög låda</text>
+<text class="wt" x="143" y="140" text-anchor="middle">hög låda</text>
+<text class="wt" x="319" y="66" text-anchor="middle">han går sitt varv</text>
+</svg>
