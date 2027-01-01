@@ -549,8 +549,9 @@ public partial class CellWatchTests
         Assert.Equal([typeof(OpponentSelf), typeof(ShotsTold), typeof(uint), typeof(WorldState)], taken);
         Assert.Empty(typeof(WatchEyes).GetProperties(All));
 
-        var held = typeof(WatchEyes).GetFields(All | BindingFlags.Static).SelectMany(f => Within(f.FieldType)).Distinct().ToList();
-        Assert.Contains(typeof(ShotsTold), held);
+        // Also in the small classes of its own that it keeps what it reads in.
+        var held = Held(typeof(WatchEyes), []);
+        Assert.Contains(typeof(ToldShot[]), held);
         Assert.All(held, t => Assert.False(t == typeof(Cell) || t.DeclaringType == typeof(Cell) || t == typeof(Fighter) || typeof(Delegate).IsAssignableFrom(t), $"{t}"));
 
         Assert.Equal(
@@ -563,6 +564,20 @@ public partial class CellWatchTests
             typeof(OpponentSelf).GetProperties(All).Select(p => (p.Name, p.PropertyType)).OrderBy(p => p.Name, StringComparer.Ordinal));
 
         static IEnumerable<Type> Within(Type type) => type.GetGenericArguments().SelectMany(Within).Prepend(type);
+
+        static HashSet<Type> Held(Type type, HashSet<Type> held)
+        {
+            foreach (var one in type.GetFields(All | BindingFlags.Static).SelectMany(f => Within(f.FieldType)))
+            {
+                var inside = one.IsArray ? one.GetElementType()! : one;
+                if (held.Add(one) && inside.DeclaringType == typeof(WatchEyes))
+                {
+                    Held(inside, held);
+                }
+            }
+
+            return held;
+        }
     }
 
     // What his presses are answered and what he is told of shots stays in the cell, and everybody else is told as before.
