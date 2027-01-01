@@ -34,7 +34,7 @@ public partial class OpponentCoverTests
     {
         var often = Ours with { Cover = Ours.Cover! with { HurtPercent = 1, BeyondCm = 0, WithinCm = 1_500, RestsTurns = 10, SitsTurns = 30 } };
         var (towards, comesHome, along) = (0, 0, 0);
-        var (stoodAt, drivenOut, cameRound, isComing, keeps) = (new HashSet<(string, uint)>(), new HashSet<uint>(), 0, false, false);
+        var (stoodAt, drivenOut, cameRound, ran, isComing, keeps) = (new HashSet<(string, uint)>(), new HashSet<uint>(), 0, 0, false, false);
         for (var seed = 1UL; seed <= 9; seed++)
         {
             var (_, did) = Scripted(10_000, Covers, often, Each, seed, theyStay);
@@ -42,15 +42,23 @@ public partial class OpponentCoverTests
         }
 
         Assert.True(towards >= 300 && comesHome >= 300 && along >= 3_000, $"{towards}, {comesHome}, {along}");
-        output.WriteLine($"{towards}, {comesHome}, {along}, {drivenOut.Count}, {cameRound}");
+        output.WriteLine($"{towards}, {comesHome}, {along}, {drivenOut.Count}, {cameRound}, {ran}");
         Assert.True(cameRound >= (theyStay ? 50 : 1), $"{cameRound}");
+        Assert.True(ran >= (theyStay ? 30 : 1), $"{ran}");
         Assert.True(stoodAt.Select(s => s.Item1).Distinct().Count() >= 5 && drivenOut.Count >= 3, $"{string.Join(", ", stoodAt)}, {drivenOut.Count}");
 
         void Each((int XCm, int ZCm) was, OpponentDoes does, OpponentMemory memory)
         {
             _ = memory.Cover is { Spot.Name: var name, ThereSince: { } there } && stoodAt.Add((name, there));
             _ = memory.Cover.DrivenOutIn is { } driven && drivenOut.Add(driven);
+            // The stretch he keeps to is forgotten whenever something else takes him from it.
+            Assert.True(
+                memory.Cover.Keeps is null
+                || (memory.Cover is { Spot: null, Leg: null, DrivenOutIn: null, ComesTo: null } && memory.Fight is { } fight && (!fight.Searches || does.Goes == OpponentGoes.Stands)),
+                $"{memory.AskedIn}: {does} {memory.Cover} {memory.Fight}");
+
             // At a run, or a few steps with the weapon up.
+            ran += memory.Cover.ComesTo is not null && !isComing ? 1 : 0;
             cameRound += (memory.Cover.ComesTo is not null && !isComing) || (memory.Cover.Keeps is not null && !keeps && !isComing) ? 1 : 0;
             (isComing, keeps) = (memory.Cover.ComesTo is not null, memory.Cover.Keeps is not null);
             var isOff = CmFromTheRound(was) > 5;

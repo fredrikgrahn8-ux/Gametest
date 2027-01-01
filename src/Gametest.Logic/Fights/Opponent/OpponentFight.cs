@@ -236,7 +236,8 @@ public static class OpponentFight
             : null;
     }
 
-    // Row 10. The way round is chosen once, or he would go to and fro where the other was last; and he goes on past that place.
+    // Row 10. The way round is chosen once, or he would go to and fro where the other was last; and he goes on past that place. The stretch that he kept to
+    // is forgotten: he does not see the other from there any longer, and would be drawn back to it each time that he had found that one.
     private static (OpponentDoes, OpponentMemory)? GoesToFind(Turned turn)
     {
         var (now, fight, other, _) = turn;
@@ -248,7 +249,11 @@ public static class OpponentFight
         var (round, spot) = (now.Round, now.Memory.Spot);
         var back = fight.Searches ? fight.Back : RoundWalk.GoesBack(round, spot, RoundWalk.Nearest(round, fight.SeenAt.XCm, fight.SeenAt.ZCm));
         return Goes(
-            turn with { Fight = fight with { Searches = true, Back = back, Leg = null } },
+            turn with
+            {
+                Now = now with { Memory = now.Memory with { Cover = now.Memory.Cover with { Keeps = null } } },
+                Fight = fight with { Searches = true, Back = back, Leg = null },
+            },
             now.Self.OnlyWalks ? OpponentGoes.Strolls : OpponentGoes.Jogs,
             now.Hears(other) ? now.Memory.TowardsCentiDegrees : AlongTheRound(round, LegFrom(round, spot, back), back));
     }

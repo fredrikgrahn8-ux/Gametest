@@ -62,6 +62,7 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
             var was = IsComing(watch);
             var isHere = (isBrokenOff && watch.Turn > began.LastOrDefault(uint.MaxValue - 9) + 3 ? began.Count : ended.Count) % 2 == 0;
             watch.Next(isHere ? AtTheShoe : isBrokenOff ? Other(-620, -1_060) : Other(-70, -185));
+            Assert.False(IsComing(watch) && watch.Memory.Cover.Keeps is not null);
             began.AddRange(!was && IsComing(watch) ? [watch.Turn - 1] : []);
             ended.AddRange(was && !IsComing(watch) ? [watch.Turn - 1] : []);
         }
@@ -132,6 +133,29 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
         output.WriteLine($"{comings} times, in the open {open} of {after} turns");
         Assert.InRange(comings, 1, 2);
         Assert.True(open > after * 9 / 10, $"{open} of {after}");
+    }
+
+    // He keeps to a stretch, and it goes a step along the hull, from where the hull hides it from all of that. He looks for it, finds it, and stays where he
+    // found it: the stretch is no longer worth going back to.
+    [Fact]
+    public void WhenHeHasHadToLookForItHeForgetsTheStretch()
+    {
+        var watch = InAFight(new(0, 1_351), Other(-976, 1_206), Comes with { LooksForTurns = 30, GivesUpTurns = 140 });
+        var (looks, open, kept) = (0, 0, false);
+        for (var i = 0; i < 3_000; i++)
+        {
+            var it = i < 500 ? Other(-976, 1_206) : Other(-1_020, 1_295);
+            var (was, covered) = (watch.Memory.Fight!.Searches, FromHim(watch, it));
+            kept |= i == 499 && watch.Memory.Cover.Keeps is not null;
+            watch.Next(it with { IsSeen = covered != Covered.Hidden });
+            looks += i >= 500 && !was && watch.Memory.Fight!.Searches ? 1 : 0;
+            open += i >= 500 && covered == Covered.Open ? 1 : 0;
+        }
+
+        output.WriteLine($"{looks} times he looks for it, in the open {open} of 2500 turns");
+        Assert.True(kept);
+        Assert.InRange(looks, 1, 2);
+        Assert.InRange(open, 2_000, 2_500);
     }
 
     // Where it is open is less than three metres from him when it has stayed for long enough.
@@ -433,6 +457,16 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
         Assert.InRange(watch.Turn - 1, since + Sits, uint.MaxValue);
     }
 
+    [Fact]
+    public void TheStretchIsForgottenWithTheFight()
+    {
+        var watch = InAFight(new(0, 850), AtTheShoe, Comes);
+        ComesRound(watch, AtTheShoe);
+        Assert.NotNull(watch.Memory.Cover.Keeps);
+        watch.Next(AtTheShoe with { IsDown = true });
+        Assert.Equal((null, null), (watch.Memory.Fight, watch.Memory.Cover.Keeps));
+    }
+
     // For one who has gone from him, far off, he holds his fire: that one he does not come round either, until it fires.
     [Fact]
     public void WhoHasLeftAndDoesNotFireIsLeftInPeace()
@@ -533,6 +567,7 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
 
         output.WriteLine($"{ways.Count} ways, {ways.Average():0} turns and {ways.Max()} at most, {open} to the open, {kept} with a part to keep to; {most} questions in the worst turn");
         output.WriteLine($"{walked} walked with the weapon up; {ways.Count(w => w <= 3)} ways of three turns or fewer with it down; {none} of {withRoom} for whom two metres of the round are open have him keep to none");
+        Assert.True(ways.Count >= 120, $"{ways.Count}");
         Assert.True(ways.Count + walked >= 200, $"{ways.Count}, {walked}");
         Assert.InRange(ways.Max(), 1, 130);
         Assert.Equal(0, none);
