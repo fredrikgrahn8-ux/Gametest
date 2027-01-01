@@ -86,7 +86,7 @@ public enum WatchDid
     /// <summary>He fights that one no more, and both stand.</summary>
     GivesUp,
 
-    /// <summary>He fights that one no more, for one of them fell, and does not raise the weapon at it until it has been outside or begins again.</summary>
+    /// <summary>He fights that one no more, for one of them fell, and does not raise the weapon at it until it has been outside, begins again, or has been let be for long enough.</summary>
     Quiet,
 }
 

@@ -37,6 +37,7 @@ public class OpponentFightTests
         HeavyEveryTurns = 120,
         LooksForTurns = 15,
         GivesUpTurns = 100,
+        QuietTurns = 110,
     };
 
     // On the first leg, which goes towards +z and is 1 707 cm long; so far along it he is at (1 406, 598).
@@ -140,7 +141,7 @@ public class OpponentFightTests
         var planned = Ours with
         {
             SeesDegrees = 200, RaisesWithinCm = 4_000, LowersBeyondCm = 4_200, KeepsWithinCm = 3_600, WarnsTurns = 50, WarnsAtLeastTurns = 30, WarnsUntilCm = 1_000,
-            WaitsTurns = 24, StandsBeforeAimTurns = 8, HeavyEveryTurns = 160, LooksForTurns = 30, GivesUpTurns = 140,
+            WaitsTurns = 24, StandsBeforeAimTurns = 8, HeavyEveryTurns = 160, LooksForTurns = 30, GivesUpTurns = 140, QuietTurns = 140,
         };
         var watch = new Fought(planned with { StandsTurns = 1_000 }, new(4, 0), headingCentiDegrees: -9_000) { Lock = 0 };
         List<int> way = [0]; // how far it has come, a turn at a time
@@ -812,18 +813,42 @@ public class OpponentFightTests
         GoesBackToTheRound(watch);
     }
 
+    // For so long after the fall, be it his or the other's, and then the other is somebody who stands inside, and is warned as at first. It has never been
+    // outside, and has done nothing. What he sees of a fall is as old as he is late.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void NothingBeginsUntilYouHaveBeenOutside(bool heFell)
+    public void TheQuietAfterAFallEndsByItselfWithAWarning(bool heFell)
+    {
+        var watch = AfterTheFall(heFell, waits: 0);
+        var left = Ours.QuietTurns - 60 - (heFell ? 0 : Ours.SeesLateTurns);
+        var goes = watch.Go(left + 40, _ => [watch.Inward(500)]);
+        Assert.All(goes[..left], d => Assert.Equal((0, null), (d.Marks, d.Presses)));
+        Assert.All(goes[left..(left + 18)], d => Assert.Equal((OpponentGoes.Stands, He, null), (d.Goes, d.Marks, d.Presses)));
+        Assert.Equal(Quick, goes[left + 18].Presses);
+    }
+
+    // He chooses nobody who lies there, however long ago the fall was.
+    [Fact]
+    public void WhoStillLiesThereWhenTheQuietIsOverIsLetBe()
+    {
+        var watch = AfterTheFall(heFell: false, waits: 0);
+        Assert.All(watch.Go(Ours.QuietTurns * 2, _ => [watch.Inward(500) with { IsDown = true }]), d => Assert.Equal((0, null), (d.Marks, d.Presses)));
+        Assert.Equal(18, watch.Go(40, _ => [watch.Inward(500)]).FindIndex(d => d.Presses is not null));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheQuietEndsSoonerForWhoGoesOutOrBeginsAgain(bool heFell)
     {
         // It is outside once, and has a warning when it comes in.
-        var watch = AfterTheFall();
+        var watch = AfterTheFall(heFell);
         Assert.Equal(0, watch.Next(Other(2_600, 0)).Marks);
         Assert.Equal(18, watch.Go(40, _ => [watch.Off(-1_400)]).FindIndex(d => d.Presses is not null));
 
         // It hits him.
-        watch = AfterTheFall();
+        watch = AfterTheFall(heFell);
         Assert.Equal((He, null), (watch.Next(new Told(HitBy: He), watch.Off(-500)).Marks, watch.PressedLast));
         Assert.Equal(Quick, watch.Next(watch.Off(-500)).Presses);
 
@@ -835,40 +860,40 @@ public class OpponentFightTests
         // It has him marked, or takes aim: so there is no warning.
         foreach (var (locks, aims) in new[] { (true, false), (false, true) })
         {
-            watch = AfterTheFall();
+            watch = AfterTheFall(heFell);
             Assert.Equal(He, watch.Next(watch.Off(-500) with { LocksHim = locks, TakesAimAtHim = aims }).Marks);
             Assert.Equal(Quick, watch.Next(watch.Off(-500) with { LocksHim = locks, TakesAimAtHim = aims }).Presses);
         }
 
         // It is quiet for that one alone, and that he hears it out there says nothing.
-        watch = AfterTheFall();
+        watch = AfterTheFall(heFell);
         Assert.Equal(0, watch.Next(Other(2_600, 0, Pace.Walk) with { IsSeen = false }).Marks);
         Assert.Equal(0, watch.Next(watch.Off(-500)).Marks);
         Assert.Equal(3, watch.Next(watch.Off(-500), watch.Off(-900) with { Id = 3 }).Marks);
+    }
 
-        // In a fight one of the two falls, five metres from the other, who stands there and is let be.
-        Fought AfterTheFall()
+    // In a fight one of the two falls, five metres from the other, and lies there for sixty turns. Then the other stands there so long and is let be.
+    private static Fought AfterTheFall(bool heFell, int waits = 10)
+    {
+        var watch = InAFight(@lock: 100);
+        watch.Go(5, _ => [watch.Off(-500)]);
+        if (heFell)
         {
-            var watch = InAFight(@lock: 100);
-            watch.Go(5, _ => [watch.Off(-500)]);
-            if (heFell)
-            {
-                watch.Self = watch.Self with { IsDown = true };
-                Assert.All(watch.Go(60, _ => [watch.Off(-500)]), d => Assert.Equal((OpponentGoes.Stands, 0, null), (d.Goes, d.Marks, d.Presses)));
-                watch.StandAt(default);
-                watch.Self = watch.Self with { IsDown = false };
-            }
-            else
-            {
-                var goes = watch.Go(60, _ => [watch.Off(-500) with { IsDown = true }]);
-                Assert.All(goes, d => Assert.Equal((0, null), (d.Marks, d.Presses)));
-                Assert.All(goes[..30], d => Assert.Equal((OpponentGoes.Stands, -9_000), (d.Goes, d.HeadingCentiDegrees)));
-            }
-
-            Assert.All(watch.Go(1_000, _ => [watch.Inward(500)]), d => Assert.Equal((0, null), (d.Marks, d.Presses)));
-            watch.StandAt(OnTheWay);
-            return watch;
+            watch.Self = watch.Self with { IsDown = true };
+            Assert.All(watch.Go(60, _ => [watch.Off(-500)]), d => Assert.Equal((OpponentGoes.Stands, 0, null), (d.Goes, d.Marks, d.Presses)));
+            watch.StandAt(default);
+            watch.Self = watch.Self with { IsDown = false };
         }
+        else
+        {
+            var goes = watch.Go(60, _ => [watch.Off(-500) with { IsDown = true }]);
+            Assert.All(goes, d => Assert.Equal((0, null), (d.Marks, d.Presses)));
+            Assert.All(goes[..30], d => Assert.Equal((OpponentGoes.Stands, -9_000), (d.Goes, d.HeadingCentiDegrees)));
+        }
+
+        Assert.All(watch.Go(waits, _ => [watch.Inward(500)]), d => Assert.Equal((0, null), (d.Marks, d.Presses)));
+        watch.StandAt(OnTheWay);
+        return watch;
     }
 
     // Whom he has only warned he has not fought.

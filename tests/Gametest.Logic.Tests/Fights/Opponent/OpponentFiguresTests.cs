@@ -22,6 +22,7 @@ public class OpponentFiguresTests
         HeavyEveryTurns = 1,
         LooksForTurns = 1,
         GivesUpTurns = 1,
+        QuietTurns = 1,
     };
 
     [Theory]
@@ -41,6 +42,7 @@ public class OpponentFiguresTests
     [InlineData(nameof(OpponentFigures.HeavyEveryTurns), 0, 36_000)]
     [InlineData(nameof(OpponentFigures.LooksForTurns), 1, 36_000)]
     [InlineData(nameof(OpponentFigures.GivesUpTurns), 1, 36_000)]
+    [InlineData(nameof(OpponentFigures.QuietTurns), 1, 36_000)]
     public void AFigureOutsideItsLimitsIsRefusedByItsName(string name, int least, int most)
     {
         Assert.Equal(least, Said(least));
@@ -65,7 +67,8 @@ public class OpponentFiguresTests
             nameof(OpponentFigures.StandsBeforeAimTurns) => (Any with { StandsBeforeAimTurns = value }).StandsBeforeAimTurns,
             nameof(OpponentFigures.HeavyEveryTurns) => (Any with { HeavyEveryTurns = value }).HeavyEveryTurns,
             nameof(OpponentFigures.LooksForTurns) => (Any with { LooksForTurns = value }).LooksForTurns,
-            _ => (Any with { GivesUpTurns = value }).GivesUpTurns,
+            nameof(OpponentFigures.GivesUpTurns) => (Any with { GivesUpTurns = value }).GivesUpTurns,
+            _ => (Any with { QuietTurns = value }).QuietTurns,
         };
     }
 }

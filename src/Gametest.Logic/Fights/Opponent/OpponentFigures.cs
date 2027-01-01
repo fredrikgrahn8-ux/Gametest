@@ -59,4 +59,7 @@ public sealed record OpponentFigures
 
     /// <summary>How long he has not seen the one he fights when he gives up, in turns, 1 to 36 000.</summary>
     public required int GivesUpTurns { get; init => field = Within(value, 1, MostTurns); }
+
+    /// <summary>How long after one of the two has fallen he lets the other be, when nothing has ended it sooner, in turns, 1 to 36 000.</summary>
+    public required int QuietTurns { get; init => field = Within(value, 1, MostTurns); }
 }

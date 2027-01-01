@@ -94,6 +94,7 @@ public static class FightFile
             HeavyEveryTurns = Turns(first.HeavyEverySeconds, $"{First}.heavyEverySeconds"),
             LooksForTurns = Turns(first.LooksForSeconds, $"{First}.looksForSeconds"),
             GivesUpTurns = Turns(first.GivesUpSeconds, $"{First}.givesUpSeconds"),
+            QuietTurns = Turns(first.QuietSeconds, $"{First}.quietSeconds"),
         };
     }
 
@@ -183,5 +184,5 @@ public static class FightFile
 
     private sealed record SaidGrade(
         decimal SeesLateSeconds, decimal WarnsSeconds, decimal WarnsAtLeastSeconds, decimal WarnsUntilMetres, decimal WaitsSeconds,
-        decimal StandsBeforeAimSeconds, decimal HeavyEverySeconds, decimal LooksForSeconds, decimal GivesUpSeconds);
+        decimal StandsBeforeAimSeconds, decimal HeavyEverySeconds, decimal LooksForSeconds, decimal GivesUpSeconds, decimal QuietSeconds);
 }

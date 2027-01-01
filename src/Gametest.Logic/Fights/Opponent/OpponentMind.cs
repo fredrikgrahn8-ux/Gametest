@@ -43,7 +43,7 @@ public static class OpponentMind
         {
             Spot = now.Memory.Spot,
             HeavyIn = OpponentFight.HeavyIn(now),
-            Quiet = now.Memory.Fight is { } fight ? [.. now.Memory.Quiet, fight.Id] : now.Memory.Quiet,
+            Quiet = now.Memory.Fight is { } fight ? [.. now.Memory.Quiet, new(fight.Id, now.Turn)] : now.Memory.Quiet,
         })
         : null;
 
@@ -72,8 +72,8 @@ public static class OpponentMind
         ? null
         : BeginsToLook(now with { Memory = now.Memory with { Marks = 0 } }, now.Memory.Marks, now.Memory.TowardsCentiDegrees);
 
-    // Row 4. Of two as near, the one with the lower number. Not one whom he has fought to the end, until that one has been outside (row 15). While an
-    // aim of the fight before lasts it waits, and he goes on looking at the one he let go of.
+    // Row 4. Of two as near, the one with the lower number. Not one whom he has fought to the end, while it is quiet between them (row 15). While
+    // an aim of the fight before lasts it waits, and he goes on looking at the one he let go of.
     private static (OpponentDoes, OpponentMemory)? MarksOneInside(OpponentMoment now)
     {
         if (OpponentFight.HoldsAnOldAim(now, fight: null))
@@ -85,7 +85,7 @@ public static class OpponentMind
         for (var i = 0; i < now.Others.Length; i++)
         {
             ref readonly var other = ref now.Others[i];
-            if (!now.Of[i].IsInView || other.IsDown || now.Memory.Quiet.Contains(other.Id))
+            if (!now.Of[i].IsInView || other.IsDown || now.Memory.IsQuietFor(other.Id))
             {
                 continue;
             }

@@ -210,7 +210,7 @@ public sealed partial class Cell
     {
         if (before.Fight is { } over && over.Id != now.Fight?.Id)
         {
-            watchSaid.Add(new(now.Quiet.Contains(over.Id) ? WatchDid.Quiet : WatchDid.GivesUp, over.Id));
+            watchSaid.Add(new(now.IsQuietFor(over.Id) ? WatchDid.Quiet : WatchDid.GivesUp, over.Id));
         }
 
         if (now.Fight is not { } fight)

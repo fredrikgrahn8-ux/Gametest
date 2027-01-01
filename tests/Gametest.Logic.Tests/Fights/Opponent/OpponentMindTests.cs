@@ -33,6 +33,7 @@ public class OpponentMindTests
         HeavyEveryTurns = 120,
         LooksForTurns = 15,
         GivesUpTurns = 100,
+        QuietTurns = 90,
     };
 
     private static readonly OpponentFigures AllRound = Ours with { SeesDegrees = 360 };

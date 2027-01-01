@@ -461,8 +461,7 @@ public partial class CellWatchTests
         Assert.Contains(watch.Said, s => s.Did == WatchDid.AtPost);
     }
 
-    // One he has felled stands up at the start, and one who has felled him goes on standing where he is: he raises the weapon at neither, until that one
-    // has been outside and comes in again.
+    // One he has felled stands up at the start and waits there, outside, for as long as it likes. He raises the weapon when it comes in again.
     [Fact]
     public void AfterAFallItIsQuiet()
     {
@@ -495,19 +494,86 @@ public partial class CellWatchTests
         }
     }
 
+    // One he has felled in the south runs straight back in from the west, behind him, and stands five metres from him. He has not seen it outside, and it
+    // does nothing: when the quiet is over he warns it as at first. The quiet is as long here as it takes to run all the way to him, and some seconds more.
     [Fact]
-    public void AfterHisOwnFallItIsQuiet()
+    public void WhoComesBackUnseenIsWarnedWhenTheQuietIsOver()
+    {
+        const int Quiet = 240;
+        var watch = new Steered(AsPlanned with { Opponent = AsPlanned.Opponent! with { QuietTurns = Quiet } });
+        var (fell, at) = (0u, FromTheMiddle(-200, -4_200));
+        watch.Joins(1, turn =>
+        {
+            // It goes in when he comes by, and stays till it falls.
+            at = fell == 0 ? RoundWalk.Nearest(TheCar.Watch, watch.Him.XCm, watch.Him.ZCm).Leg == 5 ? Towards(at, FromTheMiddle(-200, -2_700), keepsCm: 0) : at
+                : turn <= fell + UpAfter ? AtTheStart
+                : Towards(at, watch.Him, keepsCm: 500);
+            return at;
+        });
+        while (fell == 0)
+        {
+            watch.Run(1);
+            fell = watch.Cell.FighterOf(1)?.IsDown == true ? watch.Turn : 0;
+            Assert.True(watch.Turn < Start + 2_000, "Nobody falls.");
+        }
+
+        var said = watch.Said.Count;
+        watch.Run(Quiet - 1, () => Assert.Null(HimIn(watch.Cell).Marked));
+        Assert.Contains(watch.Said[said..], s => s is { Did: WatchDid.Quiet, Whom: 1 });
+        Assert.InRange(Cell.DistanceCm(watch.Him, at), 450, 550);
+        WarnsAsAtFirst(watch);
+
+        static State Towards(State stood, State to, int keepsCm)
+        {
+            var (dx, dz) = ((double)to.XCm - stood.XCm, (double)to.ZCm - stood.ZCm);
+            var away = Math.Sqrt((dx * dx) + (dz * dz));
+            var cm = Math.Clamp(away - keepsCm, 0, 50);
+            return away == 0 ? stood : stood with { XCm = stood.XCm + (int)(dx * cm / away), ZCm = stood.ZCm + (int)(dz * cm / away) };
+        }
+    }
+
+    // One who has felled him goes on standing where it is, inside.
+    [Fact]
+    public void AfterHisOwnFallItIsQuietForAWhileAndThenHeWarns()
     {
         var watch = new Steered(AsPlanned);
-        var (place, fights) = (FromTheMiddle(2_250, 100), true);
+        watch.Joins(1, _ => FromTheMiddle(2_250, 100));
+        var said = FellsHim(watch);
+        var fell = watch.Turn;
+        watch.Run(AsPlanned.Opponent!.QuietTurns, () => Assert.Null(HimIn(watch.Cell).Marked));
+        Assert.Equal([(fell + 1, WatchDid.Lowers, 1), (fell + 1, WatchDid.Quiet, 1)], watch.Said[said..].Take(2));
+        Assert.Contains(watch.Said[said..], s => s is { Did: WatchDid.Looks, Whom: 1 });
+        WarnsAsAtFirst(watch);
+    }
+
+    // Out to some 38 m from the middle, in the east where he sees it, and in again: then he does not wait for the rest of the quiet.
+    [Fact]
+    public void AfterHisOwnFallHeWarnsSoonerWhoHasBeenOutside()
+    {
+        var watch = new Steered(AsPlanned);
+        var place = FromTheMiddle(2_250, 100);
         watch.Joins(1, _ => place);
+        FellsHim(watch);
+        var fell = watch.Turn;
+        watch.Run((int)UpAfter + 1);
+        for (var i = 0; i < 56; i++)
+        {
+            place = place with { XCm = place.XCm + (i < 31 ? 50 : i < 46 ? 0 : -50) };
+            watch.Run(1);
+        }
+
+        watch.Run(13);
+        Assert.Equal(1, watch.Raised);
+        Assert.True(watch.Turn < fell + AsPlanned.Opponent!.QuietTurns);
+    }
+
+    // Player 1 marks him and fires till he falls. Gives how much had been said by then.
+    private static int FellsHim(Steered watch)
+    {
         watch.Acts = () =>
         {
-            if (fights)
-            {
-                watch.Cell.Mark(1, watch.Turn, Watch.Id);
-                watch.Cell.Press(1, Burst, 1, watch.Turn);
-            }
+            watch.Cell.Mark(1, watch.Turn, Watch.Id);
+            watch.Cell.Press(1, Burst, 1, watch.Turn);
         };
         do
         {
@@ -516,21 +582,20 @@ public partial class CellWatchTests
         }
         while (!HimIn(watch.Cell).IsDown);
 
-        var fell = watch.Turn;
-        (fights, var said) = (false, watch.Said.Count);
-        watch.Run(400, () => Assert.Null(HimIn(watch.Cell).Marked));
-        Assert.Equal([(fell + 1, WatchDid.Lowers, 1), (fell + 1, WatchDid.Quiet, 1)], watch.Said[said..].Take(2));
-        Assert.Contains(watch.Said[said..], s => s is { Did: WatchDid.Looks, Whom: 1 });
+        watch.Acts = null;
+        return watch.Said.Count;
+    }
 
-        // Out to 40 m from the middle, in the east where he sees them, and in again.
-        for (var i = 0; i < 120; i++)
-        {
-            place = place with { XCm = place.XCm + (i < 40 ? 50 : i < 80 ? 0 : -50) };
-            watch.Run(1);
-        }
-
-        watch.Run(20);
-        Assert.Equal(1, watch.Raised);
+    // In the next turn he raises the weapon, and he fires nothing before the shortest warning is over.
+    private static void WarnsAsAtFirst(Steered watch)
+    {
+        var shots = watch.Presses.Count;
+        watch.Run(1);
+        Assert.Equal((watch.Turn, WatchDid.Raises, 1), watch.Said.Last());
+        watch.Run(AsPlanned.Opponent!.WarnsAtLeastTurns, () => Assert.Equal(shots, watch.Presses.Count));
+        watch.Run(AsPlanned.Opponent.WarnsTurns);
+        Assert.Contains(watch.Said, s => s.Did == WatchDid.Fights && s.Turn > watch.Turn - AsPlanned.Opponent.WarnsTurns);
+        Assert.True(watch.Presses.Count > shots);
     }
 
     // A fight of a minute and a half in a cell, and what was told him in each turn is written down. New eyes and a new mind, with no cell at all, are

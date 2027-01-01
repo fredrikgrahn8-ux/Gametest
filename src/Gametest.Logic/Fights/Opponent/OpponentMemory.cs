@@ -58,15 +58,35 @@ public sealed record OpponentMemory
     public uint ActsFrom { get; init; }
 
     /// <summary>
-    /// Those whom he has fought until one of the two fell, and whom he has not seen outside since. He does not raise the weapon at one of
-    /// them, unless that one marks or hits him.
+    /// Those whom he has fought until one of the two fell. He does not raise the weapon at one of them until he has seen that one outside, it
+    /// marks or hits him, or the quiet has lasted its time (<see cref="OpponentFigures.QuietTurns"/>).
     /// </summary>
-    public IReadOnlyList<int> Quiet { get; init; } = [];
+    public IReadOnlyList<OpponentQuiet> Quiet { get; init; } = [];
+
+    /// <summary>Whether it is quiet between him and somebody, since one of the two fell.</summary>
+    /// <param name="id">The other's number.</param>
+    public bool IsQuietFor(int id)
+    {
+        foreach (var quiet in Quiet)
+        {
+            if (quiet.Id == id)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>The memory of one who has just been born, or has got up: he has noticed nobody, and a post he is at he has just come to.</summary>
     /// <param name="turn">The turn.</param>
     public static OpponentMemory Begins(uint turn) => new() { AtPostSince = turn, AskedIn = turn };
 }
+
+/// <summary>Somebody whom the opponent lets be, for one of the two fell.</summary>
+/// <param name="Id">The other's number.</param>
+/// <param name="FellIn">The turn of the fall, as far as he knows.</param>
+public readonly record struct OpponentQuiet(int Id, uint FellIn);
 
 /// <summary>
 /// What the opponent remembers of one whom he has noticed. It is forgotten when he has not noticed that one for as long as he looks again

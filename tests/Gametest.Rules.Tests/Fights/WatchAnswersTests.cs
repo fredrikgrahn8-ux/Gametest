@@ -43,14 +43,15 @@ public class WatchAnswersTests
         HeavyEveryTurns = 160,
         LooksForTurns = 30,
         GivesUpTurns = 140,
+        QuietTurns = 140,
     };
 
     // His eyes and his mind alone, told of others who come and go, are heard behind something, lock him, take aim, fire, fall and stand up. An hour
     // of it is 36 000 turns. What he does has come about in each: else the number says less than it seems to.
     [Theory]
-    [InlineData(1, 36_000, "37CC5AF4729869E8")]
-    [InlineData(2, 36_000, "E7ACC79D3F922F65")]
-    [InlineData(20, 36_000, "602FA7043D015C91")]
+    [InlineData(1, 36_000, "D05C707B9A7743EA")]
+    [InlineData(2, 36_000, "FCA9929E7BE0C8C6")]
+    [InlineData(20, 36_000, "24DE4E32B02C0FA2")]
     [InlineData(100, 6_000, "4988D017EC99A238")]
     public void HeAnswersAsBefore(int others, int turns, string answers)
     {
@@ -62,7 +63,7 @@ public class WatchAnswersTests
     // And in a cell, where he comes round to a post only while few are there: where he goes, what he marks, presses and is told, what he is answered, and what the others are told of shots.
     [Theory]
     [InlineData(1, 9_000, "F0EDEB1FB3B405B9")]
-    [InlineData(2, 9_000, "8FC5B900244F8CD1")]
+    [InlineData(2, 9_000, "5D082A0A84F600D0")]
     [InlineData(20, 3_000, "F412ED7F33606ADF")]
     public void InACellHeDoesAsBefore(int players, int turns, string deeds)
     {

@@ -51,7 +51,7 @@ public static class OpponentFight
     public const int TurnsBackAfterTurns = 20;
 
     // What comes into the memory of a turn before any row is asked: what became of his last press, how long he has warned, and who has been
-    // outside, or has begun again, since one of the two fell.
+    // outside, has begun again, or has been let be for long enough, since one of the two fell.
     internal static OpponentMoment Remembering(OpponentMoment now)
     {
         return now with
@@ -61,7 +61,7 @@ public static class OpponentFight
                 AskedIn = now.Turn,
                 HeavyIn = HeavyIn(now),
                 ActsFrom = now.Self.AimsUntil != 0 && now.Turn > now.Self.AimsUntil ? now.Self.ActsFrom + (now.Turn - now.Self.AimsUntil) : now.Memory.ActsFrom,
-                Quiet = now.Memory.Quiet.Any(id => !IsStillQuiet(now, id)) ? [.. now.Memory.Quiet.Where(id => IsStillQuiet(now, id))] : now.Memory.Quiet,
+                Quiet = now.Memory.Quiet.Any(quiet => !IsStillQuiet(now, quiet)) ? [.. now.Memory.Quiet.Where(quiet => IsStillQuiet(now, quiet))] : now.Memory.Quiet,
             },
         };
     }
@@ -87,10 +87,11 @@ public static class OpponentFight
         return LetsGo(turn) ?? StandsThroughHisAim(turn) ?? GoesToFind(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
     }
 
-    private static bool IsStillQuiet(OpponentMoment now, int id)
+    private static bool IsStillQuiet(OpponentMoment now, OpponentQuiet quiet)
     {
-        var other = now.Find(id);
-        return id != now.Sees.HitBy && !Threatens(other) && !(now.IsInView(other) && !now.IsInside(other));
+        var other = now.Find(quiet.Id);
+        return !now.IsPast(quiet.FellIn, now.Figures.QuietTurns)
+            && quiet.Id != now.Sees.HitBy && !Threatens(other) && !(now.IsInView(other) && !now.IsInside(other));
     }
 
     private static bool Threatens(OpponentOther other) => other.LocksHim || other.TakesAimAtHim;
@@ -190,7 +191,7 @@ public static class OpponentFight
         return fight.AwaySince is { } since && now.IsPast(since, LeavesTurns) && !now.IsWithin(other, LeavesBeyondCm) ? (other.XCm, other.ZCm, 0) : null;
     }
 
-    // Rows 9 and 15.
+    // Rows 9 and 15. What he sees is as old as he is late, and so is the fall.
     private static (OpponentDoes, OpponentMemory)? LetsGo(Turned turn)
     {
         var (now, fight, other, isSeen) = turn;
@@ -202,7 +203,7 @@ public static class OpponentFight
             return null;
         }
 
-        var memory = now.Memory with { Marks = 0, Fight = null, Quiet = hasFallen ? [.. now.Memory.Quiet, fight.Id] : now.Memory.Quiet };
+        var memory = now.Memory with { Marks = 0, Fight = null, Quiet = hasFallen ? [.. now.Memory.Quiet, new(fight.Id, now.Turn - (uint)now.Figures.SeesLateTurns)] : now.Memory.Quiet };
         return OpponentMind.BeginsToLook(now with { Memory = memory }, fight.Id, memory.TowardsCentiDegrees);
     }
 

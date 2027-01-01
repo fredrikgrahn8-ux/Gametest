@@ -36,6 +36,7 @@ public partial class CellWatchTests
             HeavyEveryTurns = 160,
             LooksForTurns = 30,
             GivesUpTurns = 140,
+            QuietTurns = 140,
         },
     };
 
