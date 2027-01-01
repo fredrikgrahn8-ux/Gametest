@@ -112,18 +112,24 @@ public static class RoundWalk
     public static bool GoesBack(WatchRound round, RoundSpot from, RoundSpot to)
     {
         ArgumentNullException.ThrowIfNull(round);
-        var whole = FromTheStart(round.Corners.Count);
-        var forward = (FromTheStart(to.Leg) + to.CmAlong - FromTheStart(from.Leg) - from.CmAlong + whole) % whole;
-        return whole - forward < forward;
+        var forward = AheadCm(round, from, to);
+        return WholeCm(round) - forward < forward;
+    }
 
-        int FromTheStart(int legs) => Enumerable.Range(0, legs).Sum(leg => LengthCm(round, leg));
+    // How far it is from one place on the round to another, the way that it is walked.
+    internal static int AheadCm(WatchRound round, RoundSpot from, RoundSpot to)
+    {
+        var whole = WholeCm(round);
+        return (FromTheStart(round, to.Leg) + to.CmAlong - FromTheStart(round, from.Leg) - from.CmAlong + whole) % whole;
     }
 
     // How long the whole round is.
-    internal static int WholeCm(WatchRound round)
+    internal static int WholeCm(WatchRound round) => FromTheStart(round, round.Corners.Count);
+
+    private static int FromTheStart(WatchRound round, int legs)
     {
         var cm = 0;
-        for (var leg = 0; leg < round.Corners.Count; leg++)
+        for (var leg = 0; leg < legs; leg++)
         {
             cm += LengthCm(round, leg);
         }
@@ -136,7 +142,7 @@ public static class RoundWalk
     private static ((int XCm, int ZCm) From, (int XCm, int ZCm) To) Ends(WatchRound round, int leg) =>
         (round.Corners[leg], round.Corners[Next(round, leg)]);
 
-    internal static int LengthCm(WatchRound round, int leg)
+    private static int LengthCm(WatchRound round, int leg)
     {
         var (from, to) = Ends(round, leg);
         long dx = to.XCm - from.XCm;

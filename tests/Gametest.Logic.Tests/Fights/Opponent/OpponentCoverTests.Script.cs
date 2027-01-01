@@ -34,7 +34,7 @@ public partial class OpponentCoverTests
     {
         var often = Ours with { Cover = Ours.Cover! with { HurtPercent = 1, BeyondCm = 0, WithinCm = 1_500, RestsTurns = 10, SitsTurns = 30 } };
         var (towards, comesHome, along) = (0, 0, 0);
-        var (stoodAt, drivenOut, cameRound, isComing) = (new HashSet<(string, uint)>(), new HashSet<uint>(), 0, false);
+        var (stoodAt, drivenOut, cameRound, isComing, keeps) = (new HashSet<(string, uint)>(), new HashSet<uint>(), 0, false, false);
         for (var seed = 1UL; seed <= 9; seed++)
         {
             var (_, did) = Scripted(10_000, Covers, often, Each, seed, theyStay);
@@ -50,8 +50,9 @@ public partial class OpponentCoverTests
         {
             _ = memory.Cover is { Spot.Name: var name, ThereSince: { } there } && stoodAt.Add((name, there));
             _ = memory.Cover.DrivenOutIn is { } driven && drivenOut.Add(driven);
-            cameRound += memory.Cover.ComesTo is not null && !isComing ? 1 : 0;
-            isComing = memory.Cover.ComesTo is not null;
+            // At a run, or a few steps with the weapon up.
+            cameRound += (memory.Cover.ComesTo is not null && !isComing) || (memory.Cover.Keeps is not null && !keeps && !isComing) ? 1 : 0;
+            (isComing, keeps) = (memory.Cover.ComesTo is not null, memory.Cover.Keeps is not null);
             var isOff = CmFromTheRound(was) > 5;
             if (does.Goes == OpponentGoes.Stands)
             {

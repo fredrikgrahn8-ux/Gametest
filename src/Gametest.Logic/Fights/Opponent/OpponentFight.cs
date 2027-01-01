@@ -293,16 +293,22 @@ public static class OpponentFight
         return FiresTheQuick(turn, Goes(turn, OpponentGoes.Strolls, now.Memory.TowardsCentiDegrees));
     }
 
-    // To and fro on a leg, or on the part of it that he keeps to.
+    // To and fro on a leg, or on the stretch of the round that he keeps to; from elsewhere he goes to the nearer end of that.
     internal static Turned OnHisLeg(Turned turn)
     {
-        var (fight, round, spot, keeps) = (turn.Fight, turn.Now.Round, turn.Now.Memory.Spot, turn.Now.Memory.Cover.Keeps);
+        var (fight, round, spot) = (turn.Fight, turn.Now.Round, turn.Now.Memory.Spot);
+        if (turn.Now.Memory.Cover.Keeps is { } keeps)
+        {
+            var ahead = RoundWalk.AheadCm(round, keeps.From, spot);
+            var isPast = ahead >= keeps.Cm && ahead - keeps.Cm <= RoundWalk.WholeCm(round) - ahead;
+            var back = isPast || (fight.Back && ahead > 0 && ahead < keeps.Cm);
+            return turn with { Fight = fight with { Leg = LegFrom(round, spot, back), Back = back, Searches = false } };
+        }
 
         // A step may end a little past a corner: that is the end of the leg too. Anywhere else he has been put, and takes the leg he is on.
         var leg = fight.Leg ?? LegFrom(round, spot, fight.Back);
-        var part = keeps is { } kept && kept.Leg == leg && spot.Leg == leg ? kept : default((int Leg, int FromCm, int ToCm)?);
-        var isAtTheEnd = spot.Leg == Beside(round, leg, 1) || spot.CmAlong >= part?.ToCm;
-        var isAtTheStart = spot == new RoundSpot(leg, 0) || spot.Leg == Beside(round, leg, -1) || spot.CmAlong <= part?.FromCm;
+        var isAtTheEnd = spot.Leg == Beside(round, leg, 1);
+        var isAtTheStart = spot == new RoundSpot(leg, 0) || spot.Leg == Beside(round, leg, -1);
         return turn with { Fight = fight with { Leg = isAtTheEnd || isAtTheStart ? leg : spot.Leg, Back = isAtTheEnd || (fight.Back && !isAtTheStart), Searches = false } };
     }
 
@@ -335,7 +341,7 @@ public static class OpponentFight
     // The leg that he goes along from a place: from a corner it is the one before it when he goes back.
     internal static int LegFrom(WatchRound round, RoundSpot spot, bool back) => back && spot.CmAlong == 0 ? Beside(round, spot.Leg, -1) : spot.Leg;
 
-    internal static int Beside(WatchRound round, int leg, int by) => (leg + by + round.Corners.Count) % round.Corners.Count;
+    private static int Beside(WatchRound round, int leg, int by) => (leg + by + round.Corners.Count) % round.Corners.Count;
 
     internal static int AlongTheRound(WatchRound round, int leg, bool back)
     {

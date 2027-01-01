@@ -144,8 +144,11 @@ public sealed record OpponentCovering
     /// <summary>Which way round he comes there.</summary>
     public bool ComesBack { get; init; }
 
-    /// <summary>The part of a leg that he goes to and fro on when he has come round, from which the other stands in the open; null for the whole leg.</summary>
-    public (int Leg, int FromCm, int ToCm)? Keeps { get; init; }
+    /// <summary>
+    /// The stretch of the round that he goes to and fro on when he has come round, from which the other stands in the open: where it begins, and how long it
+    /// is. It may go over a corner. Null when he goes to and fro on a leg.
+    /// </summary>
+    public (RoundSpot From, int Cm)? Keeps { get; init; }
 }
 
 /// <summary>Somebody whom the opponent lets be, for one of the two fell.</summary>
