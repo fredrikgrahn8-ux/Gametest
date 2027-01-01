@@ -143,6 +143,8 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
     {
         var watch = Coming(new(0, 300), AtTheShoe);
         var way = watch.Until(() => !IsComing(watch), () => Hit(30), () => [AtTheShoe]);
+        Assert.InRange(way.Count, 30, 60);
+        Assert.Equal(Covered.Open, FromHim(watch, AtTheShoe));
         Assert.All(way.SkipLast(1), d => Assert.Equal((0, null, null), (d.Marks, d.Presses, d.To)));
         Assert.InRange(way.Count(d => d.Goes == OpponentGoes.Jogs), way.Count - 4, way.Count - 1);
         Assert.Null(watch.Memory.Cover.LeftIn);
@@ -169,6 +171,24 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
         // And when he has come there he does not turn back for it, though he does not see it until he has turned round.
         watch.Until(() => !IsComing(watch), AtTheShoe);
         Assert.All(watch.Go(20, AtTheShoe), d => Assert.Equal((OpponentGoes.Strolls, false), (d.Goes, watch.Memory.Fight!.Searches)));
+    }
+
+    // He comes to where it is open for too short a way to keep to, and has it outside his narrow eyes as he gets there: he goes on the way that he came.
+    [Fact]
+    public void WhenHeHasComeRoundHeDoesNotTurnBack()
+    {
+        var it = Other(100, 218);
+        var watch = Coming(new(5, 300), it, Comes with { SeesDegrees = 60 });
+        Assert.False(watch.Memory.Cover.ComesBack);
+        OpponentDoes does = default;
+        var isInView = true;
+        while (IsComing(watch))
+        {
+            isInView = Math.Abs(Turned(watch.WayTo(it) - watch.Self.HeadingCentiDegrees)) <= 3_000;
+            does = watch.Next(it);
+        }
+
+        Assert.Equal((false, null, OpponentGoes.Strolls, false), (isInView, watch.Memory.Cover.Keeps, does.Goes, does.Back));
     }
 
     // With his back turned he is told that it is there and not where: he goes by the place where he last had it in view.
@@ -256,13 +276,14 @@ public class OpponentComesRoundTests(ITestOutputHelper output)
         Assert.Null(watch.Memory.Cover.ComesTo);
     }
 
-    // With eyes all round: what is behind his back he would not see.
+    // To where he does not have it in the open either. With eyes all round: what is behind his back he would not see.
     [Fact]
     public void HeBreaksItOffWhenOneLeaves()
     {
         var watch = Coming(new(0, 850), AtTheShoe, Comes with { SeesDegrees = 360 });
         Assert.All(watch.Go(3, AtTheShoe), d => Assert.Equal(0, d.Marks));
-        var it = Other(-120, -300);
+        var it = Other(480, 930);
+        Assert.NotEqual(Covered.Open, FromHim(watch, it));
         var does = watch.Next(it);
         Assert.Equal((OpponentGoes.Strolls, He, false), (does.Goes, does.Marks, IsComing(watch)));
         Assert.Equal(watch.Turn - 1, watch.Memory.Cover.Sits!.Value.Since);
