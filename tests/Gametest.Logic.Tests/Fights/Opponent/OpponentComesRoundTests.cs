@@ -1,0 +1,485 @@
+using Gametest.Logic.Fights;
+using Gametest.Logic.Fights.Opponent;
+using Gametest.Logic.Places;
+using Xunit.Abstractions;
+using static Gametest.Logic.Tests.Fights.Opponent.OpponentCoverTests;
+
+namespace Gametest.Logic.Tests.Fights.Opponent;
+
+/// <summary>
+/// The one who keeps watch when somebody stays in one place behind something: he comes round, to where that one stands in the open. On the car's own
+/// round and at its own things, by the figures of <see cref="OpponentCoverTests"/> and with a hundred turns for the staying. Where the other is he has
+/// from what he saw last.
+/// </summary>
+public class OpponentComesRoundTests(ITestOutputHelper output)
+{
+    private const int Sits = 100;
+    private const int EachTurns = 10;
+
+    private static readonly OpponentFigures Comes = Ours with { Cover = Ours.Cover! with { SitsTurns = Sits } };
+
+    // At the west side of the brake shoe, which is between it and the whole first leg.
+    private static readonly OpponentOther AtTheShoe = Other(-120, 0);
+
+    [Fact]
+    public void WhoSitsForLongIsComeRound()
+    {
+        var watch = InAFight(new(0, 300), AtTheShoe, Comes);
+        var since = watch.Memory.Cover.Sits!.Value.Since;
+        Assert.Equal(Start, since);
+        var before = watch.Until(() => IsComing(watch), AtTheShoe);
+        Assert.InRange(watch.Turn - 1, since + Sits, since + Sits + (3 * EachTurns));
+        Assert.All(before.SkipLast(1), d => Assert.Equal((OpponentGoes.Strolls, He), (d.Goes, d.Marks)));
+        Assert.Contains(FromHim(watch, AtTheShoe), new[] { Covered.Thin, Covered.Solid });
+
+        // It is over in the turn in which he has it in the open from where he is, and not before.
+        var back = before[^1].Back;
+        List<OpponentDoes> way = [before[^1]];
+        while (IsComing(watch))
+        {
+            var isOpen = FromHim(watch, AtTheShoe) == Covered.Open;
+            way.Add(watch.Next(AtTheShoe));
+            Assert.Equal((way.Count, !isOpen), (way.Count, IsComing(watch)));
+        }
+
+        // He walks for the turn in which he turns; the last one is the first after it.
+        Assert.All(way.SkipLast(1), d => Assert.Equal((back, 0, null, null), (d.Back, d.Marks, d.Presses, d.To)));
+        Assert.InRange(way.Count(d => d.Goes == OpponentGoes.Jogs), way.Count - 4, way.Count - 1);
+        Assert.Equal((OpponentGoes.Strolls, He), (way[^1].Goes, way[^1].Marks));
+    }
+
+    // Each time that he has come it goes to the south side of the shoe or back, within the two metres, so he has it covered again. Or he loses sight of it
+    // for two seconds each time that he comes, and goes to look for it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HavingComeRoundHeDoesNotRunAgainAtOnce(bool isBrokenOff)
+    {
+        var watch = InAFight(new(0, 300), AtTheShoe, Comes);
+        var (began, ended) = (new List<uint>(), new List<uint>());
+        for (var i = 0; i < 3_000; i++)
+        {
+            var was = IsComing(watch);
+            watch.Next(isBrokenOff ? AtTheShoe with { IsSeen = began.Count == 0 || watch.Turn > began[^1] + 20 } : ended.Count % 2 == 0 ? AtTheShoe : Other(-70, -185));
+            began.AddRange(!was && IsComing(watch) ? [watch.Turn - 1] : []);
+            ended.AddRange(was && !IsComing(watch) ? [watch.Turn - 1] : []);
+        }
+
+        Assert.True(began.Count >= 2, $"{began.Count}");
+        Assert.All(began.Skip(1).Zip(ended), b => Assert.True(b.First >= b.Second + Sits, $"{b}"));
+    }
+
+    [Fact]
+    public void HavingComeRoundHeKeepsToWhereItIsOpen()
+    {
+        var watch = InAFight(new(0, 850), AtTheShoe, Comes);
+        ComesRound(watch, AtTheShoe);
+        var (went, turned) = (new List<RoundSpot>(), 0);
+        for (var i = 0; i < 1_000; i++)
+        {
+            Assert.Equal((i, Covered.Open), (i, FromHim(watch, AtTheShoe)));
+            var back = watch.Memory.Fight!.Back;
+            var does = watch.Next(AtTheShoe);
+            Assert.Equal((i, OpponentGoes.Strolls, He), (i, does.Goes, does.Marks));
+            turned += back != does.Back ? 1 : 0;
+            went.Add(watch.Memory.Spot);
+        }
+
+        // The end of the leg is where the next one begins.
+        Assert.All(went, s => Assert.True(s.Leg == 1 || s == new RoundSpot(2, 0) || (s.Leg == 2 && s.CmAlong < 20), $"{s}"));
+        var nearest = went.Where(s => s.Leg == 1).Min(s => s.CmAlong);
+        Assert.InRange(nearest, 700, 850);
+        Assert.InRange(turned, 20, 45);
+        Assert.Contains(went, s => s.Leg == 2);
+
+        // 199 cm from its place it has not left it, and 201 it has: then he takes the whole leg again.
+        Assert.NotNull(watch.Memory.Cover.Keeps);
+        watch.Next(Other(-319, 0));
+        Assert.NotNull(watch.Memory.Cover.Keeps);
+        watch.Next(Other(-321, 0));
+        Assert.Null(watch.Memory.Cover.Keeps);
+        went.Clear();
+        for (var i = 0; i < 99; i++)
+        {
+            watch.Next(Other(-321, 0));
+            went.Add(watch.Memory.Spot);
+        }
+
+        Assert.Contains(went, s => s.Leg == 1 && s.CmAlong < 300);
+    }
+
+    // He comes to where it is open in the last steps of a leg: too short to go to and fro on, so he takes the next leg in his way. Forwards and back.
+    [Theory]
+    [InlineData(-150, 187, 7, 1_200, 0)]
+    [InlineData(709, 1_139, 4, 600, 3)]
+    public void WhereItIsOpenForAStepHeGoesOnToTheNextLeg(int xCm, int zCm, int leg, int cmAlong, int keepsLeg)
+    {
+        var it = Other(xCm, zCm);
+        var watch = Coming(new(leg, cmAlong), it);
+        watch.Until(() => !IsComing(watch), it);
+        Assert.Equal((leg, keepsLeg), (watch.Memory.Spot.Leg, watch.Memory.Cover.Keeps?.Leg));
+        for (var i = 0; i < 300; i++)
+        {
+            Assert.Equal((i, Covered.Open), (i, FromHim(watch, it)));
+            watch.Next(it);
+        }
+
+        Assert.Equal(keepsLeg, watch.Memory.Fight!.Leg);
+    }
+
+    // Hurt when he has come round, he runs for a spot as before, and the part of the leg is forgotten.
+    [Fact]
+    public void WhenHeGoesForASpotHeKeepsToNoPart()
+    {
+        var watch = InAFight(new(0, 850), AtTheShoe, Comes);
+        ComesRound(watch, AtTheShoe);
+        Assert.NotNull(watch.Memory.Cover.Keeps);
+        watch.Until(() => watch.Memory.Cover.Spot is not null, () => Hit(20), () => [AtTheShoe]);
+        Assert.Null(watch.Memory.Cover.Keeps);
+    }
+
+    [Fact]
+    public void HisHurtDoesNotBreakItOff()
+    {
+        var watch = Coming(new(0, 300), AtTheShoe);
+        var way = watch.Until(() => !IsComing(watch), () => Hit(30), () => [AtTheShoe]);
+        Assert.All(way.SkipLast(1), d => Assert.Equal((0, null, null), (d.Marks, d.Presses, d.To)));
+        Assert.InRange(way.Count(d => d.Goes == OpponentGoes.Jogs), way.Count - 4, way.Count - 1);
+        Assert.Null(watch.Memory.Cover.LeftIn);
+    }
+
+    // From 500 cm along, the shoe is farther to his side than he sees when he faces along the leg; but he is told that somebody is seen there.
+    [Fact]
+    public void HisOwnBackDoesNotEndIt()
+    {
+        var watch = Coming(new(0, 500), AtTheShoe);
+        var back = watch.Memory.Cover.ComesBack;
+        Assert.False(back);
+        for (var i = 0; watch.Memory.Spot.Leg == 0; i++)
+        {
+            Assert.True(i < 40 && IsComing(watch), $"{i}");
+            var does = watch.Next(AtTheShoe);
+            Assert.Equal((i, false, 0, false), (i, does.Back, does.Marks, watch.Memory.Fight!.Searches));
+            if (i is > 1 and < 20)
+            {
+                Assert.True(Math.Abs(Turned(watch.WayTo(AtTheShoe) - watch.Self.HeadingCentiDegrees)) > 9_000);
+            }
+        }
+
+        // And when he has come there he does not turn back for it, though he does not see it until he has turned round.
+        watch.Until(() => !IsComing(watch), AtTheShoe);
+        Assert.All(watch.Go(20, AtTheShoe), d => Assert.Equal((OpponentGoes.Strolls, false), (d.Goes, watch.Memory.Fight!.Searches)));
+    }
+
+    // With his back turned he is told that it is there and not where: he goes by the place where he last had it in view.
+    [Fact]
+    public void WhatGoesOnBehindHisBackHeDoesNotGoBy()
+    {
+        var (one, two) = (Coming(new(0, 500), AtTheShoe), Coming(new(0, 500), AtTheShoe));
+        one.Go(2, AtTheShoe);
+        two.Go(2, AtTheShoe);
+        for (var i = 0; i < 18; i++)
+        {
+            var elsewhere = Other(-120 - (i * 50), 0, Pace.Walk);
+            Assert.Equal((i, one.Next(AtTheShoe)), (i, two.Next(elsewhere)));
+            Assert.Equal((AtTheShoe.XCm, AtTheShoe.ZCm), two.Memory.Fight!.SeenAt);
+        }
+    }
+
+    // When he does not see it at all for a while it is over, and he looks for it as for anybody.
+    [Fact]
+    public void WhoIsOutOfHisSightOnTheWayIsLookedFor()
+    {
+        var watch = Coming(new(0, 500), AtTheShoe);
+        var way = watch.Until(() => !IsComing(watch), AtTheShoe with { IsSeen = false });
+        Assert.Equal(Ours.LooksForTurns, way.Count);
+        Assert.True(watch.Memory.Fight!.Searches);
+        Assert.Equal(watch.Turn - 1, watch.Memory.Cover.Sits!.Value.Since);
+    }
+
+    [Theory]
+    [InlineData(0, 850, false, 16)]
+    [InlineData(7, 1_000, true, 22)]
+    public void HeTakesTheShorterWay(int leg, int cmAlong, bool back, int metres)
+    {
+        var watch = Coming(new(leg, cmAlong), AtTheShoe);
+        Assert.Equal(back, watch.Memory.Cover.ComesBack);
+        var (from, to) = (watch.Memory.Spot, watch.Memory.Cover.ComesTo!.Value);
+        Assert.Equal(Covered.Open, CoversIt(RoundWalk.At(Round, to), AtTheShoe));
+        var way = Enumerable.Range(1, 63).First(m => RoundWalk.Step(Round, from, m * 100, back, stopsAtPosts: false) == to);
+        Assert.InRange(way, metres - 1, metres + 1);
+        for (var m = 1; m < way; m++)
+        {
+            Assert.NotEqual(Covered.Open, On(m, goesBack: false));
+            Assert.NotEqual(Covered.Open, On(m, goesBack: true));
+        }
+
+        Covered On(int m, bool goesBack) =>
+            CoversIt(RoundWalk.At(Round, RoundWalk.Step(Round, from, m * 100, goesBack, stopsAtPosts: false)), AtTheShoe);
+    }
+
+    // Once it is chosen he keeps to it: the other goes within its two metres to where another place would be nearer.
+    [Fact]
+    public void WhereHeComesToIsChosenOnce()
+    {
+        var watch = Coming(new(0, 300), AtTheShoe);
+        var (to, back) = (watch.Memory.Cover.ComesTo, watch.Memory.Cover.ComesBack);
+        for (var i = 0; i < 100 && IsComing(watch); i++)
+        {
+            Assert.Equal((to, back), (watch.Memory.Cover.ComesTo, watch.Memory.Cover.ComesBack));
+            watch.Next(Other(-120, i % 2 == 0 ? 0 : 60));
+        }
+
+        Assert.False(IsComing(watch));
+    }
+
+    [Theory]
+    [InlineData(199, false)]
+    [InlineData(201, true)]
+    public void WhoMovesIsNotSitting(int cm, bool beginsAnew)
+    {
+        var watch = InAFight(new(0, 300), AtTheShoe, Comes);
+        watch.Until(() => watch.Now == Sits - 1, AtTheShoe);
+        var it = Other(-120, -cm);
+        watch.Next(it);
+        Assert.Equal(beginsAnew ? Start + Sits - 1 : Start, watch.Memory.Cover.Sits!.Value.Since);
+        watch.Until(() => IsComing(watch), AtTheShoe with { XCm = it.XCm + 60, ZCm = it.ZCm + 60 });
+        Assert.InRange(watch.Now - 1, beginsAnew ? (2 * Sits) - 1 : Sits, (beginsAnew ? (2 * Sits) - 1 : Sits) + (4 * EachTurns));
+    }
+
+    // In the middle of the yard south of the shoe, which covers it from nowhere on the first leg.
+    [Fact]
+    public void InTheOpenOneMayStand()
+    {
+        var watch = InAFight(new(0, 300), InTheYard, Comes);
+        Assert.All(watch.Go(1_000, InTheYard), d => Assert.Equal((OpponentGoes.Strolls, He), (d.Goes, d.Marks)));
+        Assert.Null(watch.Memory.Cover.ComesTo);
+    }
+
+    // With eyes all round: what is behind his back he would not see.
+    [Fact]
+    public void HeBreaksItOffWhenOneLeaves()
+    {
+        var watch = Coming(new(0, 850), AtTheShoe, Comes with { SeesDegrees = 360 });
+        Assert.All(watch.Go(3, AtTheShoe), d => Assert.Equal(0, d.Marks));
+        var it = Other(-120, -300);
+        var does = watch.Next(it);
+        Assert.Equal((OpponentGoes.Strolls, He, false), (does.Goes, does.Marks, IsComing(watch)));
+        Assert.Equal(watch.Turn - 1, watch.Memory.Cover.Sits!.Value.Since);
+        watch.Lock = 100;
+        Assert.Contains(watch.Go(30, it), d => d.Presses == Quick);
+        watch.Until(() => watch.Memory.Fight!.StopsSince is not null, it);
+    }
+
+    // Low walls of the test's own close round the other: it is covered from everywhere.
+    [Fact]
+    public void HeLooksForOneAtMostOnceASecond()
+    {
+        var (x, z) = (AtTheShoe.XCm, AtTheShoe.ZCm);
+        Solid[] walls =
+        [
+            new(new(x - 140, z - 140, x + 140, z - 100), 110, Cover.Solid), new(new(x - 140, z + 100, x + 140, z + 140), 110, Cover.Solid),
+            new(new(x - 140, z - 100, x - 100, z + 100), 110, Cover.Solid), new(new(x + 100, z - 100, x + 140, z + 100), 110, Cover.Solid),
+        ];
+        var asked = 0;
+        var watch = InAFight(new(0, 300), AtTheShoe, Comes, cover: new WatchCover(TheCar.Spots, walls, null, new(150, 75)) { Asked = () => asked++ });
+        var inTurn = new List<int>();
+        for (var i = 0; i < 1_000; i++)
+        {
+            asked = 0;
+            var does = watch.Next(AtTheShoe);
+            Assert.Equal((i, OpponentGoes.Strolls, He), (i, does.Goes, does.Marks));
+            inTurn.Add(asked);
+        }
+
+        // Each turn is asked twice by the helper: whoever asks the round anew for it is seen here too.
+        var looks = inTurn.Index().Where(t => t.Item > 2).ToList();
+        Assert.All(looks.Zip(looks.Skip(1)), t => Assert.True(t.Second.Index - t.First.Index >= EachTurns, $"{t}"));
+        Assert.InRange(looks.Count, 80, 91);
+        Assert.InRange(looks.Max(t => t.Item), 20, 30);
+
+        // And he has asked all of it, more than once.
+        Assert.True(looks.Sum(t => t.Item) > 126 * 5);
+    }
+
+    // It is behind the shoe for him at the crate too, and has been for long enough.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NotFromASpot(bool isDrivenOut)
+    {
+        var figures = Comes with { Cover = Comes.Cover! with { SitsTurns = 30 } };
+        var watch = At("E1", OnTheFirst, AtTheShoe, figures);
+        if (isDrivenOut)
+        {
+            watch.Until(() => watch.Memory.Cover.DrivenOutIn is not null, RoundIt);
+        }
+
+        while (watch.Memory.Cover.Leg is not null || watch.Memory.Cover.DrivenOutIn is not null)
+        {
+            watch.Next(AtTheShoe);
+            Assert.False(IsComing(watch) && watch.Memory.Cover.Leg is not null);
+        }
+
+        watch.Until(() => IsComing(watch), AtTheShoe);
+        Assert.InRange(watch.Memory.Fight!.Since, Start, Start);
+    }
+
+    [Fact]
+    public void SlowedHeWalks()
+    {
+        var watch = Coming(new(0, 850), AtTheShoe);
+        watch.Self = watch.Self with { OnlyWalks = true };
+        Assert.All(watch.Until(() => !IsComing(watch), AtTheShoe).SkipLast(1), d => Assert.Equal((OpponentGoes.Strolls, 0), (d.Goes, d.Marks)));
+    }
+
+    // He lets go of it, and the next fight begins with a count of its own.
+    [Fact]
+    public void TheCountEndsWithTheFight()
+    {
+        var watch = InAFight(new(0, 300), AtTheShoe, Comes);
+        watch.Go(80, AtTheShoe);
+        watch.Until(() => watch.Memory.Fight is null, AtTheShoe with { IsSeen = false });
+        Assert.Null(watch.Memory.Cover.Sits);
+        watch.StandAt(RoundWalk.At(Round, new(0, 300)));
+        watch.Next(Hit(0), AtTheShoe);
+        var since = watch.Turn - 1;
+        watch.Until(() => IsComing(watch), AtTheShoe);
+        Assert.InRange(watch.Turn - 1, since + Sits, uint.MaxValue);
+    }
+
+    // For one who has gone from him, far off, he holds his fire: that one he does not come round either, until it fires.
+    [Fact]
+    public void WhoHasLeftAndDoesNotFireIsLeftInPeace()
+    {
+        var it = Other(-900, -1_060);
+        var leaves = it with { GoesFromHim = true };
+        var watch = InAFight(new(0, 300), leaves, Comes);
+        watch.Go(40, leaves);
+        Assert.NotNull(watch.Memory.Fight!.HoldsFireAt);
+        watch.StandAt(RoundWalk.At(Round, new(0, 600)));
+        watch.IsHeld = true;
+        Assert.Contains(FromHim(watch, it), new[] { Covered.Thin, Covered.Solid });
+        Assert.All(watch.Go(200, it), d => Assert.Equal(He, d.Marks));
+        watch.Next(it with { HasFired = true });
+        watch.Until(() => IsComing(watch), it);
+        Assert.InRange(watch.Now, 240, 300);
+    }
+
+    // The turn in which he sets out, the one in which it is over and the one in which the count begins anew, each asked twice: Played asks those in which
+    // the mark is the same, and these are the others.
+    [Fact]
+    public void ATurnAskedTwiceIsAnsweredTheSame()
+    {
+        var figures = Comes;
+        var self = At(new(0, 300));
+        var memory = OpponentMemory.Begins(Start - 1) with { AskedIn = Start - 1, Marks = He, Fight = new(He, Start - 200) { SeenIn = Start - 1, SeenAt = (AtTheShoe.XCm, AtTheShoe.ZCm) } };
+        memory = memory with { Cover = memory.Cover with { Sits = (AtTheShoe.XCm, AtTheShoe.ZCm, Start - Sits) } };
+        var turn = Start;
+        for (var i = 0; i < 400; i++)
+        {
+            var sees = new OpponentSees(turn, self, IsHit: false, [AtTheShoe with { ZCm = AtTheShoe.ZCm + (i >= 300 ? 400 : 0) }]);
+            var (does, one) = OpponentMind.Next(sees, memory, Round, figures, Covers);
+            var (again, two) = OpponentMind.Next(sees, one, Round, figures, Covers);
+            Assert.Equal((i, does), (i, again));
+            Assert.Equal((i, one.Cover.ComesTo, one.Cover.Sits, one.Cover.Keeps), (i, two.Cover.ComesTo, two.Cover.Sits, two.Cover.Keeps));
+            var at = RoundWalk.At(Round, RoundWalk.Step(Round, two.Spot, does.Goes == OpponentGoes.Jogs ? 50 : 17, does.Back, stopsAtPosts: true));
+            (self, memory, turn) = (self with { XCm = at.XCm, ZCm = at.ZCm, HeadingCentiDegrees = does.HeadingCentiDegrees }, two, turn + 1);
+        }
+
+        Assert.Equal(Start + 300, memory.Cover.Sits!.Value.Since);
+
+        static OpponentSelf At(RoundSpot spot)
+        {
+            var (x, z) = RoundWalk.At(Round, spot);
+            return new(x, z, Way(AtTheShoe.XCm - x, AtTheShoe.ZCm - z), IsDown: false, OnlyWalks: false, LockPercent: 0, Marked: 0);
+        }
+    }
+
+    // Who stays in any place of the yard, a metre or less from one of its things. What the rules hide from him he is not told of as seen.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoWayRoundIsLongerThanHalfTheRound(bool isOnTheGround)
+    {
+        var dice = new Dice(5);
+        var asked = 0;
+        var covers = new WatchCover(Covers.Spots, Covers.Things, isOnTheGround ? Ground.SmallWorld : null, Covers.Reach) { Asked = () => asked++ };
+
+        // For as long as the game's own opponent does.
+        var figures = Comes with { LooksForTurns = 30 };
+        var (ways, most, kept, open) = (new List<int>(), 0, 0, 0);
+        for (var i = 0; i < 1_000; i++)
+        {
+            var it = BesideAThing(dice);
+            var watch = new Played(figures, RoundWalk.Step(Round, default, dice.Next(0, 12_600), back: false, stopsAtPosts: false), covers);
+            watch.Next(Hit(0), Seen());
+            var (way, isOpen) = (0, false);
+            for (var turns = 0; watch.Memory.Fight is not null && (way == 0 ? turns < 170 : turns < 400 && IsComing(watch)); turns++)
+            {
+                isOpen = covers.Of(watch.Self.XCm, watch.Self.ZCm, it.XCm, it.ZCm) == Covered.Open;
+                var seen = Seen();
+                asked = 0;
+                watch.Next(seen);
+
+                // The helper asks most turns twice: what he asks of the rule in one is this or less.
+                most = Math.Max(most, asked);
+                way += IsComing(watch) ? 1 : 0;
+            }
+
+            if (way > 0)
+            {
+                Assert.False(IsComing(watch));
+                ways.Add(way);
+                open += isOpen ? 1 : 0;
+                kept += watch.Memory.Cover.Keeps is not null ? 1 : 0;
+            }
+
+            OpponentOther Seen() => it with { IsSeen = covers.Of(watch.Self.XCm, watch.Self.ZCm, it.XCm, it.ZCm) != Covered.Hidden };
+        }
+
+        output.WriteLine($"{ways.Count} ways, {ways.Average():0} turns and {ways.Max()} at most, {open} to the open, {kept} with a part to keep to; {most} questions in the worst turn");
+        Assert.True(ways.Count >= 200, $"{ways.Count}");
+        Assert.InRange(ways.Max(), 1, 130);
+        Assert.True(open >= ways.Count * 9 / 10, $"{open} of {ways.Count}");
+        Assert.InRange(most, 1, 30);
+    }
+
+    // In the yard, 30 to 100 cm from one of its things and in none.
+    private static OpponentOther BesideAThing(Dice dice)
+    {
+        while (true)
+        {
+            var on = Covers.Things[dice.Next(0, 7)].On;
+            var it = Other(dice.Next(on.MinXCm - 100, on.MaxXCm + 100) - Round.MiddleXCm, dice.Next(on.MinZCm - 100, on.MaxZCm + 100) - Round.MiddleZCm);
+            if (!Covers.Things.Any(t => it.XCm > t.On.MinXCm - 30 && it.XCm < t.On.MaxXCm + 30 && it.ZCm > t.On.MinZCm - 30 && it.ZCm < t.On.MaxZCm + 30))
+            {
+                return it;
+            }
+        }
+    }
+
+    private static bool IsComing(Played watch) => watch.Memory.Cover.ComesTo is not null;
+
+    // What covers the other against him.
+    private static Covered FromHim(Played watch, OpponentOther it) => CoversIt((watch.Self.XCm, watch.Self.ZCm), it);
+
+    private static Covered CoversIt((int XCm, int ZCm) from, OpponentOther it) => Covers.Of(from.XCm, from.ZCm, it.XCm, it.ZCm);
+
+    // Held in a place until he sets out from there.
+    private static Played Coming(RoundSpot from, OpponentOther it, OpponentFigures? figures = null)
+    {
+        var watch = InAFight(from, it, figures ?? Comes);
+        watch.StandAt(RoundWalk.At(Round, from));
+        watch.IsHeld = true;
+        watch.Until(() => IsComing(watch), it);
+        watch.IsHeld = false;
+        return watch;
+    }
+
+    private static void ComesRound(Played watch, OpponentOther it)
+    {
+        watch.Until(() => IsComing(watch), it);
+        watch.Until(() => !IsComing(watch), it);
+    }
+}

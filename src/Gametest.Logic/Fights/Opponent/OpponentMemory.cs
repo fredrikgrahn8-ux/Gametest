@@ -88,7 +88,8 @@ public sealed record OpponentMemory
 
 /// <summary>
 /// What the opponent remembers of getting behind something. He is on his round, and may look at a <see cref="Spot"/>; he goes to it, off the round
-/// (<see cref="Leg"/>); he stands at it (<see cref="ThereSince"/>); and he goes back from it, off the round and without a spot.
+/// (<see cref="Leg"/>); he stands at it (<see cref="ThereSince"/>); and he goes back from it, off the round and without a spot. And he comes round one
+/// who stays behind something (<see cref="ComesTo"/>): that he does on the round.
 /// </summary>
 public sealed record OpponentCovering
 {
@@ -124,6 +125,27 @@ public sealed record OpponentCovering
 
     /// <summary>Which way round he runs from the one who drove him out.</summary>
     public bool RunsBack { get; init; }
+
+    /// <summary>
+    /// The place that the one he fights has stayed by, as far as he has seen, and the turn from which; null before he has seen that one. When he has come
+    /// round it, or had set out to, it is the turn in which that was over.
+    /// </summary>
+    public (int XCm, int ZCm, uint Since)? Sits { get; init; }
+
+    /// <summary>
+    /// What he has asked of his round, for a place from which the other stands in the open: from where, how far out both ways, and the turn he last
+    /// asked in. Null when he has asked nothing since the other came where it is.
+    /// </summary>
+    public (RoundSpot From, int Cm, uint In)? Asked { get; init; }
+
+    /// <summary>The place of the round to which he comes round one who stays behind something; null when he does not.</summary>
+    public RoundSpot? ComesTo { get; init; }
+
+    /// <summary>Which way round he comes there.</summary>
+    public bool ComesBack { get; init; }
+
+    /// <summary>The part of a leg that he goes to and fro on when he has come round, from which the other stands in the open; null for the whole leg.</summary>
+    public (int Leg, int FromCm, int ToCm)? Keeps { get; init; }
 }
 
 /// <summary>Somebody whom the opponent lets be, for one of the two fell.</summary>

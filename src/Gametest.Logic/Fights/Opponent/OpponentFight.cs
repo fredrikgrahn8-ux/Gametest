@@ -3,8 +3,9 @@ namespace Gametest.Logic.Fights.Opponent;
 /// <summary>
 /// The part of the opponent's mind that fights: when he does, whom he fires at and when, where his feet go meanwhile, and when he lets go.
 /// It is asked before the watch in each turn, one row after the other: he lets go; he runs to a spot, or from one that he was driven out of
-/// (<see cref="OpponentCover"/>); he stands through his aim; he stands at his spot, or goes back from it; he goes round to find the other; he
-/// stands on for the heavy shot; he looks for a spot; he stops for the heavy shot; and else he goes to and fro on a leg of his round, and fires the quick one on the way.
+/// (<see cref="OpponentCover"/>), or comes round one who stays behind something; he stands through his aim; he stands at his spot, or goes back from it; he goes
+/// round to find the other; he stands on for the heavy shot; he looks for a spot; he sets out to come round; he stops for the heavy shot; and else he goes to and
+/// fro on a leg of his round, and fires the quick one on the way.
 /// <para>
 /// What a shot does, and when he can press again, is nowhere here: the rules say it to him as to anybody (<see cref="OpponentSelf"/>). What
 /// sets one grade of him apart from another is in <see cref="OpponentFigures"/>; the numbers here are the same for all.
@@ -86,8 +87,12 @@ public static class OpponentFight
 
         var turn = OpponentCover.Follows(Follows(now, fight));
         return LetsGo(turn)
-            ?? OpponentCover.GoesThere(turn) ?? OpponentCover.RunsFromIt(turn) ?? StandsThroughHisAim(turn) ?? OpponentCover.StandsThereOrGoesBack(turn)
-            ?? GoesToFind(turn) ?? StandsOnForTheHeavy(turn) ?? OpponentCover.LooksForCover(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
+            ?? OpponentCover.GoesThere(turn) ?? OpponentCover.RunsFromIt(turn) ?? OpponentCover.ComesRound(turn) ?? StandsThroughHisAim(turn) ?? OpponentCover.StandsThereOrGoesBack(turn)
+            ?? GoesToFind(turn) ?? StandsOnForTheHeavy(turn) ?? OpponentCover.LooksForCover(turn)
+            ?? ComesRoundOrFights(OpponentCover.AsksTheRound(turn));
+
+        // What he has asked of his round he remembers, also when there was no place on it.
+        static (OpponentDoes, OpponentMemory) ComesRoundOrFights(Turned turn) => OpponentCover.ComesRound(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
     }
 
     private static bool IsStillQuiet(OpponentMoment now, OpponentQuiet quiet)
@@ -216,7 +221,7 @@ public static class OpponentFight
         {
             Marks = 0,
             Fight = null,
-            Cover = OpponentCover.Leaves(now.Memory.Cover, now.Turn),
+            Cover = OpponentCover.Leaves(now.Memory.Cover, now.Turn) with { Sits = null, Asked = null, ComesTo = null, Keeps = null },
             Quiet = hasFallen ? [.. now.Memory.Quiet, new(fight.Id, now.Turn - (uint)now.Figures.SeesLateTurns)] : now.Memory.Quiet,
         };
         return OpponentMind.BeginsToLook(now with { Memory = memory }, fight.Id, memory.TowardsCentiDegrees);
@@ -288,15 +293,16 @@ public static class OpponentFight
         return FiresTheQuick(turn, Goes(turn, OpponentGoes.Strolls, now.Memory.TowardsCentiDegrees));
     }
 
-    // To and fro on a leg.
+    // To and fro on a leg, or on the part of it that he keeps to.
     internal static Turned OnHisLeg(Turned turn)
     {
-        var (fight, round, spot) = (turn.Fight, turn.Now.Round, turn.Now.Memory.Spot);
+        var (fight, round, spot, keeps) = (turn.Fight, turn.Now.Round, turn.Now.Memory.Spot, turn.Now.Memory.Cover.Keeps);
 
         // A step may end a little past a corner: that is the end of the leg too. Anywhere else he has been put, and takes the leg he is on.
         var leg = fight.Leg ?? LegFrom(round, spot, fight.Back);
-        var isAtTheEnd = spot.Leg == Beside(round, leg, 1);
-        var isAtTheStart = spot == new RoundSpot(leg, 0) || spot.Leg == Beside(round, leg, -1);
+        var part = keeps is { } kept && kept.Leg == leg && spot.Leg == leg ? kept : default((int Leg, int FromCm, int ToCm)?);
+        var isAtTheEnd = spot.Leg == Beside(round, leg, 1) || spot.CmAlong >= part?.ToCm;
+        var isAtTheStart = spot == new RoundSpot(leg, 0) || spot.Leg == Beside(round, leg, -1) || spot.CmAlong <= part?.FromCm;
         return turn with { Fight = fight with { Leg = isAtTheEnd || isAtTheStart ? leg : spot.Leg, Back = isAtTheEnd || (fight.Back && !isAtTheStart), Searches = false } };
     }
 
@@ -329,7 +335,7 @@ public static class OpponentFight
     // The leg that he goes along from a place: from a corner it is the one before it when he goes back.
     internal static int LegFrom(WatchRound round, RoundSpot spot, bool back) => back && spot.CmAlong == 0 ? Beside(round, spot.Leg, -1) : spot.Leg;
 
-    private static int Beside(WatchRound round, int leg, int by) => (leg + by + round.Corners.Count) % round.Corners.Count;
+    internal static int Beside(WatchRound round, int leg, int by) => (leg + by + round.Corners.Count) % round.Corners.Count;
 
     internal static int AlongTheRound(WatchRound round, int leg, bool back)
     {

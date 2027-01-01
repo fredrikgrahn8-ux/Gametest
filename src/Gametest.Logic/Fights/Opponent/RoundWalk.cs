@@ -119,12 +119,24 @@ public static class RoundWalk
         int FromTheStart(int legs) => Enumerable.Range(0, legs).Sum(leg => LengthCm(round, leg));
     }
 
+    // How long the whole round is.
+    internal static int WholeCm(WatchRound round)
+    {
+        var cm = 0;
+        for (var leg = 0; leg < round.Corners.Count; leg++)
+        {
+            cm += LengthCm(round, leg);
+        }
+
+        return cm;
+    }
+
     private static int Next(WatchRound round, int leg) => (leg + 1) % round.Corners.Count;
 
     private static ((int XCm, int ZCm) From, (int XCm, int ZCm) To) Ends(WatchRound round, int leg) =>
         (round.Corners[leg], round.Corners[Next(round, leg)]);
 
-    private static int LengthCm(WatchRound round, int leg)
+    internal static int LengthCm(WatchRound round, int leg)
     {
         var (from, to) = Ends(round, leg);
         long dx = to.XCm - from.XCm;

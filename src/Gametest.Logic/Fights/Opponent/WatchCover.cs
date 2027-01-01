@@ -21,10 +21,17 @@ public sealed record WatchCover(IReadOnlyList<CoverSpot> Spots, IReadOnlyList<So
         init => things = [.. value];
     }
 
+    /// <summary>For tests: what is done each time that the rule is asked.</summary>
+    internal Action? Asked { get; init; }
+
     /// <summary>What covers one who is at a place against one who is at another.</summary>
     /// <param name="fromXCm">The x of the one who would shoot, in the world's centimetres.</param>
     /// <param name="fromZCm">His z.</param>
     /// <param name="atXCm">The x of the one who would be shot at.</param>
     /// <param name="atZCm">His z.</param>
-    public Covered Of(int fromXCm, int fromZCm, int atXCm, int atZCm) => CoverRule.Between(Ground, fromXCm, fromZCm, atXCm, atZCm, things, Reach).By;
+    public Covered Of(int fromXCm, int fromZCm, int atXCm, int atZCm)
+    {
+        Asked?.Invoke();
+        return CoverRule.Between(Ground, fromXCm, fromZCm, atXCm, atZCm, things, Reach).By;
+    }
 }

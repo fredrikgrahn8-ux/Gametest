@@ -12,14 +12,14 @@ namespace Gametest.Logic.Tests.Fights.Opponent;
 /// </summary>
 public partial class OpponentCoverTests
 {
-    private const uint Start = 1_000;
-    private const int He = 7;
-    private const FightAbility Quick = FightAbility.ControlledBurst;
-    private const FightAbility Heavy = FightAbility.CoveringFire;
+    internal const uint Start = 1_000;
+    internal const int He = 7;
+    internal const FightAbility Quick = FightAbility.ControlledBurst;
+    internal const FightAbility Heavy = FightAbility.CoveringFire;
 
-    private static readonly WatchRound Round = TheCar.Watch;
+    internal static readonly WatchRound Round = TheCar.Watch;
 
-    private static readonly OpponentFigures Ours = new()
+    internal static readonly OpponentFigures Ours = new()
     {
         StandsTurns = 50,
         SeesDegrees = 180,
@@ -55,14 +55,14 @@ public partial class OpponentCoverTests
     private static readonly OpponentFigures NoCover = Ours with { Cover = null };
 
     // On level ground.
-    private static readonly WatchCover Covers = new(TheCar.Spots, [.. TheCar.Place.Things.Select(t => t.Solid)], null, new(150, 75));
+    internal static readonly WatchCover Covers = new(TheCar.Spots, [.. TheCar.Place.Things.Select(t => t.Solid)], null, new(150, 75));
 
     // On the first leg, east of the middle, and the other in the yard: the crate in the east is between the two when he has got behind it.
-    private static readonly RoundSpot OnTheFirst = new(0, 800);
-    private static readonly OpponentOther InTheYard = Other(-300, 100);
+    internal static readonly RoundSpot OnTheFirst = new(0, 800);
+    internal static readonly OpponentOther InTheYard = Other(-300, 100);
 
     // North of E1, where its crate is not between.
-    private static readonly OpponentOther RoundIt = Other(1_370, 1_100);
+    internal static readonly OpponentOther RoundIt = Other(1_370, 1_100);
 
     // From the east, the west and the north-east, by the thing that is nearest of those that cover him; and where the nearest is not the first in the list.
     [Theory]
@@ -698,9 +698,9 @@ public partial class OpponentCoverTests
     }
 
     // A fight with one who stands there: he has it marked, and nothing is between him and his first shot but his lock.
-    private static Played InAFight(RoundSpot spot, OpponentOther it, OpponentFigures? figures = null, int @lock = 0)
+    internal static Played InAFight(RoundSpot spot, OpponentOther it, OpponentFigures? figures = null, int @lock = 0, WatchCover? cover = null)
     {
-        var watch = new Played(figures ?? Ours, spot, Covers);
+        var watch = new Played(figures ?? Ours, spot, cover ?? Covers);
         watch.Next(Hit(0), it);
         Assert.Equal((OpponentGoes.Strolls, He), (watch.Memory.Fight is null ? default : watch.Next(Hit(0), it) is var does ? does.Goes : default, watch.Memory.Marks));
         watch.Lock = @lock;
@@ -708,7 +708,7 @@ public partial class OpponentCoverTests
     }
 
     // He stands at the spot, and has not been asked there yet.
-    private static Played At(string spot, RoundSpot from, OpponentOther it, OpponentFigures? figures = null)
+    internal static Played At(string spot, RoundSpot from, OpponentOther it, OpponentFigures? figures = null)
     {
         var watch = InAFight(from, it, figures);
         watch.Next(Hit(20), it);
@@ -723,7 +723,7 @@ public partial class OpponentCoverTests
         return watch;
     }
 
-    private static Told Hit(int percent) => new(He, percent);
+    internal static Told Hit(int percent) => new(He, percent);
 
     // The spot he looks at, goes to or stands at.
     private static List<string> Chosen(Played watch) => watch.Memory.Cover.Spot is { } spot ? [spot.Name] : [];
@@ -750,20 +750,20 @@ public partial class OpponentCoverTests
     private static double CmFromTheRound((int XCm, int ZCm) place) => Away(place, RoundWalk.At(Round, RoundWalk.Nearest(Round, place.XCm, place.ZCm)));
 
     // Heading h faces (sin h, -cos h).
-    private static int Way(int dxCm, int dzCm)
+    internal static int Way(int dxCm, int dzCm)
     {
         var way = (int)Math.Round(Math.Atan2(dxCm, -(double)dzCm) * 18_000 / Math.PI);
         return way == -18_000 ? 18_000 : way;
     }
 
-    private static int Turned(int centiDegrees) => ((((centiDegrees + 18_000) % 36_000) + 36_000) % 36_000) - 18_000;
+    internal static int Turned(int centiDegrees) => ((((centiDegrees + 18_000) % 36_000) + 36_000) % 36_000) - 18_000;
 
-    private static OpponentOther Other(int xCm, int zCm, Pace pace = Pace.Still) => new(
+    internal static OpponentOther Other(int xCm, int zCm, Pace pace = Pace.Still) => new(
         He, IsSeen: true, Round.MiddleXCm + xCm, Round.MiddleZCm + zCm, pace, GoesFromHim: false, IsDown: false, LocksHim: false, TakesAimAtHim: false);
 
-    private readonly record struct Told(int HitBy = 0, int Percent = 0);
+    internal readonly record struct Told(int HitBy = 0, int Percent = 0);
 
-    private sealed class Played
+    internal sealed class Played
     {
         private readonly OpponentFigures figures;
         private readonly WatchCover? cover;

@@ -21,26 +21,37 @@ public partial class OpponentCoverTests
         Assert.NotEqual(before, Scripted(10_000, Covers, Ours).Deeds);
     }
 
-    // Also when he has been slowed, has lost the one he fights, has fallen or has been let go of: he never goes anywhere by himself but along his round.
+    // And as one number what he does in it with the spots, as it was before he came round anybody: nobody in it stays for ten minutes.
     [Fact]
-    public void OffTheRoundEveryStepHasAPlaceToGoTo()
+    public void WhenNobodyStaysForLongHeComesRoundNobody() =>
+        Assert.Equal("553EF429B2904B26", Scripted(10_000, Covers, Ours with { Cover = Ours.Cover! with { SitsTurns = 6_000 } }).Deeds);
+
+    // Also when they often stay behind something for long and he comes round them, and when he has been slowed, has lost the one he fights, has fallen or has been let go of: he never goes anywhere by himself but along his round.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OffTheRoundEveryStepHasAPlaceToGoTo(bool theyStay)
     {
-        var often = Ours with { Cover = Ours.Cover! with { HurtPercent = 1, BeyondCm = 0, WithinCm = 1_500, RestsTurns = 10 } };
+        var often = Ours with { Cover = Ours.Cover! with { HurtPercent = 1, BeyondCm = 0, WithinCm = 1_500, RestsTurns = 10, SitsTurns = 30 } };
         var (towards, comesHome, along) = (0, 0, 0);
-        var (stoodAt, drivenOut) = (new HashSet<(string, uint)>(), new HashSet<uint>());
+        var (stoodAt, drivenOut, cameRound, isComing) = (new HashSet<(string, uint)>(), new HashSet<uint>(), 0, false);
         for (var seed = 1UL; seed <= 9; seed++)
         {
-            var (_, did) = Scripted(10_000, Covers, often, Each, seed);
+            var (_, did) = Scripted(10_000, Covers, often, Each, seed, theyStay);
             Assert.All(did, d => Assert.True(d.Value >= 3, $"{d.Key}: {d.Value}"));
         }
 
         Assert.True(towards >= 300 && comesHome >= 300 && along >= 3_000, $"{towards}, {comesHome}, {along}");
+        output.WriteLine($"{towards}, {comesHome}, {along}, {drivenOut.Count}, {cameRound}");
+        Assert.True(cameRound >= (theyStay ? 50 : 1), $"{cameRound}");
         Assert.True(stoodAt.Select(s => s.Item1).Distinct().Count() >= 5 && drivenOut.Count >= 3, $"{string.Join(", ", stoodAt)}, {drivenOut.Count}");
 
         void Each((int XCm, int ZCm) was, OpponentDoes does, OpponentMemory memory)
         {
             _ = memory.Cover is { Spot.Name: var name, ThereSince: { } there } && stoodAt.Add((name, there));
             _ = memory.Cover.DrivenOutIn is { } driven && drivenOut.Add(driven);
+            cameRound += memory.Cover.ComesTo is not null && !isComing ? 1 : 0;
+            isComing = memory.Cover.ComesTo is not null;
             var isOff = CmFromTheRound(was) > 5;
             if (does.Goes == OpponentGoes.Stands)
             {
@@ -67,7 +78,7 @@ public partial class OpponentCoverTests
     // Three who come and go about the car, hide, lie there, fire, hit, lock him and aim; he falls now and then, is slowed, his lock goes up and
     // down, some of what he asks for is refused, and turns are left out.
     private static (string Deeds, Dictionary<string, int> Did) Scripted(
-        int turns, WatchCover? cover = null, OpponentFigures? figures = null, Action<(int XCm, int ZCm), OpponentDoes, OpponentMemory>? each = null, ulong seed = 12)
+        int turns, WatchCover? cover = null, OpponentFigures? figures = null, Action<(int XCm, int ZCm), OpponentDoes, OpponentMemory>? each = null, ulong seed = 12, bool theyStay = false)
     {
         var dice = new Dice(seed);
         var he = new Played(figures ?? NoCover, new(0, 0), cover);
@@ -99,7 +110,7 @@ public partial class OpponentCoverTests
             he.Lock = he.Self.Marked == 0 ? 0 : Math.Min(100, he.Lock + 8);
             foreach (var p in people)
             {
-                p.Goes(dice, he.Turn);
+                p.Goes(dice, he.Turn, theyStay);
             }
 
             var hitBy = !he.Self.IsDown && dice.Once(25) ? people.FirstOrDefault(p => !p.IsDown && he.Turn < p.LocksUntil)?.Id ?? 0 : 0;
@@ -152,7 +163,7 @@ public partial class OpponentCoverTests
 
         public bool IsDown { get; private set; }
 
-        public void Goes(Dice dice, uint turn)
+        public void Goes(Dice dice, uint turn, bool stays)
         {
             hasFired = false;
             IsDown = turn < downUntil;
@@ -166,6 +177,12 @@ public partial class OpponentCoverTests
                 var (away, angle) = (dice.Next(300, 5_500), dice.Next(0, 360) * Math.PI / 180);
                 (toXCm, toZCm, cm) = ((int)(Math.Cos(angle) * away), (int)(Math.Sin(angle) * away), dice.Of(0, 6, 17, 50, 50, 80));
                 until = turn + (uint)dice.Next(40, 400);
+                if (stays && dice.Once(2))
+                {
+                    // To the side of a thing in the yard, at a jog.
+                    var on = Covers.Things[dice.Next(0, 7)].On;
+                    (toXCm, toZCm, cm) = (((on.MinXCm + on.MaxXCm) / 2) - Round.MiddleXCm, ((dice.Once(2) ? on.MinZCm - 60 : on.MaxZCm + 60)) - Round.MiddleZCm, 50);
+                }
             }
 
             var (dx, dz) = (toXCm - XCm, toZCm - ZCm);
@@ -199,7 +216,7 @@ public partial class OpponentCoverTests
     }
 
     // The same throws on every machine.
-    private sealed class Dice(ulong seed)
+    internal sealed class Dice(ulong seed)
     {
         private ulong state = (seed * 0x9E37_79B9_7F4A_7C15) | 1;
 
