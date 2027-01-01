@@ -35,6 +35,9 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
     /// <summary>Why it cannot be in these measures, in words such as a player reads, or null when it can: see <see cref="CarbineFit"/>.</summary>
     public string? WhyNot(CarbineRecipe recipe) => new CarbineFit(Frame, Frame.Range.As(recipe)).WhyNot(Parts);
 
+    /// <summary>Why a figure that holds with both hands cannot have it, in words, or null when it can.</summary>
+    public string? WhyNotInBothHands => Frame.Handling.IsOneHanded ? $"the figure holds with both hands, and the {Frame.Name} is held in one" : null;
+
     /// <summary>A mix of any parts that are offered and that can be together on a frame in these measures, and any finish.</summary>
     /// <param name="pick">Draws one of so many, from 0.</param>
     /// <param name="frame">The frame.</param>

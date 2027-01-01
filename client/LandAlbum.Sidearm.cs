@@ -21,6 +21,7 @@ internal sealed partial class LandAlbum
     private PersonArmoury? sidearmForms;
     private ImageTexture3D? sidearmChance;
     private ThingSurfaces? sheath;
+    private ThingSurfaces? beltStrap;
 
     /// <summary>The pistol where a line of the list has it; what the line before had is taken away.</summary>
     private async Task PutSidearm(SceneTree tree, string[]? asked)
@@ -64,6 +65,7 @@ internal sealed partial class LandAlbum
     private void DropSidearms()
     {
         sheath?.Dispose();
+        beltStrap?.Dispose();
         sidearmForms?.Dispose();
         sidearmChance?.Dispose();
     }
@@ -95,11 +97,13 @@ internal sealed partial class LandAlbum
         }
     }
 
-    /// <summary>In its sheath at the right thigh: the muzzle down and the grip behind, and the mouth a little ahead, so that the grip is raised to the hand; its right side is out from the leg.</summary>
+    /// <summary>In its sheath at the right thigh: the muzzle down and the grip behind, and the mouth a little ahead, so that the grip is raised to the hand; its right side is out from the leg. The strap to the belt goes with the hips, and all else with the thigh.</summary>
     private async Task PutAtThigh(Skeleton3D skeleton, string name)
     {
         sidearmChance ??= WornSurfaces.NewChance();
-        sheath ??= new ThingSurfaces(await Task.Run(() => new ThingForm(Form(name).Sheath, Form(name).WearPlaces, [])), sidearmChance);
+        var form = Form(name);
+        sheath ??= new ThingSurfaces(await Task.Run(() => new ThingForm([.. form.Sheath.Where(b => b.Name != SidearmForm.BeltStrap)], form.WearPlaces, [])), sidearmChance);
+        beltStrap ??= new ThingSurfaces(await Task.Run(() => new ThingForm([.. form.Sheath.Where(b => b.Name == SidearmForm.BeltStrap)], [], [])), sidearmChance);
         var bone = HandShape.Bone(skeleton, "RightUpperLeg");
         var hip = skeleton.GetBoneGlobalRest(bone);
         var down = (skeleton.GetBoneGlobalRest(HandShape.Bone(skeleton, "RightLowerLeg")).Origin - hip.Origin).Normalized();
@@ -108,16 +112,26 @@ internal sealed partial class LandAlbum
         var muzzle = down.Rotated(outward, -SheathLeans);
         var lies = new Basis(muzzle, outward.Cross(muzzle), outward);
         var hangs = hip.Origin + (SheathDown * down) + (SheathOut * outward);
-        var attached = new BoneAttachment3D { Name = "Sidearm", BoneName = skeleton.GetBoneName(bone) };
-        skeleton.AddChild(attached);
-        sidearms.Add(attached);
-        var thigh = new Node3D { Name = "Sheath", Transform = hip.AffineInverse() * new Transform3D(lies, hangs - (lies * HandShape.ToGodot(Form(name).StrapAt))) };
-        attached.AddChild(thigh);
+        var place = new Transform3D(lies, hangs - (lies * HandShape.ToGodot(form.StrapAt)));
+        var thigh = On(bone, "Sheath");
         // The wear of the pistol is set for all that is under its node: so each has its own.
         var pistol = new Node3D { Name = "Pistol" };
         thigh.AddChild(pistol);
         await sidearmForms!.Put(name, pistol, 1);
-        sheath.AddTo(thigh, new Wear(Wear.Marks[1].Condition, 5), new StandardMaterial3D());
+        var worn = new Wear(Wear.Marks[1].Condition, 5);
+        sheath.AddTo(thigh, worn, new StandardMaterial3D());
+        beltStrap.AddTo(On(HandShape.Bone(skeleton, "Hips"), "BeltStrap"), worn, new StandardMaterial3D());
+
+        // Where the sheath is as they stand, and with that bone from there on.
+        Node3D On(int follows, string called)
+        {
+            var attached = new BoneAttachment3D { Name = "Sidearm" + called, BoneName = skeleton.GetBoneName(follows) };
+            skeleton.AddChild(attached);
+            sidearms.Add(attached);
+            var node = new Node3D { Name = called, Transform = skeleton.GetBoneGlobalRest(follows).AffineInverse() * place };
+            attached.AddChild(node);
+            return node;
+        }
     }
 
     private static SidearmForm Form(string name) => SidearmForm.Of(CarbineLine.Read(name).Mix, CarbineBench.Middle());

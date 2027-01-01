@@ -115,7 +115,7 @@ public partial class HandsView : VBoxContainer
             (mix, wear) = (options.Line?.Mix ?? mix, options.Wear);
         }
 
-        // The figure here takes a weapon in both hands. One for one hand that was left in the target's view stays there.
+        // The figure here takes a weapon in both hands, so one for one hand is let go and the standard carbine is shown. The target's view takes over what was shown here: whoever goes back to it finds the carbine there, not what they had built.
         if (mix.Frame.Handling.IsOneHanded)
         {
             mix = CarbineMix.Of(CarbineLibrary.Examples[0]);

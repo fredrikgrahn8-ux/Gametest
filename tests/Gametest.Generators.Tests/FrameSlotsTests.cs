@@ -244,6 +244,15 @@ public class FrameSlotsTests
         static bool Overlap(CarbineBox a, CarbineBox b) => a.Back < b.Front && b.Back < a.Front && a.Low < b.High && b.Low < a.High && a.Left < b.Right && b.Left < a.Right;
     }
 
+    /// <summary>A figure that holds with both hands says no to it in words, and has nothing against a carbine or a rifle.</summary>
+    [Fact]
+    public void AFigureWithBothHandsOnItIsRefusedInWords()
+    {
+        Assert.Equal("the figure holds with both hands, and the bare frame is held in one", new CarbineMix(First, CarbineLibrary.Finishes[0]) { Frame = Bare }.WhyNotInBothHands);
+        Assert.All(CarbineLibrary.DraftExamples, e => Assert.EndsWith($"the {e.Frame.Name} is held in one", CarbineMix.Of(e).WhyNotInBothHands, StringComparison.Ordinal));
+        Assert.All(CarbineLibrary.Examples, e => Assert.Null(CarbineMix.Of(e).WhyNotInBothHands));
+    }
+
     [Fact]
     public void ItIsHeldInOneHand()
     {

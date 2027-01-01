@@ -18,6 +18,9 @@ public sealed class SidearmForm
     /// <summary>The most triangles that the sheath may have.</summary>
     public const int MostSheathTriangles = 250;
 
+    /// <summary>The body of the sheath that is the strap up to the belt. It is one of its own, so that it can go with the hips, which the thigh swings under, or be left out.</summary>
+    public const string BeltStrap = "belt strap";
+
     // From just ahead of the guard to past the muzzle; where the walls begin to be bent in, and are; and how thick they are.
     private const double Mouth = 131;
     private const double End = 227;
@@ -65,11 +68,12 @@ public sealed class SidearmForm
     /// <summary>The middle of what lies against the one who wears it.</summary>
     public Vector3 StrapAt { get; } = Metres(new Vec(StrapX - 6, 0, Inner));
 
-    /// <summary>The sheath's bodies: the same for every pistol.</summary>
+    /// <summary>The sheath's bodies: the same for every pistol. All but <see cref="BeltStrap"/> are stiff on the thigh.</summary>
     public IReadOnlyList<ThingPart> Sheath { get; } =
     [
         new("sheath", CarbineShapes.Join([Trough(), Plate(new Side(new Vec(End - 6, 0, 0), Outward * -1, Up), 0, 3, 0, Rectangle(-Inside - 1, Inside + 1, -Inside - 1, -7)), Plate(Right, Inner, -Inside - 1, 0, Lying)]), ThingTreatment.DarkSteel),
-        new("straps", CarbineShapes.Join([ToTheBelt(), RoundTheThigh(1), RoundTheThigh(-1)]), ThingTreatment.Rubber),
+        new("straps", CarbineShapes.Join([RoundTheThigh(1), RoundTheThigh(-1)]), ThingTreatment.Rubber),
+        new(BeltStrap, ToTheBelt(), ThingTreatment.Rubber),
         // It is drawn tight on whatever barrel is in it.
         new("sheath screw", Bolt(Right.Moved(0, 0, Inside + Thick), StrapX + 16, -4, 5.5, 2.2, square: false), ThingTreatment.Galvanised),
         new("buckle", Bar(new Vec(StrapX - 22, 47, -32.5), new Vec(StrapX + 22, 47, -32.5), new Vec(0, 0.3, 1), 15, 7), ThingTreatment.DarkSteel),

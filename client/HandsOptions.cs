@@ -78,9 +78,9 @@ internal sealed record HandsOptions
                 throw new FormatException("the figure holds one carbine, not the family");
             }
 
-            if (line is { Mix.Frame.Handling.IsOneHanded: true })
+            if (line?.Mix.WhyNotInBothHands is { } why)
             {
-                throw new FormatException($"the figure holds with both hands, and the {line.Mix.Frame.Name} is held in one");
+                throw new FormatException(why);
             }
 
             var condition = Given(ConditionOption) is { } used ? (float)Number(used) : line?.Condition ?? usual.Condition;

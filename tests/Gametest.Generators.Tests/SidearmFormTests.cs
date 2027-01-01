@@ -141,6 +141,21 @@ public class SidearmFormTests
         Assert.Empty(left.Select(p => p.Name));
     }
 
+    /// <summary>The strap to the belt goes with the hips and all else with the thigh, so that it can be hung apart, or left out.</summary>
+    [Fact]
+    public void TheBeltStrapIsABodyOfItsOwn()
+    {
+        var (form, sheath) = (Form(), Sheath());
+        var strap = Assert.Single(sheath, p => p.Name == SidearmForm.BeltStrap);
+        // It alone is behind the pistol's rear, where the belt is.
+        Assert.InRange(strap.Solid.Box.Min.X / Millimetre, -80, -50);
+        var others = sheath.Where(p => p != strap).ToArray();
+        Assert.All(others, p => Assert.InRange(p.Solid.Box.Min.X / Millimetre, 0, 250));
+        // No wear is asked for on it, so the rest can be worn without it; and the buckle is on the strap that stays on the thigh.
+        ThingRules.None(new ThingRules([.. form.Sheath.Where(b => b.Name != SidearmForm.BeltStrap)]).Misplaced(form.WearPlaces));
+        Assert.Contains(others, p => p.Name == "straps" && MeshGeometry.Meet(p.Solid, others.Single(o => o.Name == "buckle").Solid));
+    }
+
     [Fact]
     public void ItIsWornWhereItIs()
     {
