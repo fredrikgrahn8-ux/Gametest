@@ -83,6 +83,8 @@ public class KnownCoverFightsTests(ITestOutputHelper output)
         Assert.Equal((where, true, turns, shots), (where, fight.Fell(Two), fight.Turns - 1, fight.Went.Count));
     }
 
+    // For the first five seconds the other has a whole lock, and the hull alone takes all of it. After them the lock is gone as well, and that is
+    // enough for no harm to be done: the rest holds that the two together never let anything by.
     [Fact]
     public void WhoIsQuiteHiddenNeverFalls()
     {
@@ -175,7 +177,8 @@ public class KnownCoverFightsTests(ITestOutputHelper output)
     }
 
     // From the plate W1 round its south end to the west end of the cargo S1: 10.3 m in the open. The other has a whole lock on him from the
-    // start. With the heavy too, that shot goes at every place along the way, by how long before the run it was begun: whom it hits walks.
+    // start. With the heavy too, that shot goes at places along the way, all but the last stretch, by how long before the run it was begun: whom it
+    // hits walks.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -213,6 +216,7 @@ public class KnownCoverFightsTests(ITestOutputHelper output)
                 isSlowed |= fight.Of(One).OnlyWalks(fight.Turn);
             }
 
+            Assert.Equal((number, end, false), (number, fight.At(One), fight.Fell(One)));
             Assert.Equal((number, withTheHeavy), (number, isSlowed));
             left.Add(fight.Left(One));
             turns.Add(fight.Turns - sets);
