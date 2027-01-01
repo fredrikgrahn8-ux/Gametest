@@ -13,8 +13,11 @@ namespace Gametest.Rules.Tests.Fights;
 
 /// <summary>
 /// All that the one who keeps watch sees and answers in long scripts, as one number for each: it holds still when his eyes and his mind are made to
-/// cost less. Every figure and every die is the tests' own, so that no turned figure in the game moves it. Where he is meant to do otherwise than
-/// before, the new numbers are written down here, and the change says so.
+/// cost less. His figures, those of the fight and every die are the tests' own, so that no turned figure in <c>cluster/fight.json</c> moves it. What is
+/// the game's own does: the place and the round (<see cref="TheCar"/>), and in a cell also the ground, who is perceived, how fast one goes and every rule
+/// of the fight. So a number that has changed need not be a fault in him, and it tells neither which turn nor which answer: that is looked for turn by
+/// turn, by what is laid in the sum before and after, and only then are new numbers written down here, where he is meant to do otherwise than before,
+/// and the change says why.
 /// </summary>
 public class WatchAnswersTests
 {

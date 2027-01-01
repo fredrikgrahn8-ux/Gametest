@@ -167,7 +167,7 @@ public static class OpponentMind
         var (known, at) = (memory.Knows, 0);
         var again = now.Figures.LooksAgainTurns;
         Span<bool> isFound = known.Count <= 256 ? stackalloc bool[known.Count] : new bool[known.Count];
-        var knows = new List<OpponentKnows>(known.Count + others.Length);
+        var knows = new List<OpponentKnows>(Math.Max(known.Count, others.Length));
         for (var i = 0; i < others.Length; i++)
         {
             var of = now.Of[i];

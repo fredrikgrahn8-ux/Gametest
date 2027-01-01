@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Reflection;
 using Gametest.Logic;
 using Gametest.Logic.Fights;
 using Gametest.Logic.Fights.Opponent;
@@ -321,6 +323,34 @@ public class WatchEyesTests
         var sees = eyes.Now(Start, Him());
         Assert.Equal(0, sees.HitBy);
         Assert.Equal([true, true], sees.Others.Select(o => o.HasFired));
+    }
+
+    // A server stands for weeks, and many come by. Of those he no longer sees nothing is kept, whoever comes after them: a few at a time are in what he
+    // is told here, and a thousand have been. He still reads how the ones he sees go.
+    [Fact]
+    public void OfWhoHasGoneHisEyesKeepNothing()
+    {
+        const int Turns = 3_000;
+        var eyes = new WatchEyes(Late);
+        var most = 0;
+        for (var i = 0; i < Turns; i++)
+        {
+            // Each is there for thirty turns, and in every third turn one goes and one comes: a second has been seen of six or seven.
+            var there = Enumerable.Range(i / 3, 10).Select(n => Seen(n + 1, 50 * i, 100 * (n % 20)));
+            eyes.Take(Told(Start + (uint)i, [.. there]));
+            var others = eyes.Now(Start + (uint)i, Him()).Others;
+            most = Math.Max(most, Held());
+            if (i >= 30 + Late)
+            {
+                Assert.InRange(others.Count(o => o.Pace != Pace.Still), 6, 7);
+            }
+        }
+
+        // The ten he sees, and what waits to be seen.
+        Assert.InRange(most, 10, 40);
+
+        int Held() => typeof(WatchEyes).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+            .Select(f => f.GetValue(eyes)).OfType<IEnumerable>().Max(held => held.Cast<object>().Count());
     }
 
     private static ToldShot Shot(int from, int at) => new(from, at, (byte)FightAbility.ControlledBurst, (byte)FightHeft.Hit, 0);
