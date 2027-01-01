@@ -5,8 +5,8 @@ namespace Gametest.Logic.Fights.Opponent;
 /// <summary>
 /// The part of the opponent's mind that gets behind something. Hurt in the open he looks at the nearest spot that covers him from where he sees the
 /// other (<see cref="WatchCover"/>), runs there with the weapon down, and fires from it. He leaves it when his time there is up, when he has to go and
-/// look for the other, or when that one has come round it: then he is driven out, and runs from it with the weapon down for a while, to the end of the
-/// leg he left that is away from that one. Else he goes straight back to the nearest place of that leg, from wherever he has come to.
+/// look for the other, or when that one has come round it: then he is driven out, and runs from it with the weapon down for a while, to that end of a
+/// leg the spot serves which takes him farthest from that one. Else he goes straight back to the nearest place of the leg he left, from wherever he is.
 /// <para>
 /// He is told where the other is no more than else. On a way, with his back turned, he knows that the other is there when he is told so, and not where.
 /// </para>
@@ -129,7 +129,8 @@ public static class OpponentCover
 
         if (cover.OpenSince is { } open && now.IsPast(open, OpenTurns))
         {
-            return With(Leaves(cover, now.Turn) with { DrivenOutIn = now.Turn, RunsBack = RunsBack(now, cover.Leg!.Value, fight.SeenAt, figures) });
+            var (leg, back) = WayOut(now, cover.Spot!, cover.Leg!.Value, fight.SeenAt, figures);
+            return With(Leaves(cover, now.Turn) with { DrivenOutIn = now.Turn, Leg = leg, RunsBack = back });
         }
 
         return With(now.IsPast(there, figures.StaysTurns) ? Leaves(cover, now.Turn) : cover);
@@ -161,8 +162,8 @@ public static class OpponentCover
         return Runs(turn, place, now.Towards(place));
     }
 
-    // Row 20, when he has been driven out: to the end of the leg that is away from the one who did it, and on along the round. Straight to the nearest
-    // place of the leg would often be towards that one.
+    // Row 20, when he has been driven out: to the end of the leg that he has chosen, and on along the round. Straight to the nearest place of the leg he
+    // left would often be towards the one who did it.
     internal static (OpponentDoes, OpponentMemory)? RunsFromIt(OpponentFight.Turned turn)
     {
         var (now, fight, _, _) = turn;
@@ -212,14 +213,13 @@ public static class OpponentCover
         return (new(OpponentGoes.Strolls, Back: false, now.Towards(home), Marks: 0, To: home), now.Memory);
     }
 
-    // Row 18. Not while he holds his fire, or stands for his long burst: what he has begun he does to the end.
+    // Row 18. Not while he holds his fire; while he stands for his long burst it is not asked.
     internal static (OpponentDoes, OpponentMemory)? LooksForCover(OpponentFight.Turned turn)
     {
         var (now, fight, other, isSeen) = turn;
         if (now.Cover is not { } place || now.Figures.Cover is not { } figures
             || !isSeen
             || fight.HoldsFireAt is not null
-            || fight.StopsSince is not null
             || now.Self.AimsUntil != 0
             || now.Memory.Cover.Hits.Sum(h => h.Percent) < figures.HurtPercent
             || (now.Memory.Cover.LeftIn is { } left && !now.IsPast(left, figures.RestsTurns))
@@ -257,19 +257,37 @@ public static class OpponentCover
 
     private static RoundSpot EndOf(WatchRound round, int leg, bool back) => new(back ? leg : (leg + 1) % round.Corners.Count, 0);
 
-    // The way on which he has come farther from the other when the time is over: to that end of the leg, and then along the round.
-    private static bool RunsBack(OpponentMoment now, int leg, (int XCm, int ZCm) other, OpponentCoverFigures figures)
+    // The way on which he has come farthest from the other when the time is over: straight to an end of a leg that the spot serves, for those ways are
+    // clear (CoverSpot.Legs), and then along the round. Of ways as far the leg he left comes first, and on before back. At the car there are six at most.
+    private static (int Leg, bool Back) WayOut(OpponentMoment now, CoverSpot spot, int left, (int XCm, int ZCm) other, OpponentCoverFigures figures)
     {
         var cm = FootSpeeds.WalkCmPerSecond * figures.DrivenOutTurns / 10;
-        return AwayAfter(back: true) > AwayAfter(back: false);
-
-        int AwayAfter(bool back)
+        var (best, bestCm) = ((Leg: left, Back: false), AwayAfter(left, back: false));
+        Asks(left, back: true);
+        foreach (var leg in spot.Legs)
         {
-            var spot = EndOf(now.Round, leg, back);
-            var end = RoundWalk.At(now.Round, spot);
+            if (leg != left)
+            {
+                Asks(leg, back: false);
+                Asks(leg, back: true);
+            }
+        }
+
+        return best;
+
+        void Asks(int leg, bool back)
+        {
+            var away = AwayAfter(leg, back);
+            (best, bestCm) = away > bestCm ? ((leg, back), away) : (best, bestCm);
+        }
+
+        int AwayAfter(int leg, bool back)
+        {
+            var from = EndOf(now.Round, leg, back);
+            var end = RoundWalk.At(now.Round, from);
             var away = now.AwayCm(end);
             var (xCm, zCm) = away < cm
-                ? RoundWalk.At(now.Round, RoundWalk.Step(now.Round, spot, cm - away, back, stopsAtPosts: false))
+                ? RoundWalk.At(now.Round, RoundWalk.Step(now.Round, from, cm - away, back, stopsAtPosts: false))
                 : (now.Self.XCm + (((long)end.XCm - now.Self.XCm) * cm / away), now.Self.ZCm + (((long)end.ZCm - now.Self.ZCm) * cm / away));
             return OpponentMoment.LengthCm(xCm - other.XCm, zCm - other.ZCm);
         }

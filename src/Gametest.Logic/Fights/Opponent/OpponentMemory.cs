@@ -102,7 +102,7 @@ public sealed record OpponentCovering
     public uint? LooksSince { get; init; }
 
     /// <summary>
-    /// The leg of the round that he left, null while he is on the round. From it there is a clear way to the spot and back: where he is then
+    /// The leg of the round that he left, or the one he runs to when he has been driven out; null while he is on the round. From it there is a clear way to the spot and back: where he is then
     /// says nothing of it, for at a corner that is the next one.
     /// </summary>
     public int? Leg { get; init; }

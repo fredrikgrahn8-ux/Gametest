@@ -230,6 +230,17 @@ public partial class OpponentCoverTests
         Assert.Equal(0u, watch.Self.AimsUntil);
     }
 
+    // The other takes aim as he stands for it, and he stands no longer: hurt, he goes in that turn and not in the next one.
+    [Fact]
+    public void WhenHeNoLongerStandsForItHeGoesAtOnce()
+    {
+        var watch = InAFight(new(0, 300), InTheYard, @lock: 100);
+        watch.Until(() => watch.Memory.Fight!.StopsSince is not null, InTheYard);
+        Assert.Equal(OpponentGoes.Stands, watch.Next(Hit(20), InTheYard).Goes);
+        Assert.Equal((OpponentGoes.Strolls, 0), (watch.Next(InTheYard with { TakesAimAtHim = true }) is var does ? does.Goes : default, does.Marks));
+        Assert.Equal(["E1"], Chosen(watch));
+    }
+
     // The turn that the shot was to go in has been left out: it goes in the first that comes, at the one he has marked.
     [Fact]
     public void NorOneThatIsLate()
@@ -831,7 +842,17 @@ public partial class OpponentCoverTests
             if (before.Marks == does.Marks)
             {
                 (var again, Memory) = OpponentMind.Next(sees, memory, Round, figures, cover);
-                Assert.Equal((Turn, does with { Presses = null }), (Turn, again));
+                if (before.Fight is { } over && memory.Fight is null && again.Marks != 0)
+                {
+                    // The one turn that may be answered otherwise: with the weapon down already he has let go of one (row 9), and asked again he fights
+                    // nobody and marks somebody else who is inside (row 4). It is what he does in the next turn if nothing has changed.
+                    Assert.NotEqual(over.Id, again.Marks);
+                    Assert.Equal((Turn, OpponentMind.Next(sees with { Turn = Turn + 1 }, memory, Round, figures, cover).Does), (Turn, again));
+                }
+                else
+                {
+                    Assert.Equal((Turn, does with { Presses = null }), (Turn, again));
+                }
             }
 
             Assert.InRange(does.HeadingCentiDegrees, -17_999, 18_000);

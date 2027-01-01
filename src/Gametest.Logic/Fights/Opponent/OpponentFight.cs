@@ -3,8 +3,8 @@ namespace Gametest.Logic.Fights.Opponent;
 /// <summary>
 /// The part of the opponent's mind that fights: when he does, whom he fires at and when, where his feet go meanwhile, and when he lets go.
 /// It is asked before the watch in each turn, one row after the other: he lets go; he runs to a spot, or from one that he was driven out of
-/// (<see cref="OpponentCover"/>); he stands through his aim; he stands at his spot, or goes back from it; he goes round to find the other; he looks
-/// for a spot; he stops for the heavy shot; and else he goes to and fro on a leg of his round, and fires the quick one on the way.
+/// (<see cref="OpponentCover"/>); he stands through his aim; he stands at his spot, or goes back from it; he goes round to find the other; he
+/// stands on for the heavy shot; he looks for a spot; he stops for the heavy shot; and else he goes to and fro on a leg of his round, and fires the quick one on the way.
 /// <para>
 /// What a shot does, and when he can press again, is nowhere here: the rules say it to him as to anybody (<see cref="OpponentSelf"/>). What
 /// sets one grade of him apart from another is in <see cref="OpponentFigures"/>; the numbers here are the same for all.
@@ -87,7 +87,7 @@ public static class OpponentFight
         var turn = OpponentCover.Follows(Follows(now, fight));
         return LetsGo(turn)
             ?? OpponentCover.GoesThere(turn) ?? OpponentCover.RunsFromIt(turn) ?? StandsThroughHisAim(turn) ?? OpponentCover.StandsThereOrGoesBack(turn)
-            ?? GoesToFind(turn) ?? OpponentCover.LooksForCover(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
+            ?? GoesToFind(turn) ?? StandsOnForTheHeavy(turn) ?? OpponentCover.LooksForCover(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
     }
 
     private static bool IsStillQuiet(OpponentMoment now, OpponentQuiet quiet)
@@ -271,6 +271,9 @@ public static class OpponentFight
             ? Presses(Stands(turn, stopsSince: null), FightAbility.CoveringFire, now.Turn)
             : Stands(turn, since);
     }
+
+    // Row 12 before row 18: what he has begun he does to the end. In the turn when he no longer stands for it he may look for cover.
+    private static (OpponentDoes, OpponentMemory)? StandsOnForTheHeavy(Turned turn) => turn.Fight.StopsSince is null ? null : StopsForTheHeavy(turn);
 
     // Rows 13 and 14: what he fires on the way, and the way.
     private static (OpponentDoes, OpponentMemory) GoesAndFires(Turned turn)

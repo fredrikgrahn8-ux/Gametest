@@ -28,10 +28,7 @@ public partial class OpponentCoverTests
         var often = Ours with { Cover = Ours.Cover! with { HurtPercent = 1, BeyondCm = 0, WithinCm = 1_500, RestsTurns = 10 } };
         var (towards, comesHome, along) = (0, 0, 0);
         var (stoodAt, drivenOut) = (new HashSet<(string, uint)>(), new HashSet<uint>());
-
-        // Not 4, 5 and 9. In one turn of each the same turn, asked twice, is answered otherwise: he lets go with the weapon down already and has the next one
-        // marked, or what he stood for is over and he goes for a spot. He does then what he would have done in the turn after it.
-        foreach (var seed in new ulong[] { 1, 2, 3, 6, 7, 8 })
+        for (var seed = 1UL; seed <= 9; seed++)
         {
             var (_, did) = Scripted(10_000, Covers, often, Each, seed);
             Assert.All(did, d => Assert.True(d.Value >= 3, $"{d.Key}: {d.Value}"));

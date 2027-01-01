@@ -79,6 +79,29 @@ public class TheCarSpotsTests(ITestOutputHelper output)
         Assert.Empty(faults);
     }
 
+    // Driven out he runs from where he stands, which may be a little beside the spot, to an end of any leg that it serves.
+    [Fact]
+    public void EveryWayToTheEndOfALegIsClearFromBesideTheSpotToo()
+    {
+        const int beside = OpponentCover.ThereCm;
+        var corners = TheCar.Watch.Corners;
+        var ways =
+            (from spot in TheCar.Spots
+             from end in spot.Legs.SelectMany(leg => new[] { leg, (leg + 1) % corners.Count }).Distinct()
+             from x in new[] { -beside, 0, beside }
+             from z in new[] { -beside, 0, beside }
+             select (spot.Name, End: end, From: (XCm: spot.XCm + x, ZCm: spot.ZCm + z))).ToList();
+        Assert.Equal(32 * 9, ways.Count);
+        var faults =
+            from way in ways
+            from step in JoggedWay.Steps(way.From, corners[way.End])
+            let verdict = StepCheck.Check(
+                Land, step.From.XCm, step.From.ZCm, step.To.XCm, step.To.ZCm, 1, JoggedWay.ClientTurnsPerSecond, FootSpeeds.WalkCmPerSecond, Obstacles)
+            where verdict != StepVerdict.Taken
+            select $"{way.Name} to corner {way.End} from {way.From}, {step.From} to {step.To}: {verdict}";
+        Assert.Empty(faults);
+    }
+
     [Fact]
     public void NoWayComesNearerThanHalfAMetre()
     {
