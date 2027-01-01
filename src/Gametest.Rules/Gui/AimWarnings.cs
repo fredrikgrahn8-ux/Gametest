@@ -5,11 +5,14 @@ namespace Gametest.Rules.Gui;
 /// takes on the screen is free again. An aim begins when somebody aims who has not done so for <see cref="ForgottenAfterMs"/>; whoever steps
 /// behind something and out again goes on with the same one. Whoever has been named as he took aim for a heavy shot is not told of again when that is over. Not thread-safe.
 /// </summary>
-/// <remarks>Both figures are the AI's first, of 29 December 2026, and are for the play evening of part 5 to judge.</remarks>
+/// <remarks>
+/// Both figures are the AI's, and are for the play evenings to judge. It stood for four seconds at first, and was gone before the first shot of one who warns
+/// for longer than that, as if the danger were over; since 1 January 2027 it stands until such a one has fired, be it a few seconds late.
+/// </remarks>
 public sealed class AimWarnings
 {
     /// <summary>For how long the warning stands from when an aim begins, in milliseconds.</summary>
-    public const long StandsForMs = 4_000;
+    public const long StandsForMs = 8_000;
 
     /// <summary>For how long somebody must not have aimed for the next time to be a new aim, in milliseconds.</summary>
     public const long ForgottenAfterMs = 3_000;
