@@ -271,6 +271,47 @@ public class MoreTrianglesTests
         return times;
     }
 
+    [Fact]
+    public void WhatIsSharedOutIsAllOfItAndNobodyGetsLess()
+    {
+        int[] have = [1131, 1133, 5293, 3649, 1, 0, 57];
+
+        foreach (var all in (int[])[11_264, 11_265, 12_250, 15_000, 18_000])
+        {
+            var shares = MoreTriangles.Share(have, all);
+            Assert.Equal(all, shares.Sum());
+            Assert.All(shares.Zip(have), s => Assert.InRange(s.First, Math.Max(s.Second, (s.Second * (double)all / 11_264) - 1), (s.Second * (double)all / 11_264) + 1));
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => MoreTriangles.Share(have, 11_263));
+    }
+
+    [Fact]
+    public void InAnotherOrderItIsTheSameForm()
+    {
+        var sleeve = Sleeve();
+        var before = MoreTriangles.Of(sleeve with { Shapes = [[.. sleeve.At.Select(p => 2 * p)], sleeve.Normals] }, 1200);
+        // The last triangle first, and one point that none has.
+        var loose = before with { At = [.. before.At, Vector3.One], Normals = [.. before.Normals, Vector3.One], Uvs = [.. before.Uvs, Vector2.One], Bones = [.. before.Bones, 1, 1, 1, 1], Holds = [.. before.Holds, 1, 0, 0, 0], Shapes = [.. before.Shapes.Select(s => (Vector3[])[.. s, Vector3.One])] };
+        int[] turned = [.. before.Triangles.Chunk(3).Reverse().SelectMany(t => t)];
+
+        var after = MoreTriangles.InOrder(loose, turned);
+
+        Assert.Equal(turned.Distinct().Count(), after.At.Length);
+        // Each new point is asked for when all before it have been.
+        Assert.Equal(Enumerable.Range(0, after.At.Length), after.Triangles.Distinct());
+        for (var corner = 0; corner < turned.Length; corner++)
+        {
+            var (was, now) = (turned[corner], after.Triangles[corner]);
+            Assert.Equal(before.At[was], after.At[now]);
+            Assert.Equal(before.Normals[was], after.Normals[now]);
+            Assert.Equal(before.Uvs[was], after.Uvs[now]);
+            Assert.Equal(before.Bones[(was * 4)..((was * 4) + 4)], after.Bones[(now * 4)..((now * 4) + 4)]);
+            Assert.Equal(before.Holds[(was * 4)..((was * 4) + 4)], after.Holds[(now * 4)..((now * 4) + 4)]);
+            Assert.All(before.Shapes.Zip(after.Shapes), s => Assert.Equal(s.First[was], s.Second[now]));
+        }
+    }
+
     private static int Count(SkinnedForm form) => form.Triangles.Length / 3;
 
     private static IEnumerable<(Vector3 A, Vector3 B, Vector3 C)> Corners(SkinnedForm form) => form.Triangles.Chunk(3).Select(t => (form.At[t[0]], form.At[t[1]], form.At[t[2]]));

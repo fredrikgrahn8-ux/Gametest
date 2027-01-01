@@ -33,6 +33,48 @@ public static class MoreTriangles
         return halved.Form();
     }
 
+    /// <summary>How many triangles each part of something is to have for all of it to have so many: each as many times more as the others.</summary>
+    /// <param name="have">How many each has.</param>
+    /// <param name="all">How many they shall have together; no fewer than they have.</param>
+    public static int[] Share(IReadOnlyList<int> have, int all)
+    {
+        var now = have.Sum();
+        ArgumentOutOfRangeException.ThrowIfLessThan(all, now);
+        var shares = new int[have.Count];
+        var (taken, given) = (0L, 0);
+        for (var i = 0; i < have.Count; i++)
+        {
+            // By what is given so far, so that what is rounded off one comes to the next.
+            taken += have[i];
+            shares[i] = (int)(taken * all / now) - given;
+            given += shares[i];
+        }
+
+        return shares;
+    }
+
+    /// <summary>The same form with its triangles in another order, and its points in the order that those ask for them, which is how a card reads them fastest. A point that no triangle has is left out.</summary>
+    /// <param name="triangles">The form's own triangles in the order that they are to be drawn.</param>
+    public static SkinnedForm InOrder(SkinnedForm form, int[] triangles)
+    {
+        var to = new Dictionary<int, int>();
+        var from = new List<int>();
+        var ordered = new int[triangles.Length];
+        for (var corner = 0; corner < triangles.Length; corner++)
+        {
+            if (!to.TryGetValue(triangles[corner], out var at))
+            {
+                to[triangles[corner]] = at = from.Count;
+                from.Add(triangles[corner]);
+            }
+
+            ordered[corner] = at;
+        }
+
+        T[] Points<T>(T[] all, int each = 1) => all.Length == 0 ? [] : [.. from.SelectMany(point => all.AsSpan(point * each, each).ToArray())];
+        return new(Points(form.At), Points(form.Normals), Points(form.Tangents), Points(form.Uvs), Points(form.Colours), Points(form.Bones, Halved.BonesEach), Points(form.Holds, Halved.BonesEach), ordered, [.. form.Shapes.Select(s => Points(s))]);
+    }
+
     /// <summary>A form while it is being halved.</summary>
     private sealed class Halved
     {
