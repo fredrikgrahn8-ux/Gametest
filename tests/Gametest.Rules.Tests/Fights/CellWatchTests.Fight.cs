@@ -181,8 +181,8 @@ public partial class CellWatchTests
         Assert.All(watch.Answers, a => Assert.Equal(0, a.Answer.Why));
     }
 
-    // While he warns one, another hits him and is gone before he has seen it. He fights that one, whom he can not mark, and his weapon is still up
-    // at the first with a full lock: he fires at nobody.
+    // While he warns one, another hits him and is gone before he has seen it. He fights that one, whom he can not mark, and no longer means the first:
+    // he lowers the weapon in the turn that he turns to the other, and fires at nobody.
     [Fact]
     public void WhoIsWarnedIsNotShotAtForAnother()
     {
@@ -208,9 +208,63 @@ public partial class CellWatchTests
         watch.Leaves(1);
         watch.Run(50);
         Assert.Equal([1], watch.Said.Where(s => s.Did == WatchDid.Fights).Select(s => s.Whom));
-        Assert.Equal((2, true), (HimIn(watch.Cell).Marked, HimIn(watch.Cell).Lock > 9_000));
+        var fights = watch.Said.Single(s => s.Did == WatchDid.Fights).Turn;
+        Assert.Equal([(WatchDid.Raises, 2), (WatchDid.Lowers, 2)], RaisesAndLowers(watch).Select(s => (s.Did, s.Whom)));
+        Assert.Equal(fights, RaisesAndLowers(watch)[1].Turn);
+        Assert.Equal((null, 0), (HimIn(watch.Cell).Marked, HimIn(watch.Cell).Lock));
+        Assert.Empty(watch.Presses);
+
+        // When he has looked for the one who left and given up, and has the first before him again, that one is marked and warned as at first.
+        while (watch.Raised != 2)
+        {
+            watch.Run(1);
+            Assert.True(watch.Turn < fights + 1_300);
+        }
+
+        Assert.True(watch.Turn > watch.Said.Single(s => s.Did == WatchDid.GivesUp).Turn);
+        Assert.Equal(3, RaisesAndLowers(watch).Count);
         Assert.Empty(watch.Presses);
     }
+
+    // The same when the other is in his sight and just out of reach of a mark. In reach again, that one is marked, with a lock from nothing.
+    [Fact]
+    public void WhoCanNotBeMarkedLeavesNobodyMarked()
+    {
+        var watch = new Steered(Sturdy);
+        var awayCm = 7_500;
+        watch.Joins(1, _ => Post with { XCm = Post.XCm + awayCm });
+        watch.Joins(2, _ => InTheOpen);
+        watch.Acts = () => watch.Cell.Mark(1, watch.Turn, Watch.Id);
+        while (awayCm < SensorLock.MarkRangeCm - 20)
+        {
+            watch.Run(1);
+            awayCm += 48;
+        }
+
+        FightsBack(watch, 1, Watch.Id, every: 1);
+        while (!watch.Events.Exists(e => e is { Who: 1, Kind: FightEventKind.Went, HarmTenths: > 0 }))
+        {
+            watch.Run(1);
+            Assert.True(watch.Turn < Start + 100);
+        }
+
+        Assert.Equal((2, 2), (watch.Raised, HimIn(watch.Cell).Marked));
+
+        (watch.Acts, awayCm) = (null, SensorLock.MarkRangeCm + 30);
+        watch.Run(Sturdy.Opponent!.SeesLateTurns);
+        Assert.Equal((WatchDid.Fights, 1), watch.Said.Where(s => s.Did == WatchDid.Fights).Select(s => (s.Did, s.Whom)).Single());
+        Assert.Contains(watch.Cell.WatchSees!.Others, o => o.PlayerId == 1);
+        Assert.Equal((watch.Turn, WatchDid.Lowers, 2), RaisesAndLowers(watch)[^1]);
+        Assert.Null(HimIn(watch.Cell).Marked);
+
+        awayCm = SensorLock.MarkRangeCm - 30;
+        watch.Run(1);
+        Assert.Equal((watch.Turn, WatchDid.Raises, 1), RaisesAndLowers(watch)[^1]);
+        Assert.Equal(0, HimIn(watch.Cell).Lock);
+        Assert.Empty(watch.Presses);
+    }
+
+    private static List<(uint Turn, WatchDid Did, int Whom)> RaisesAndLowers(Steered watch) => [.. watch.Said.Where(s => s.Did is WatchDid.Raises or WatchDid.Lowers)];
 
     // One he fights goes outside and is let go of, now and then in the middle of an aim, and another stands inside. That one is not shot at with the aim
     // that was for the first: the shot comes to nothing, and the other is marked then, and warned as any.

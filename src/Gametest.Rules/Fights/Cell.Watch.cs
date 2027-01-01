@@ -261,17 +261,22 @@ public sealed partial class Cell
     }
 
     // A mark that is refused is asked for again in the next turn, as his mind says. It is not asked for on one who was not in his last picture, whom a
-    // window could not point at either: it would be refused, and the cell looks through everybody to say so. What is said is what has come of it: also
-    // that the rules have let go of one, as when that one fell.
+    // window could not point at either: it would be refused, and the cell looks through everybody to say so. Whoever he had marked until then he lets go
+    // of all the same, for he no longer means that one, and would stand with the weapon raised there for as long as he cannot mark the other. What is
+    // said is what has come of it: also that the rules have let go of one, as when that one fell.
     private void MarksAsHeWants(uint turn, Steering he, int whom)
     {
         if (whom == 0)
         {
             ClearMark(Fights.Watch.Id);
         }
-        else if (whom != WatchMarks().Target && WatchSees?.Others.Any(o => o.PlayerId == whom) == true)
+        else if (whom != WatchMarks().Target)
         {
-            Mark(Fights.Watch.Id, turn, whom);
+            var isInHisPicture = WatchSees?.Others.Any(o => o.PlayerId == whom) == true;
+            if (!isInHisPicture || Mark(Fights.Watch.Id, turn, whom) is null)
+            {
+                ClearMark(Fights.Watch.Id);
+            }
         }
 
         var marked = WatchMarks().Target;
