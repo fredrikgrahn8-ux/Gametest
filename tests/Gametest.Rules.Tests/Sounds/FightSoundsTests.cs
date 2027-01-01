@@ -1375,7 +1375,7 @@ public class FightSoundsTests
     private static StruckThings Behind(SoundPlace place) => Taking(s => s.By, place);
 
     // How the target of a shot is covered, or null while the two are not at hand, and where the thing is struck.
-    private static StruckThings Taking(Func<ShotSeenNow, Covered?> by, SoundPlace place) => 
+    private static StruckThings Taking(Func<ShotSeenNow, Covered?> by, SoundPlace place) =>
         new(new RoundsTaken(File, s => by(s) is { } degree ? new TakenBy(new Stood(degree, 0, 0.5), default, default) : null), (_, _) => place);
 
     private static ShotsTold Told(uint turn, params ToldShot[] shots) => new(turn, shots);

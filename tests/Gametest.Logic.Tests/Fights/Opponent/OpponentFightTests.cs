@@ -140,8 +140,19 @@ public class OpponentFightTests
         const int Late = 12;
         var planned = Ours with
         {
-            SeesDegrees = 200, RaisesWithinCm = 4_000, LowersBeyondCm = 4_200, KeepsWithinCm = 3_600, WarnsTurns = 50, WarnsAtLeastTurns = 30, WarnsUntilCm = 1_000,
-            WaitsTurns = 24, StandsBeforeAimTurns = 8, HeavyEveryTurns = 160, LooksForTurns = 30, GivesUpTurns = 140, QuietTurns = 140,
+            SeesDegrees = 200,
+            RaisesWithinCm = 4_000,
+            LowersBeyondCm = 4_200,
+            KeepsWithinCm = 3_600,
+            WarnsTurns = 50,
+            WarnsAtLeastTurns = 30,
+            WarnsUntilCm = 1_000,
+            WaitsTurns = 24,
+            StandsBeforeAimTurns = 8,
+            HeavyEveryTurns = 160,
+            LooksForTurns = 30,
+            GivesUpTurns = 140,
+            QuietTurns = 140,
         };
         var watch = new Fought(planned with { StandsTurns = 1_000 }, new(4, 0), headingCentiDegrees: -9_000) { Lock = 0 };
         List<int> way = [0]; // how far it has come, a turn at a time
