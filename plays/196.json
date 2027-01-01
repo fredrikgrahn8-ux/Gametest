@@ -25,8 +25,8 @@
   ],
   "feel": "a does he look as if he keeps watch, or as if he walks in a circle / b is it a fight, or two who shoot / c did you know why he raised the weapon, and did the warning feel fair / d how he goes to and fro in the fight: natural, odd / e when somebody had fallen: did you know why, and do you want one more; 1 to 5 each, or some words",
   "also": {
-    "sv": "Fyra frågor, svara med siffran först. *1*: är han för lätt, lagom eller för svår, sett till hur *träffad* du blev? *2*: och sett till hur *länge* striden varade? *3*: kändes varningen rättvis, och verkade han någon gång sova? *4*: du kröp, och det stod {The salvager hears you}: var det rätt?",
-    "en": "Too easy, right or too hard: 1 by how much I was hit, 2 by how long it lasted; 3 was the warning fair, and did he seem asleep at any time; 4 was \"The salvager hears you\" right for one who creeps"
+    "sv": "Fem frågor, svara med siffran först. *1*: är han för lätt, lagom eller för svår, sett till hur *träffad* du blev? *2*: och sett till hur *länge* striden varade? *3*: kändes varningen rättvis, och verkade han någon gång sova? *4*: du kröp, och det stod {The salvager hears you}: var det rätt? *5*: kunde du märka när du träffade honom?",
+    "en": "Too easy, right or too hard: 1 by how much I was hit, 2 by how long it lasted; 3 was the warning fair, and did he seem asleep at any time; 4 was \"The salvager hears you\" right for one who creeps; 5 could I tell when I hit him"
   },
   "untried": [
     {
@@ -95,7 +95,7 @@
         {
           "system": "Linux",
           "date": "2027-01-01",
-          "by": "AI, with a script that went through the page's steps in order in a small window: it pressed the keys, clicked on him and dragged with both mouse buttons; the window was not made larger with its button, nobody listened to the sounds, and logging out was not tried"
+          "by": "AI, with a script that went through the page's steps in order in a small window, before the questions were moved to where nobody shoots and the quiet after a fall got an end of its own: it pressed the keys, clicked on him and dragged with both mouse buttons; the window was not made larger with its button, nobody listened to the sounds, and logging out was not tried"
         }
       ],
       "overview": [
@@ -146,8 +146,7 @@
           "until": "Du ser honom gå. Han är liten på det här hållet, och ibland skymd av den höga lådan rakt fram.",
           "relies": [
             "alone"
-          ],
-          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+          ]
         },
         {
           "in": "alone",
@@ -255,9 +254,6 @@
           ]
         },
         {
-          "ask": 3
-        },
-        {
           "in": "alone",
           "do": "vänd dig om så fort han siktar, och jogga *rakt bort från honom* med [W]: förbi bilen och ut på andra sidan, tills du är långt utanför de låga lådorna. Gå sedan runt, utanför dem, tillbaka till där du började. Vänta där tills han går sitt varv igen.",
           "until": "Ingen siktar på dig, och ingen text om det står kvar.",
@@ -265,6 +261,9 @@
             "W"
           ],
           "looksWrong": "går du i stället ut samma väg som du kröp kommer du ut framför honom, och då kan han skjuta. Det är ingen fara: fortsätt ut. Det som har gått av {Suit} blir helt igen först när någon av er har fallit."
+        },
+        {
+          "ask": 3
         },
         {
           "in": "alone",
@@ -294,7 +293,7 @@
         },
         {
           "in": "alone",
-          "do": "nu stannar du kvar. Ha ingen markerad. Gå in som nyss med [W], när du ser honom, ungefär mitt för den närmaste *höga* lådan. Släpp [W] när det står {Someone aims at you}. *Stå stilla*, och titta på honom.",
+          "do": "nu stannar du kvar. Ha ingen markerad. Vänta där du började tills du *ser* honom. Jogga då in med [W], rakt mot den *höga* lådan som är närmast dig, så att du har den nära när han skjuter. Släpp [W] när det står {Someone aims at you}. *Stå stilla*, och titta på honom.",
           "until": "Efter ungefär fem sekunder skjuter han: det smäller, och talet efter {Suit} nere till vänster sjunker. Från och med nu slåss ni.",
           "up": [
             "W"
@@ -306,17 +305,14 @@
         {
           "in": "alone",
           "do": "gå genast bakom den närmaste *höga* lådan med [W], så att den står mellan er. Stanna där i några sekunder.",
-          "until": "Så länge lådan står mellan er kan han inte träffa dig. Han går medan han letar, så du kan behöva flytta dig. Tänk efter: hade du hunnit dit *innan* han sköt, om du hade velat?",
+          "until": "Så länge lådan står mellan er kan han inte träffa dig. Han går medan han letar, så du kan behöva flytta dig. Tänk efter: hade du hunnit dit *innan* han sköt, om du hade velat? Kom ihåg vad du tyckte: du får frågan när striden är slut och du är ute igen.",
           "up": [
             "W"
           ],
           "shows": [
             5
           ],
-          "looksWrong": "texten {Someone aims at you} kan gå bort någon sekund *innan* han skjuter, fast han fortfarande siktar: titta på honom och inte bara på texten. Ser han dig inte på några sekunder kommer han joggande längs sitt varv för att leta. Det är rätt."
-        },
-        {
-          "ask": 5
+          "looksWrong": "texten {Someone aims at you} går bort efter ungefär åtta sekunder, också om han fortfarande siktar: titta på honom och inte bara på texten. Ser han dig inte på några sekunder kommer han joggande längs sitt varv för att leta. Det är rätt."
         },
         {
           "in": "alone",
@@ -334,12 +330,13 @@
           ],
           "relies": [
             "fights"
-          ]
+          ],
+          "looksWrong": "när han vrider sig på stället kan fötterna glida eller sväva lite över marken. Det är känt och görs om senare. Skriv bara om det störde dig."
         },
         {
           "in": "alone",
           "do": "slåss tills en av er faller. Försvinner han bakom något: gå åt sidan med [A] eller [D] tills du ser honom. Har de fyra hörnen gått bort: klicka på honom igen.",
-          "until": "Han faller, oftast efter tjugo till trettio sekunder. Föll du i stället: du står upp igen där du började. Vänta på {Whole again} och försök *en* gång till.",
+          "until": "Han faller, oftast efter tjugo till trettio sekunder. Föll du i stället: du står upp igen där du började. Vänta på {Whole again} och försök *en* gång till. *När han har fallit: gå direkt till nästa steg*, för du ska svara på frågorna där ute.",
           "up": [
             "A",
             "D"
@@ -352,14 +349,8 @@
           "looksWrong": "han stannar för den långa salvan en gång i en strid, sällan två, och aldrig det första han gör. Missade du det: titta efter det i en av de sista striderna, och svara på mening 6 först då."
         },
         {
-          "ask": 6
-        },
-        {
-          "ask": 7
-        },
-        {
           "in": "alone",
-          "do": "jogga ut till där du började, långt utanför de låga lådorna. Stå där i en halv minut, och gör ingenting.",
+          "do": "jogga ut till där du började, långt utanför de låga lådorna, innan han har rest sig. Står du redan där: stå kvar. Stå där i en halv minut, och gör ingenting. Sedan kommer fyra frågor. Stå kvar där ute medan du svarar på dem.",
           "until": "Det har stått {Whole again}. Han står upp igen och går sitt varv. Ingen skjuter, och ingen siktar på dig.",
           "up": [
             "W"
@@ -367,7 +358,16 @@
           "shows": [
             8
           ],
-          "looksWrong": "det kan dröja en stund efter ett fall innan han bryr sig om dig igen. Det är med flit: nästa strid ska inte börja medan någon reser sig."
+          "looksWrong": "lugnet efter ett fall varar i ungefär fjorton sekunder, räknat från fallet. Är du kvar inne på hans plats då, så varnar han dig igen som första gången, och sedan skjuter han. Gå ut, så slutar han."
+        },
+        {
+          "ask": 5
+        },
+        {
+          "ask": 6
+        },
+        {
+          "ask": 7
         },
         {
           "ask": 8
@@ -382,20 +382,21 @@
           "numbers": "shots",
           "shows": [
             9
-          ]
+          ],
+          "looksWrong": "försvinner du bakom en hög låda i några sekunder kan han jogga en bit längs sitt varv för att få syn på dig. Han går aldrig ifrån sitt varv, och det räknas inte som att han kommer efter."
         },
         {
           "ask": 9
         },
         {
           "in": "alone",
-          "do": "slåss nu *precis som du vill*, upp till fem gånger, och sluta när du vill. Prova gärna att skjuta medan du joggar åt sidan, och att vara bakom en hög låda när han stannar. Gå ut mellan striderna och vänta på {Whole again}.",
+          "do": "slåss nu *precis som du vill*, upp till fem gånger, och sluta när du vill. Prova gärna att skjuta medan du joggar åt sidan, och att vara bakom en hög låda när han stannar. Gå ut mellan striderna och vänta på {Whole again}. Lägg märke till om du kan se eller höra när du *träffar* honom. Jogga ut när du är klar, och stå där ute medan du svarar.",
           "until": "Du har fått nog, eller vill ha en till: lägg märke till vilket.",
           "numbers": "shots"
         },
         {
           "in": "page",
-          "do": "tänk efter medan du minns det, för du får frågorna nedanför. Är han *för lätt, lagom eller för svår*: först för hur *träffad* du blev, och sedan för hur *länge* striden varade? Kändes *varningen* rättvis? Verkade han någon gång *sova*? Och när du kröp och det stod {The salvager hears you}: var det rätt?",
+          "do": "tänk efter medan du minns det, för du får frågorna nedanför. Är han *för lätt, lagom eller för svår*: först för hur *träffad* du blev, och sedan för hur *länge* striden varade? Kändes *varningen* rättvis? Verkade han någon gång *sova*? Och när du kröp och det stod {The salvager hears you}: var det rätt? Och till sist: *kunde du märka när du träffade honom?*",
           "until": "Du vet ungefär vad du tycker. Han har samma dräkt och samma vapen som du. Han lär sig ta skydd i en senare del, så säg inget om det än."
         },
         {

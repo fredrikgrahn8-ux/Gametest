@@ -74,6 +74,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | A window started alone, without a second one, opens at 1152 by 648 and is not placed; for an evening that is small | combat part 6, not merged yet |
 | The words when somebody aims at you say to get more than 100 m away, which is how far a shot reaches. The salvager lets go already at about 42 m, or outside the place: the words are true of everybody and not the shortest way out of this | combat part 6, not merged yet |
 | Whoever stops and turns in the same moment can tick a little way round with the whole body, stand still for a quarter of a second, and then turn | combat part 6, not merged yet |
+| When a body turns on the spot, its feet swivel on the ground or hover a little above it, seen from near | combat part 6, not merged yet |
 | When the other one takes aim with the long burst, the body alone does not show it at 20 m: the words carry the warning. When they are not marked, one's own head also hides them. A stance down on one knee, and what to do about the camera and one's own head, were named for later | combat part 5b, not merged yet |
 | The cable's hanging lines break up, and the planet looks smeared beside the rest. Both are the game's own look | the still scene of the silo, 30 December 2026 |
 | The earth heaps at the silo's legs go black in its shadow and look like holes on plain sand (`highland_ground.gdshaderinc`, about line 402) | the still scene of the silo, 30 December 2026 |
