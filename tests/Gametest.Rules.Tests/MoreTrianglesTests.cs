@@ -235,6 +235,42 @@ public class MoreTrianglesTests
         Assert.All(after.Holds.Chunk(4), holds => Assert.Equal(1, holds.Sum(), 1e-3f));
     }
 
+    [Theory]
+    [InlineData("man_heavy", "LegGuards")]
+    [InlineData("man_hunter", "ChestPlate")]
+    [InlineData("woman_light", "Whole")]
+    [InlineData("woman_hunter", "Hair")]
+    public void NeighboursAreDrawnTogetherAsInTheFormItIsMadeFrom(string suit, string part)
+    {
+        var before = Worn(suit, part);
+
+        foreach (var more in (double[])[1.25, 1.5, 2])
+        {
+            var after = MoreTriangles.Of(before, (int)(Count(before) * more));
+            Assert.InRange(PointsWorkedOut(after) / Count(after), 0, PointsWorkedOut(before) / Count(before));
+        }
+    }
+
+    /// <summary>How many times a card works out a point when it remembers the last 16. With the same triangles in another order it has more or less to do, and then it is not the number of triangles that is measured.</summary>
+    private static double PointsWorkedOut(SkinnedForm form)
+    {
+        var (remembered, times) = (new Queue<int>(), 0);
+        foreach (var point in form.Triangles)
+        {
+            if (!remembered.Contains(point))
+            {
+                times++;
+                remembered.Enqueue(point);
+                if (remembered.Count > 16)
+                {
+                    remembered.Dequeue();
+                }
+            }
+        }
+
+        return times;
+    }
+
     private static int Count(SkinnedForm form) => form.Triangles.Length / 3;
 
     private static IEnumerable<(Vector3 A, Vector3 B, Vector3 C)> Corners(SkinnedForm form) => form.Triangles.Chunk(3).Select(t => (form.At[t[0]], form.At[t[1]], form.At[t[2]]));

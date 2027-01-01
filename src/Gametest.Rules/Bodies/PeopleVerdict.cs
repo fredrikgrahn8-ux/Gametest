@@ -33,7 +33,7 @@ public enum PeopleAnswer
     NotFair,
 }
 
-/// <summary>The limits of the measure of twelve people near by, and the words it ends in, for somebody who has only pressed a button: the answer first.</summary>
+/// <summary>The limits of the measure of twelve people near by, and the words it ends in, for somebody who has only pressed a button: the answer first. A time is judged as it is shown, with one decimal, so that nobody reads 28.0 beside a limit of 28.0 and is told no.</summary>
 public static class PeopleVerdict
 {
     /// <summary>Of the 33.3 ms that a picture may take at 30 a second, what a whole evening adds is left.</summary>
@@ -42,18 +42,18 @@ public static class PeopleVerdict
     /// <summary>30 pictures a second.</summary>
     public const double MostNineteenOfTwentyMs = 33.3;
 
-    /// <summary>How much the same row may differ, first and last, on a calm computer.</summary>
+    /// <summary>How much the same row may differ, first and last, on a calm computer, and how much faster than the row before it one with more to draw may be.</summary>
     public const double MostDriftMs = 1.5;
 
     /// <summary>How much the stand-ins' cost may differ from the real forms', the larger of the two.</summary>
     public const double MostUnlike = 0.10;
     public const double MostUnlikeMs = 1;
 
-    /// <summary>How much the rise in triangles drawn may differ from what it should be.</summary>
+    /// <summary>How much the rise in triangles drawn may differ from what it should be, and those of the two rows with 18 000 from each other.</summary>
     public const double MostMiscounted = 0.02;
 
-    // A sum that is just at a limit can be a little over it in the computer's numbers.
-    private const double Rounding = 1e-9;
+    private const string CloseAndPress = "Close other programs, then press the button again.";
+    private const string NoAnswer = "So this test gives no answer. Close other programs and press the button once more. If it says the same, send the whole table.";
 
     // What is added to each of the twelve from the second row to the third, and from the third to the fourth.
     private const double FirstRise = 15_000 - 12_250;
@@ -89,16 +89,26 @@ public static class PeopleVerdict
         var (today, fifteen, eighteen, newWay, coarse) = (Row(Today), Row(Fifteen), Row(Eighteen), Row(NewWay), Row(Coarse));
 
         var drift = Math.Abs(Row(TodayAgain).AverageMs - today.AverageMs);
-        if (drift > MostDriftMs + Rounding)
+        if (Shown(drift) > MostDriftMs)
         {
-            return (PeopleAnswer.Again, $"RUN IT AGAIN\nThe same twelve people were measured first and last, and the two differ by {Ms(drift)}. The most is {Ms(MostDriftMs)}.\nClose other programs, then press the button again.");
+            return (PeopleAnswer.Again, $"RUN IT AGAIN\nThe same twelve people were measured first and last, and the two differ by {Ms(drift)}. The most is {Ms(MostDriftMs)}.\n{CloseAndPress}");
         }
 
-        var cost = today.AverageMs - Row(Alone).AverageMs;
-        var unlike = Math.Abs(coarse.AverageMs - today.AverageMs);
-        if (unlike > Math.Max(MostUnlikeMs, cost * MostUnlike) + Rounding)
+        // More to draw is never that much faster: either the row was not drawn, as when its window is covered, or the one before it was disturbed.
+        foreach (var (less, more) in new[] { (today, fifteen), (fifteen, eighteen), (eighteen, newWay) })
         {
-            return (PeopleAnswer.NotFair, $"NOT FAIR\nThe test's own clothes do not cost what real ones do: they differ by {Ms(unlike)} at the same number of triangles.\nSo this test gives no answer. Nothing is wrong with your computer.");
+            var faster = less.AverageMs - more.AverageMs;
+            if (Shown(faster) > MostDriftMs)
+            {
+                return (PeopleAnswer.Again, $"RUN IT AGAIN\n\"{more.What}\" was {Ms(faster)} faster than \"{less.What}\", which has less to draw. The most is {Ms(MostDriftMs)}.\nLeave this window in front for the whole test. {CloseAndPress}");
+            }
+        }
+
+        var mostUnlike = Math.Max(MostUnlikeMs, (today.AverageMs - Row(Alone).AverageMs) * MostUnlike);
+        var unlike = Math.Abs(coarse.AverageMs - today.AverageMs);
+        if (Shown(unlike) > Shown(mostUnlike))
+        {
+            return (PeopleAnswer.NotFair, $"NOT FAIR\nThe test's own clothes do not cost what real ones do: they differ by {Ms(unlike)} at the same number of triangles. The most is {Ms(mostUnlike)}.\n{NoAnswer}");
         }
 
         // How many times each is drawn, for the picture and for the shadows, is the same in all rows, so the two rises are to each other as the triangles added.
@@ -106,7 +116,12 @@ public static class PeopleVerdict
         var expected = first * SecondRise / FirstRise;
         if (first <= 0 || Math.Abs(second - expected) > expected * MostMiscounted)
         {
-            return (PeopleAnswer.NotFair, string.Create(CultureInfo.InvariantCulture, $"NOT FAIR\nThe triangles drawn did not rise as they should: by {first} and then by {second}.\nSo this test gives no answer. Nothing is wrong with your computer."));
+            return (PeopleAnswer.NotFair, string.Create(CultureInfo.InvariantCulture, $"NOT FAIR\nThe triangles drawn did not rise as they should: by {first} and then by {second}.\n{NoAnswer}"));
+        }
+
+        if (Math.Abs(newWay.Triangles - eighteen.Triangles) > eighteen.Triangles * MostMiscounted)
+        {
+            return (PeopleAnswer.NotFair, string.Create(CultureInfo.InvariantCulture, $"NOT FAIR\nThe two rows with 18 000 triangles for each person were not drawn alike: {eighteen.Triangles} triangles and {newWay.Triangles}.\n{NoAnswer}"));
         }
 
         // What the new way costs; that it was measured as less than nothing is chance, and is not counted as a gain.
@@ -119,8 +134,10 @@ public static class PeopleVerdict
         if (!Passes(today))
         {
             return bearsEighteen || bearsFifteen
-                ? (PeopleAnswer.Again, "RUN IT AGAIN\nToday's people were too slow, but people with more triangles were not. Both cannot be true.\nClose other programs, then press the button again.")
-                : (PeopleAnswer.NotTwelve, $"NO, AND NOT TWELVE\nTwelve people near by are too much already as they are today, so it is not the new clothes' fault.\n{Told(today)}");
+                ? (PeopleAnswer.Again, "RUN IT AGAIN\nToday's people were too slow, but people with more triangles were not. Both cannot be true.\n" + CloseAndPress)
+                : Passes(Row(Alone))
+                    ? (PeopleAnswer.NotTwelve, $"NO, AND NOT TWELVE\nTwelve people near by are too much already as they are today, so it is not the new clothes' fault.\n{Told(today)}")
+                    : (PeopleAnswer.NotTwelve, $"NO, AND NOT TWELVE\nEven you alone are too slow here, so it is neither the twelve people's fault nor the new clothes'.\nYou alone: {Told(Row(Alone))}");
         }
 
         if (bearsEighteen)
@@ -129,16 +146,22 @@ public static class PeopleVerdict
         }
 
         return bearsFifteen
-            ? (PeopleAnswer.Between, $"BETWEEN, 15 000\n18 000 triangles for each person is too much, but 15 000 is not.\nAt 18 000: {Told(newWay)}\nAt 15 000: {Told(fifteenNewWay)}")
-            : (PeopleAnswer.No, $"NO\nYour computer can show twelve people near by as they are today, but not with more triangles.\nAt 15 000: {Told(fifteenNewWay)}");
+            ? (PeopleAnswer.Between, $"BETWEEN, 15 000\n18 000 triangles for each person is too much, but 15 000 is not.\nAt 18 000: {Told(newWay)}\nAt 15 000, reckoned from three rows: {Told(fifteenNewWay, "one picture would take", "would take")}")
+            : (PeopleAnswer.No, $"NO\nYour computer can show twelve people near by as they are today, but not with more triangles.\nAt 15 000, reckoned from three rows: {Told(fifteenNewWay, "one picture would take", "would take")}");
     }
 
     private static bool Measured(double ms) => double.IsFinite(ms) && ms > 0;
 
-    private static bool Passes(PeopleRow row) => row.AverageMs <= MostAverageMs + Rounding && row.NineteenOfTwentyMs <= MostNineteenOfTwentyMs + Rounding;
+    private static bool Passes(PeopleRow row) => Shown(row.AverageMs) <= MostAverageMs && Shown(row.NineteenOfTwentyMs) <= MostNineteenOfTwentyMs;
 
-    private static string Told(PeopleRow row) =>
-        $"One picture took {Ms(row.AverageMs)} on average (the most is {Ms(MostAverageMs)}), and nineteen of twenty took at most {Ms(row.NineteenOfTwentyMs)} (the most is {Ms(MostNineteenOfTwentyMs)}).";
+    private static string Told(PeopleRow row, string one = "One picture took", string nineteen = "took") =>
+        $"{one} {Ms(row.AverageMs)} on average (the most is {Ms(MostAverageMs)}), and nineteen of twenty {nineteen} at most {Ms(row.NineteenOfTwentyMs)} (the most is {Ms(MostNineteenOfTwentyMs)}).";
 
-    private static string Ms(double ms) => ms.ToString("0.0", CultureInfo.InvariantCulture) + " ms";
+    /// <summary>A time as it is shown, and as it is judged.</summary>
+    public static string Ms(double ms) => Decimal(ms) + " ms";
+
+    // Read back from the same text, so that what is judged and what is read are never rounded differently.
+    private static double Shown(double ms) => double.Parse(Decimal(ms), CultureInfo.InvariantCulture);
+
+    private static string Decimal(double ms) => ms.ToString("0.0", CultureInfo.InvariantCulture);
 }

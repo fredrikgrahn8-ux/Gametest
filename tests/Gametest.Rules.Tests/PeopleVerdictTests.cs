@@ -10,6 +10,9 @@ public class PeopleVerdictTests
     [Theory]
     [InlineData(28.0, 33.3, PeopleAnswer.Yes)]
     [InlineData(28.1, 33.3, PeopleAnswer.Between)]
+    [InlineData(28.04, 33.34, PeopleAnswer.Yes)] // shown as 28.0 and 33.3
+    [InlineData(28.06, 33.3, PeopleAnswer.Between)]
+    [InlineData(28.0, 33.36, PeopleAnswer.Between)]
     [InlineData(28.0, 33.4, PeopleAnswer.Between)]
     public void EighteenThousandIsBorneWhenTheNewClothesWayIs(double average, double nineteen, PeopleAnswer expected)
     {
@@ -56,6 +59,8 @@ public class PeopleVerdictTests
     [Theory]
     [InlineData(20.1, 21.6, PeopleAnswer.Yes)]
     [InlineData(20.1, 21.7, PeopleAnswer.Again)]
+    [InlineData(20, 21.54, PeopleAnswer.Yes)]
+    [InlineData(20, 21.56, PeopleAnswer.Again)]
     [InlineData(21.6, 20.1, PeopleAnswer.Yes)]
     [InlineData(21.7, 20.1, PeopleAnswer.Again)]
     public void WhenTheFirstAndTheLastAreNotAlikeItIsRunAgain(double first, double last, PeopleAnswer expected)
@@ -70,6 +75,8 @@ public class PeopleVerdictTests
     // The twelve cost 20 ms: a tenth of it is 2.
     [InlineData(5, 25, 27.0, PeopleAnswer.Yes)]
     [InlineData(5, 25, 27.2, PeopleAnswer.NotFair)]
+    [InlineData(5, 25, 27.04, PeopleAnswer.Yes)]
+    [InlineData(5, 25, 27.06, PeopleAnswer.NotFair)]
     [InlineData(5, 25, 23.0, PeopleAnswer.Yes)]
     [InlineData(5, 25, 22.8, PeopleAnswer.NotFair)]
     // They cost 4 ms: then it is 1 ms that counts.
@@ -77,7 +84,7 @@ public class PeopleVerdictTests
     [InlineData(5, 9, 10.1, PeopleAnswer.NotFair)]
     public void WhenTheStandInCostsAnotherThanTheRealItIsNotFair(double alone, double today, double coarse, PeopleAnswer expected)
     {
-        var (answer, words) = PeopleVerdict.Of(Rows((Alone, alone, 12), (Today, today, 29), (TodayAgain, today, 29), (Coarse, coarse, 30)));
+        var (answer, words) = PeopleVerdict.Of(Rows((Alone, alone, 12), (Today, today, 29), (TodayAgain, today, 29), (Coarse, coarse, 30), (Fifteen, 26, 30), (Eighteen, 27, 31), (NewWay, 27.5, 32)));
 
         Assert.Equal(expected, answer);
         Assert.Equal(expected == PeopleAnswer.NotFair, words.StartsWith("NOT FAIR\n", StringComparison.Ordinal));
@@ -120,7 +127,73 @@ public class PeopleVerdictTests
 
     [Fact]
     public void WhenFewerTrianglesAreNotBorneButMoreAreItIsRunAgain() =>
-        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(Rows((Today, 28.1, 32), (Coarse, 28.1, 32), (TodayAgain, 28.1, 32), (Eighteen, 27.5, 32), (NewWay, 28, 32))).Answer);
+        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(Rows((Today, 28.1, 32), (Coarse, 28.1, 32), (TodayAgain, 28.1, 32), (Fifteen, 28, 32), (Eighteen, 27.5, 32), (NewWay, 28, 32))).Answer);
+
+    [Theory]
+    [InlineData(Fifteen, 25, PeopleAnswer.Yes)]
+    [InlineData(Fifteen, 24.9, PeopleAnswer.Again)]
+    [InlineData(Eighteen, 25, PeopleAnswer.Yes)]
+    [InlineData(Eighteen, 24.9, PeopleAnswer.Again)]
+    [InlineData(NewWay, 25, PeopleAnswer.Yes)]
+    [InlineData(NewWay, 24.9, PeopleAnswer.Again)]
+    public void WhenMoreToDrawTookLessTimeItIsRunAgain(int row, double average, PeopleAnswer expected)
+    {
+        // All at 26.5 but the one, and those after it as fast as it: 1.5 ms less is borne, and no more.
+        var rows = new[] { Today, Coarse, TodayAgain, Fifteen, Eighteen, NewWay }.Select(r => (r, r is >= Fifteen and <= NewWay && r >= row ? average : 26.5, 30.0)).ToArray();
+
+        var (answer, words) = PeopleVerdict.Of(Rows(rows));
+
+        Assert.Equal(expected, answer);
+        Assert.Equal(expected == PeopleAnswer.Again, words.StartsWith("RUN IT AGAIN\n", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ACoveredWindowGivesNoYes()
+    {
+        // Little was drawn in the row that is judged, and so it was fast.
+        var rows = Rows((Eighteen, 34, 40), (NewWay, 5, 6));
+        rows[NewWay] = rows[NewWay] with { Triangles = 0 };
+
+        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(rows).Answer);
+    }
+
+    [Fact]
+    public void WhenOnlyEighteenThousandWasDisturbedFifteenIsNotBorneForIt() =>
+        // What the new way costs cannot be told when the row it is taken from was slow by chance.
+        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(Rows((Fifteen, 27, 32), (Eighteen, 36, 42), (NewWay, 31, 36))).Answer);
+
+    [Theory]
+    [InlineData(3_141_000, PeopleAnswer.Yes)]
+    [InlineData(3_142_000, PeopleAnswer.NotFair)]
+    [InlineData(3_019_000, PeopleAnswer.Yes)]
+    [InlineData(3_018_000, PeopleAnswer.NotFair)]
+    [InlineData(0, PeopleAnswer.NotFair)]
+    public void WhenTheNewWayIsNotDrawnWithAsManyTrianglesItIsNotFair(long triangles, PeopleAnswer expected)
+    {
+        // 18 000 each is 3 080 000 for the whole picture.
+        var rows = Rows();
+        rows[NewWay] = rows[NewWay] with { Triangles = triangles };
+
+        Assert.Equal(expected, PeopleVerdict.Of(rows).Answer);
+    }
+
+    [Fact]
+    public void WhatIsReckonedIsNotToldAsMeasured()
+    {
+        Assert.Contains("At 15 000, reckoned from three rows: one picture would take 23.0 ms", PeopleVerdict.Of(Rows((NewWay, 24, 34))).Words, StringComparison.Ordinal);
+        Assert.Contains("At 15 000, reckoned from three rows: one picture would take 30.0 ms", PeopleVerdict.Of(Rows((Fifteen, 28, 30), (Eighteen, 29, 31), (NewWay, 31, 34))).Words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenOneAloneIsTooSlowTheTwelveAreNotBlamed()
+    {
+        (int, double, double)[] slow = [(Today, 32, 36), (Coarse, 32, 36), (TodayAgain, 32, 36), (Fifteen, 33, 37), (Eighteen, 34, 38), (NewWay, 35, 39)];
+
+        Assert.DoesNotContain("you alone", PeopleVerdict.Of(Rows(slow)).Words, StringComparison.Ordinal);
+        var (answer, words) = PeopleVerdict.Of(Rows([.. slow, (Alone, 29, 33)]));
+        Assert.Equal(PeopleAnswer.NotTwelve, answer);
+        Assert.Contains("Even you alone", words, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void TheDuskIsToldAndNotJudged() => Assert.Equal(PeopleAnswer.Yes, PeopleVerdict.Of(Rows((Dusk, 60, 80))).Answer);

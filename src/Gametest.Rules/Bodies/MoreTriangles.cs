@@ -48,6 +48,9 @@ public static class MoreTriangles
         private readonly List<int> triangles;
         private readonly List<Vector3>[] shapes;
 
+        // Which triangle is drawn after each. A new half comes right after the one it is cut from: a card remembers the last few points it has worked out, and neighbours far apart in the list would cost more than their number.
+        private readonly List<int> after;
+
         // Points in the same place are one place, whatever else tells them apart: an edge goes between two places, so the two sides of a seam are one edge.
         private readonly List<int> places = [];
         private int placeCount;
@@ -62,6 +65,7 @@ public static class MoreTriangles
             (at, normals, tangents, uvs, colours) = ([.. form.At], [.. form.Normals], [.. form.Tangents], [.. form.Uvs], [.. form.Colours]);
             (bones, holds, triangles) = ([.. form.Bones], [.. form.Holds], [.. form.Triangles]);
             shapes = [.. form.Shapes.Select(s => s.ToList())];
+            after = [.. Enumerable.Range(1, triangles.Count / 3)];
 
             var known = new Dictionary<Vector3, int>();
             foreach (var point in at)
@@ -99,7 +103,18 @@ public static class MoreTriangles
             }
         }
 
-        public SkinnedForm Form() => new([.. at], [.. normals], [.. tangents], [.. uvs], [.. colours], [.. bones], [.. holds], [.. triangles], [.. shapes.Select(s => s.ToArray())]);
+        public SkinnedForm Form() => new([.. at], [.. normals], [.. tangents], [.. uvs], [.. colours], [.. bones], [.. holds], InOrder(), [.. shapes.Select(s => s.ToArray())]);
+
+        private int[] InOrder()
+        {
+            var ordered = new int[triangles.Count];
+            for (var (triangle, to) = (0, 0); to < ordered.Length; triangle = after[triangle], to += 3)
+            {
+                triangles.CopyTo(triangle * 3, ordered, to, 3);
+            }
+
+            return ordered;
+        }
 
         private void Halve((int Low, int High) edge)
         {
@@ -127,6 +142,8 @@ public static class MoreTriangles
                 var other = triangles.Count / 3;
                 triangles[Next(corner)] = middle;
                 triangles.AddRange([middle, to, across]);
+                after.Add(after[triangle]);
+                after[triangle] = other;
 
                 var leaves = edges[Edge(to, across)];
                 leaves[leaves.IndexOf(triangle)] = other;
