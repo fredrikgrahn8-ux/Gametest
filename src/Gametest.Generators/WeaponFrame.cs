@@ -102,6 +102,13 @@ public sealed record WeaponFrame(string Key, string Name)
         parts.All.Where(p => !Slots.Contains(p.Slot)).Select(p => HasNo(Name, p.Slot)).FirstOrDefault()
         ?? Slots.Where(slot => !parts.Has(slot)).Select(slot => $"the {Name} has a {Word(slot)}, and no part is told for it").FirstOrDefault();
 
+    /// <summary>The key of the part that a slot has at first.</summary>
+    /// <exception cref="ArgumentException">The frame tells none, or one that it does not take.</exception>
+    internal string FirstIn(CarbineSlot slot) =>
+        !First.TryGetValue(slot, out var key) ? throw new ArgumentException($"the {Name} has a {Word(slot)}, and does not say which part it has there at first", nameof(slot))
+        : Takes?.Contains(key) == false ? throw new ArgumentException($"the {Name} has the part '{key}' at first, and does not take it", nameof(slot))
+        : key;
+
     /// <summary>That there is no such slot, as it is said wherever it is asked for.</summary>
     internal static string HasNo(string name, CarbineSlot slot) => $"the {name} has no {Word(slot)}";
 

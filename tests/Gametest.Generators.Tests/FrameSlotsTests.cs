@@ -15,6 +15,8 @@ public class FrameSlotsTests
     /// <summary>In every test here, and in no other, the bare frame is one of the library's drafts.</summary>
     public FrameSlotsTests() => BareFrame.AsDraft();
 
+    private static readonly string[] StockLengths = ["stock 200", "stock 0"];
+
     private static CarbineParts First => CarbineParts.FirstOf(Bare);
 
     [Fact]
@@ -67,6 +69,32 @@ public class FrameSlotsTests
         Assert.All(Enumerable.Range(150, 71), x => Assert.Equal(m.BarrelRadius, m.BarrelRadiusAt(x)));
         // Also where two places between which another barrel narrows would be the same one.
         Assert.Equal(9.5, Bare.Layout(Usual with { BarrelMm = 109 }).BarrelRadiusAt(195));
+    }
+
+    /// <summary>Whoever builds something from where a stock or a handguard is, is told that there is none and gets no number.</summary>
+    [Fact]
+    public void APlaceOnWhatIsNotThereIsNoNumber()
+    {
+        var m = Bare.Layout(Usual);
+        void None(string what, params Func<double>[] asked) => Assert.All(asked, ask => Assert.Contains($"no {what} on this weapon", Assert.Throws<InvalidOperationException>(() => _ = ask()).Message, StringComparison.Ordinal));
+        None("handguard", () => m.GuardBack, () => m.GuardFront, () => m.SpineFront, () => m.GuardUnderside(160), () => m.GuardHalf(160), () => m.SpineTop(160), () => m.NarrowsFrom);
+        None("stock", () => m.CheekX, () => m.Butt);
+        foreach (var (way, what) in new[] { (FeedWay.BehindGrip, "stock"), (FeedWay.Forward, "handguard"), (FeedWay.Top, "handguard") })
+        {
+            Assert.Contains($"no {what} on this weapon, and so no room for a feed", Assert.Throws<ArgumentException>(() => CarbineJoint.Of(CarbineSlot.Feed, m, way)).Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>What a frame has at first is told for every slot, and is something that it takes.</summary>
+    [Fact]
+    public void AFrameTellsWhatItHasAtFirst()
+    {
+        var silent = Bare with { First = Bare.First.Where(first => first.Key != CarbineSlot.Feed).ToDictionary() };
+        Assert.Contains("the bare frame has a feed, and does not say which part it has there at first", Assert.Throws<ArgumentException>(() => CarbineParts.FirstOf(silent)).Message, StringComparison.Ordinal);
+        var other = Bare with { Takes = Bare.Takes!.Where(key => key != "muzzle-flush").ToHashSet() };
+        Assert.Contains("the bare frame has the part 'muzzle-flush' at first, and does not take it", Assert.Throws<ArgumentException>(() => CarbineParts.FirstOf(other)).Message, StringComparison.Ordinal);
+        // One that is told is not asked about.
+        Assert.Equal("muzzle-slim", CarbineParts.StoredOn(other, "muzzle-slim")[CarbineSlot.Muzzle].Key);
     }
 
     [Theory]
@@ -267,6 +295,28 @@ public class FrameSlotsTests
         Assert.Contains(new CarbineRules(other, Usual).FrameFaults(), fault => fault.Contains("one thing of its Stock and its layout another", StringComparison.Ordinal));
     }
 
+    /// <summary>What is in the way of a magazine in the grip is found by the rules as well as by the fit, each in its own way of reckoning.</summary>
+    [Fact]
+    public void TheRulesFindWhatIsInTheWayUnderTheGrip()
+    {
+        // Something that hangs under the grip's foot, clear of the magazine where it sits.
+        var m = Bare.Layout(Usual);
+        var ((x, y), plain) = (m.OnGrip(m.Magazine + 12), CarbineLibrary.Find("grip-plain"));
+        TargetPart loop = new("test loop", CarbinePlainParts.Box(new(x - 6, x + 6, y - 2, y + 2, 5)), Treatment.TreatedSteel);
+        var hung = First.With(plain with { Build = at => [.. plain.Build(at), loop] });
+        Assert.Equal("the plain grip is in the way of the hand that takes out the test grip magazine", new CarbineFit(Bare, Usual).WhyNot(hung));
+        Assert.Contains("test loop is in the way of taking out the test grip magazine", new CarbineRules(Bare, Usual).Report(hung), StringComparison.Ordinal);
+
+        // Room that the frame keeps for another slot's part.
+        var kept = Bare with { KeptFree = (at, parts) => [.. Bare.KeptFree(at, parts), new("the test room", new(x - 6, x + 6, y - 2, y + 2, 5)) { For = CarbineSlot.Sight }] };
+        Assert.Equal("the test room is in the way of the hand that takes out the test grip magazine", new CarbineFit(kept, Usual).WhyNot(First));
+        Assert.Contains("the test room is in the way of taking out the test grip magazine", new CarbineRules(kept, Usual).Report(First), StringComparison.Ordinal);
+
+        // A grip whose axis is not in it holds no magazine.
+        var ahead = First.With(plain with { Build = at => plain.Build(at).Select(b => b with { Mesh = CarbinePlainParts.Box(new(60, 90, -m.Top - 90, -m.Top + 5, 14)) }) });
+        Assert.Contains("the test grip magazine is not in the grip", new CarbineRules(Bare, Usual).Report(ahead), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ItsLineCanBeReadBack()
     {
@@ -289,7 +339,9 @@ public class FrameSlotsTests
         // A name that is not known has to be followed by all, but for the feed and the grip, as on any weapon.
         Assert.Equal(First.All, CarbineLine.Read("weighty: frame-bare, sight-trestle, muzzle-flush").Mix.Parts.All);
         Assert.Contains("does not tell all its parts", Assert.Throws<FormatException>(() => CarbineLine.Read("weighty: frame-bare, muzzle-flush")).Message, StringComparison.Ordinal);
-        Assert.Contains("is from 0 to 0 mm, not 200", Assert.Throws<FormatException>(() => CarbineLine.Read("frame-bare, stock 200")).Message, StringComparison.Ordinal);
+        // A stock's length is asked for as little as a stock is, also when it is nought.
+        Assert.All(StockLengths, length =>
+            Assert.Contains("cannot be made: the bare frame has no stock", Assert.Throws<FormatException>(() => CarbineLine.Read($"frame-bare, {length}")).Message, StringComparison.Ordinal));
     }
 
     [Fact]

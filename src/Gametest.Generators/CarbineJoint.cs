@@ -122,13 +122,18 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
     }
 
     /// <summary>The joint of a slot, for one layout; the way is only asked of a feed.</summary>
-    /// <exception cref="ArgumentException">The weapon has no such slot.</exception>
+    /// <exception cref="ArgumentException">The weapon has no such slot, or none of those that the way goes into.</exception>
     public static CarbineJoint Of(CarbineSlot slot, CarbineLayout m, FeedWay way = FeedWay.Below)
     {
         ArgumentNullException.ThrowIfNull(m);
         if (!m.Has(slot))
         {
             throw new ArgumentException($"There is no {WeaponFrame.Word(slot)} on this weapon, and so no joint and no room for one.", nameof(slot));
+        }
+
+        if (slot == CarbineSlot.Feed && SharedBy(way).Where(other => !m.Has(other)).Select(WeaponFrame.Word).FirstOrDefault() is { } into)
+        {
+            throw new ArgumentException($"There is no {into} on this weapon, and so no room for a feed that goes into it.", nameof(way));
         }
 
         var (r, top, axis, d) = (m.Receiver, m.Top, m.SightAxis, m.BarrelRadius);

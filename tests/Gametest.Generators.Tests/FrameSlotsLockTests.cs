@@ -7,7 +7,7 @@ namespace Gametest.Generators.Tests;
 
 /// <summary>
 /// The lock on the carbine and the rifle, made before a frame could say which slots it has: whatever is done for a weapon that lacks one, those that have all six are what they were. If it is red, what was
-/// changed is wrong, and never the hash.
+/// changed is wrong, and never the hash. What is asked is written out here by name and by key: a weapon, an example or a part that comes later is not in it, and turns nothing.
 /// </summary>
 public class FrameSlotsLockTests
 {
@@ -17,6 +17,26 @@ public class FrameSlotsLockTests
     private static readonly FeedWay[] Ways = [FeedWay.Below, FeedWay.Left, FeedWay.Through, FeedWay.Top, FeedWay.BehindGrip, FeedWay.Forward, FeedWay.Socket];
 
     private static readonly WeaponFrame[] Frames = [CarbineLibrary.FindFrame("frame-carbine"), CarbineLibrary.FindFrame("frame-rifle")];
+
+    private static readonly IReadOnlyList<(string Name, CarbineLine Line)> Listed = [.. new[]
+    {
+        "standard", "heavy", "smooth", "light", "close", "cell", "precise", "hunter's", "field", "carbine-least", "carbine-most", "rifle-least", "rifle-most", "short-box", "rear-feed",
+    }.Select(name => WeaponListTests.Listed.Single(row => row.Name == name))];
+
+    private static readonly CarbineExample[] Examples = [.. new[] { "standard", "heavy", "smooth", "light", "close", "cell", "precise", "hunter's", "field" }
+        .Select(name => CarbineLibrary.Examples.Single(e => e.Name == name))];
+
+    private static readonly CarbinePart[] Parts = [.. new[]
+    {
+        "stock-hook", "stock-solid", "stock-smooth", "stock-wooden", "stock-precise",
+        "handguard-open", "handguard-ribbed", "handguard-smooth", "handguard-wooden", "handguard-free",
+        "sight-tube", "sight-guarded", "sight-visor", "sight-trestle", "sight-telescope",
+        "muzzle-rings", "muzzle-square", "muzzle-flush", "muzzle-slim", "muzzle-chambers",
+        "feed-box", "feed-short", "feed-side", "feed-drum", "feed-rack", "feed-pair", "feed-tray", "feed-screw", "feed-strips", "feed-rear", "feed-cell",
+        "grip-plain", "grip-upright", "grip-cord", "grip-guarded", "grip-thumb",
+    }.Select(CarbineLibrary.Find)];
+
+    private static CarbinePart[] In(CarbineSlot slot) => [.. Parts.Where(p => p.Slot == slot)];
 
     /// <summary>
     /// The meshes to the bit, the bodies' names and treatments and the wear places to the last digit, how it is held, its voice, its joints and what is refused in which words. A hash for each sort, so that it is seen
@@ -30,8 +50,8 @@ public class FrameSlotsLockTests
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         string[] now =
         [
-            "the listed " + Hash(WeaponListTests.Listed.SelectMany(row => Whole(row.Name, row.Line.Mix, row.Line.Recipe))),
-            "the examples " + Hash(CarbineLibrary.Examples.SelectMany(e => Whole(e.Name, CarbineMix.Of(e), CarbineBench.Middle()))),
+            "the listed " + Hash(Listed.SelectMany(row => Whole(row.Name, row.Line.Mix, row.Line.Recipe))),
+            "the examples " + Hash(Examples.SelectMany(e => Whole(e.Name, CarbineMix.Of(e), CarbineBench.Middle()))),
             "the parts " + Hash(EveryPart()),
             "the joints " + Hash(Joints()),
             "the refused " + Hash(Refused()),
@@ -82,7 +102,7 @@ public class FrameSlotsLockTests
 
     /// <summary>Every part in the standard's place, on both frames in the least, the usual and the most size.</summary>
     private static IEnumerable<string> EveryPart() =>
-        (from frame in Frames from size in Sizes(frame) from part in CarbineLibrary.All select (frame, size, part)).AsParallel().AsOrdered()
+        (from frame in Frames from size in Sizes(frame) from part in Parts select (frame, size, part)).AsParallel().AsOrdered()
             .Select(at => Form(at.frame, at.size, CarbineMixes.With(at.part), CarbineLibrary.AllFinishes[0]).Prepend($"{at.frame.Key} {at.part.Key} {at.part.Name}").ToArray()).AsSequential().SelectMany(lines => lines);
 
     private static IEnumerable<string> Joints()
@@ -93,7 +113,7 @@ public class FrameSlotsLockTests
         foreach (var m in Frames.SelectMany(frame => Sizes(frame).Select(frame.Layout)))
         {
             yield return m.Measures.ToString();
-            var lines = Six.SelectMany(slot => Lines(CarbineJoint.Of(slot, m))).Concat(Ways.SelectMany(way => Lines(CarbineJoint.Of(CarbineSlot.Feed, m, way)))).Concat(CarbineLibrary.All.SelectMany(part => Lines(CarbineJoint.Of(part, m))));
+            var lines = Six.SelectMany(slot => Lines(CarbineJoint.Of(slot, m))).Concat(Ways.SelectMany(way => Lines(CarbineJoint.Of(CarbineSlot.Feed, m, way)))).Concat(Parts.SelectMany(part => Lines(CarbineJoint.Of(part, m))));
             foreach (var line in lines)
             {
                 yield return line;
@@ -102,7 +122,7 @@ public class FrameSlotsLockTests
 
         foreach (var frame in Frames)
         {
-            foreach (var space in CarbineLibrary.In(CarbineSlot.Feed).SelectMany(feed => frame.KeptFree(frame.Layout(frame.Range.Usual), CarbineLibrary.Standard.With(feed))))
+            foreach (var space in In(CarbineSlot.Feed).SelectMany(feed => frame.KeptFree(frame.Layout(frame.Range.Usual), CarbineLibrary.Standard.With(feed))))
             {
                 yield return $"{space.Name} {space.IsLookedThrough} {space.For} {string.Join(' ', space.Holds)} {Box(space.Box)}";
             }
@@ -117,8 +137,8 @@ public class FrameSlotsLockTests
     /// <summary>What cannot be, in the words that tell it: parts together, sizes, reaches, choices and lines.</summary>
     private static IEnumerable<string> Refused()
     {
-        var pairs = from feed in CarbineLibrary.In(CarbineSlot.Feed) from other in CarbineLibrary.All where other.Slot != CarbineSlot.Feed select CarbineMixes.With(other).With(feed);
-        var grips = from grip in CarbineLibrary.In(CarbineSlot.Grip) from stock in CarbineLibrary.In(CarbineSlot.Stock) select CarbineParts.Stored(grip.Key, stock.Key);
+        var pairs = from feed in In(CarbineSlot.Feed) from other in Parts where other.Slot != CarbineSlot.Feed select CarbineMixes.With(other).With(feed);
+        var grips = from grip in In(CarbineSlot.Grip) from stock in In(CarbineSlot.Stock) select CarbineParts.Stored(grip.Key, stock.Key);
         CarbineParts[] asked = [.. pairs, .. grips];
         var told = Frames.SelectMany(frame => Sizes(frame).Select(size => (Frame: frame, Size: size))).AsParallel().AsOrdered().Select(at =>
         {
@@ -163,7 +183,7 @@ public class FrameSlotsLockTests
         // Knuth's step, so that no two slots go in time with each other.
         var state = 20261231u;
         return Enumerable.Range(0, 100)
-            .Select(_ => CarbineMix.Random(n => (int)((ulong)(state = state * 1664525 + 1013904223) * (ulong)n >> 32), frame, CarbineBench.Middle())).Select(mix => new CarbineLine(mix, CarbineBench.Middle(), 0.5f, 2).Write());
+            .Select(_ => CarbineMix.Random(n => (int)((ulong)(state = state * 1664525 + 1013904223) * (ulong)n >> 32), frame, CarbineBench.Middle(), In)).Select(mix => new CarbineLine(mix, CarbineBench.Middle(), 0.5f, 2).Write());
     });
 
     private static string Words(Func<object> made)

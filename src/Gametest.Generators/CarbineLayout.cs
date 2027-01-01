@@ -129,10 +129,10 @@ public sealed class CarbineLayout
     public double Stock { get; }
 
     /// <summary>Where the cheek lies: so far behind the receiver, on top of the stock.</summary>
-    public double CheekX => -0.7 * Stock;
+    public double CheekX => Only(CarbineSlot.Stock, -0.7 * Stock);
 
     /// <summary>The front of a butt pad of usual thickness.</summary>
-    public double Butt => -Stock + 16;
+    public double Butt => Only(CarbineSlot.Stock, -Stock + 16);
 
     /// <summary>The magazine's length.</summary>
     public double Magazine { get; }
@@ -153,16 +153,16 @@ public sealed class CarbineLayout
     internal (double X, double Y) OnGrip(double down, double ahead = 0) => (Places.GripX - down * Lean.Sin + ahead * Lean.Cos, -Top - down * Lean.Cos - ahead * Lean.Sin);
 
     /// <summary>The rear of the band on the receiver's front. It reaches back over the receiver, so that no barrel shows between them.</summary>
-    public double GuardBack => Receiver - 3;
+    public double GuardBack => Only(CarbineSlot.Handguard, Receiver - 3);
 
     /// <summary>The front of a handguard of usual length.</summary>
-    public double GuardFront => Receiver + reach.Guard * Barrel;
+    public double GuardFront => Only(CarbineSlot.Handguard, Receiver + reach.Guard * Barrel);
 
     /// <summary>From the bore to the inside of what is under and over the barrel.</summary>
     public double BarrelClear => BarrelRadius + 3;
 
     /// <summary>The spine's top at the handguard's front: lower than on the receiver, but thick enough over the barrel.</summary>
-    public double SpineFront => Math.Max(Top - 5, BarrelClear + 8);
+    public double SpineFront => Only(CarbineSlot.Handguard, Math.Max(Top - 5, BarrelClear + 8));
 
     /// <summary>
     /// The usual underside of a handguard at x. It passes the support hand's point, and rises to the front just so much
@@ -182,4 +182,8 @@ public sealed class CarbineLayout
 
     /// <summary>The spine's top at x over the barrel, where a handguard lengthens it all the way.</summary>
     public double SpineTop(double x) => Top + (SpineFront - Top) * (x - GuardBack) / (GuardFront - GuardBack);
+
+    /// <summary>A place on a slot's part: whoever asks for it where there is no such slot is told so, and gets no number.</summary>
+    /// <exception cref="InvalidOperationException">There is none.</exception>
+    private double Only(CarbineSlot slot, double place) => Has(slot) ? place : throw new InvalidOperationException($"There is no {WeaponFrame.Word(slot)} on this weapon, and so nowhere on it.");
 }

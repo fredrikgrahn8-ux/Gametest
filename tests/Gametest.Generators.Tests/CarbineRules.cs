@@ -347,7 +347,7 @@ internal sealed class CarbineRules
 
         // A handguard and a grip are held and a stock has a cheek on top of it.
         var hand = new Vector3((float)(joint.Frozen?.X ?? 0), (float)(joint.Frozen?.Y ?? 0), 0) * Millimetre;
-        var cheek = new Vector3((float)layout.CheekX, (float)layout.Top, 0) * Millimetre;
+        var cheek = part.Slot == CarbineSlot.Stock ? new Vector3((float)layout.CheekX, (float)layout.Top, 0) * Millimetre : default;
         var hands = wears.Where(w => w.Cause == WearCause.Hands).ToArray();
         if ((part.Slot is CarbineSlot.Handguard or CarbineSlot.Grip && !hands.Any(w => w.Strength > 0.99f && w.Distance(hand) < 6.1f * Millimetre))
             || (part.Slot == CarbineSlot.Stock && !hands.Any(w => w.Strength > 0.5f && w.Distance(cheek) < 12 * Millimetre)))
@@ -496,8 +496,7 @@ internal sealed class CarbineRules
             if (!passed.TryGetValue((feed, other), out var fault))
             {
                 var isSeat = frame.FeedSitsIn.Contains(other.Name) || Own(feed).Contains(other)
-                    || (feeding.Way == FeedWay.BehindGrip && moving.Any(m => MeshGeometry.Meet(m.Places[0], other.Solid)))
-                    || (IsInTheGrip(feed) && Own(parts[CarbineSlot.Grip]).Contains(other));
+                    || ((feeding.Way == FeedWay.BehindGrip || (IsInTheGrip(feed) && Own(parts[CarbineSlot.Grip]).Contains(other))) && moving.Any(m => MeshGeometry.Meet(m.Places[0], other.Solid)));
                 passed[(feed, other)] = fault = moving.Any(m => m.Places.Skip(isSeat ? m.Places.Length - 1 : 0).Any(at => MeshGeometry.Meet(at, other.Solid))) ? $"{other.Name} is in the way of taking out the {feed.Name}" : "";
             }
 
@@ -509,10 +508,10 @@ internal sealed class CarbineRules
 
         if (IsInTheGrip(feed) && StandsOutOfTheGrip([.. moving.Select(m => m.Places[0])], Own(parts[CarbineSlot.Grip]).Single(b => b.Name == "grip").Solid) is { } at)
         {
-            yield return $"the {feed.Name} is wider than the grip {at} mm down";
+            yield return at == NotInIt ? $"the {feed.Name} is not in the grip" : $"the {feed.Name} is wider than the grip {at} mm down";
         }
 
-        foreach (var space in frame.KeptFree(layout, parts).Where(s => (s.For is not null && !IsInTheGrip(feed)) || s.IsLookedThrough))
+        foreach (var space in frame.KeptFree(layout, parts).Where(s => (s.For is { } slot && !(IsInTheGrip(feed) && slot == CarbineSlot.Grip)) || s.IsLookedThrough))
         {
             var room = new MeshGeometry.Solid(CarbinePlainParts.Box(space.Box));
             if (moving.Any(m => m.Places.Any(at => MeshGeometry.Meet(at, room))))
@@ -522,7 +521,10 @@ internal sealed class CarbineRules
         }
     }
 
-    /// <summary>How far down a grip something in it comes out through its side, looking outward from the grip's axis all round; null when it does nowhere. Close to the foot, which may be round, it is not asked.</summary>
+    private const int NotInIt = 0;
+
+    /// <summary>How far down a grip something in it comes out through its side, looking outward from the grip's axis all round; null when it does nowhere. Close to the foot, which may be round, it is not asked;
+    /// but where the axis is not in the grip even close under the receiver, it is <see cref="NotInIt"/>.</summary>
     private int? StandsOutOfTheGrip(MeshGeometry.Solid[] inside, MeshGeometry.Solid grip)
     {
         const int ways = 24;
@@ -533,7 +535,7 @@ internal sealed class CarbineRules
             var from = new Vector3((float)(layout.Places.GripX - down * sin), (float)(-layout.Top - down * cos), 0.13f) * Millimetre;
             if (!MeshGeometry.Inside(grip, from - 12 * Millimetre * new Vector3(sin, cos, 0)))
             {
-                return null;
+                return down == 3 ? NotInIt : null;
             }
 
             for (var i = 0; i < ways; i++)

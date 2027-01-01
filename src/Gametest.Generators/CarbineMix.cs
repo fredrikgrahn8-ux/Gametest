@@ -71,6 +71,9 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     private const string FamilyName = "family";
     private const string CopyWord = "copy";
 
+    // The slider that is only a stock's.
+    private const string StockLength = "stock";
+
     /// <summary>The line. <see cref="Read"/> gives the same back.</summary>
     public string Write()
     {
@@ -114,6 +117,12 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         }
 
         var mix = MixOf(line, name, read);
+        // A length of what is not there is no length, whatever number it is.
+        if (read.Tells(StockLength) && !mix.Parts.Has(CarbineSlot.Stock))
+        {
+            throw new FormatException($"'{line}' cannot be made: {mix.Parts.HasNo(CarbineSlot.Stock)}");
+        }
+
         var recipe = read.RecipeFor(mix.Frame.Range);
         return mix.WhyNot(recipe) is { } why
             ? throw new FormatException($"'{line}' cannot be made: {why}")
@@ -234,6 +243,9 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
                 throw new FormatException($"'{word}' in '{line}' is no frame, part, finish, copy, length or condition from 0 to 1. A decimal has a point, such as 0.65");
             }
         }
+
+        /// <summary>Whether a length is told.</summary>
+        public bool Tells(string slider) => lengths.ContainsKey(slider);
 
         /// <summary>The recipe that asks these lengths of a frame of this range; what is not told is as usual. It is known only when the whole line is read which frame it is.</summary>
         public CarbineRecipe RecipeFor(WeaponRange range)

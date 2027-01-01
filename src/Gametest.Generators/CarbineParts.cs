@@ -278,13 +278,13 @@ public sealed class CarbineParts
     }
 
     /// <summary>The same for a frame: a slot that has none of them gets the part that the frame has there at first.</summary>
-    /// <exception cref="ArgumentException">No part has one of the keys, two of them are for one slot, or one is for a slot that the frame does not have.</exception>
+    /// <exception cref="ArgumentException">No part has one of the keys, two of them are for one slot, one is for a slot that the frame does not have, or the frame does not tell a part of its own that it takes.</exception>
     public static CarbineParts StoredOn(WeaponFrame frame, params IEnumerable<string> keys)
     {
         ArgumentNullException.ThrowIfNull(frame);
         ArgumentNullException.ThrowIfNull(keys);
         CarbinePart[] known = [.. keys.Select(CarbineLibrary.Find)];
-        return On(frame, known.Concat(frame.Slots.Where(slot => known.All(p => p.Slot != slot)).Select(slot => CarbineLibrary.Find(frame.First[slot]))));
+        return On(frame, known.Concat(frame.Slots.Where(slot => known.All(p => p.Slot != slot)).Select(slot => CarbineLibrary.Find(frame.FirstIn(slot)))));
     }
 
     /// <summary>The same choice but for one slot: the one that this part fits.</summary>
