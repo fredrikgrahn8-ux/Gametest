@@ -3413,6 +3413,19 @@ public sealed partial class Cell
     public static int SpeedCmPerSecond(State from, State to, uint turns) =>
         Speed(from, to, turns, Protocol.Protocol.ClientTurnsPerSecond);
 
+    // The same for one whose places are known by the server's turns.
+    internal static int SpeedOverTurns(State from, State to, uint turns) => Speed(from, to, turns, ServerTurnsPerSecond);
+
+    // Where one has been: the newest place that is a span of turns old, and all that are newer, the oldest first. This one is the newest.
+    internal static void AddToWay(List<(State At, uint Turn)> way, State at, uint turn, uint spanTurns)
+    {
+        way.Add((at, turn));
+        while (way.Count > 1 && turn - way[1].Turn >= spanTurns)
+        {
+            way.RemoveAt(0);
+        }
+    }
+
     private static int Speed(State from, State to, uint turns, int turnsPerSecond)
     {
         ArgumentOutOfRangeException.ThrowIfZero(turns);
@@ -3714,16 +3727,11 @@ public sealed partial class Cell
                 return;
             }
 
-            samples.Add((state, turn));
-            while (samples.Count > 1 && turn - samples[1].Turn >= ShadowSpeedSpanTurns)
-            {
-                samples.RemoveAt(0);
-            }
-
+            AddToWay(samples, state, turn, ShadowSpeedSpanTurns);
             var (oldest, since) = samples[0];
             if (turn - since >= ShadowSpeedSpanTurns)
             {
-                Movement = Signature.MovementFromSpeed(Speed(oldest, state, turn - since, ServerTurnsPerSecond));
+                Movement = Signature.MovementFromSpeed(SpeedOverTurns(oldest, state, turn - since));
             }
         }
     }

@@ -28,5 +28,9 @@
     "controlledBurst": { "kind": "action", "harm": 24, "heat": 7, "recoverySeconds": 0 },
     "coveringFire": { "kind": "heavy", "aimSeconds": 1.2, "harm": 80, "heat": 20, "recoverySeconds": 7, "onlyWalksSeconds": 3, "onlyWalksRestSeconds": 3 },
     "coolingPulse": { "kind": "reply", "harm": 0, "heat": -30, "recoverySeconds": 16, "goesWhenOverheated": true }
+  },
+  "opponent": {
+    "post": { "standsSeconds": 8, "seesDegrees": 200, "looksSeconds": 4, "looksAgainSeconds": 12, "raisesWithinMetres": 40, "lowersBeyondMetres": 42, "keepsWithinMetres": 36 },
+    "grades": { "first": { "seesLateSeconds": 1.2, "warnsSeconds": 5, "warnsAtLeastSeconds": 3, "warnsUntilMetres": 10, "waitsSeconds": 2.4, "standsBeforeAimSeconds": 0.8, "heavyEverySeconds": 16, "looksForSeconds": 3, "givesUpSeconds": 14, "quietSeconds": 14 } }
   }
 }

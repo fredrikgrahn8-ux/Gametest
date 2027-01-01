@@ -11,6 +11,9 @@ public static partial class PlayRules
     /// <summary>The same, for a game whose pointer is free: there Esc has something else to do.</summary>
     public const string Cross = "cross";
 
+    /// <summary>The same, for the only window of "Start alone".</summary>
+    public const string CloseAlone = "close-alone";
+
     /// <summary>The first pull request whose play test must say what is new in its look, and what locks it.</summary>
     public const int LooksAskedFrom = 186;
 
@@ -30,6 +33,7 @@ public static partial class PlayRules
             .. NewFiles(test),
             .. Tried(test),
             .. NewLooks(test, files),
+            .. test.AllSteps.Select(s => s.Picture).OfType<string>().Select(p => Picture(p, files)).OfType<string>(),
             .. Texts(test).Where(t => Markup.Loose(t) is not null).Select(t => $"a loose {Markup.Loose(t)} in \"{t}\""),
             .. Texts(test).Concat(test.AllSteps.Select(s => s.Run).OfType<string>()).SelectMany(t => UnknownMark().Matches(t)).Select(m => $"{m.Value} is not known: \"$PR\" is the number, and \"$PLAY\", in \"run\", the start's play line"),
             .. test.Played is null ? AsTheGameIs(test, files) : [],
@@ -298,6 +302,12 @@ public static partial class PlayRules
         }
     }
 
+    // It is put into the page as it stands, so it is a drawing that somebody has made for it, and nothing from elsewhere.
+    private static string? Picture(string name, PlayFiles files) =>
+        !PictureFile().IsMatch(name) ? $"the picture {name} is not plays/<name>.svg, with a-z, 0-9 and - in the name"
+        : !files.Exists(name) ? $"the picture {name} is not in the repository"
+        : null;
+
     private static IEnumerable<string> HoldRules(PlayTest test, PlayFiles files) =>
         (test.HoldsOn ?? []).Where(h => !files.Exists(h.Rule)).Select(h => $"{h.Rule} is not in the repository: which rule lets a window hold [{h.Key}]?");
 
@@ -337,9 +347,9 @@ public static partial class PlayRules
             yield return $"{name}: the table has {told} countdowns, and the steps warn of {warned}";
         }
 
-        if (start.Steps.LastOrDefault(s => s.In is { } w && StepWalk.IsGame(w))?.Shared is not (Close or Cross))
+        if (start.Steps.LastOrDefault(s => s.In is { } w && StepWalk.IsGame(w))?.Shared is not (Close or Cross or CloseAlone))
         {
-            yield return $"{name} does not end with the shared steps \"{Close}\" or \"{Cross}\"";
+            yield return $"{name} does not end with the shared steps \"{Close}\", \"{Cross}\" or \"{CloseAlone}\"";
         }
     }
 
@@ -373,6 +383,9 @@ public static partial class PlayRules
 
     [GeneratedRegex("^sentences/[a-z0-9-]+\\.feature$")]
     private static partial Regex SentenceFile();
+
+    [GeneratedRegex("^plays/[a-z0-9-]+\\.svg$")]
+    private static partial Regex PictureFile();
 
     [GeneratedRegex("^(baselines|measures)/")]
     private static partial Regex LockedFile();

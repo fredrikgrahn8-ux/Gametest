@@ -13,7 +13,7 @@ namespace Gametest.Rules.Tests.Fights;
 
 // Somebody in the cell whom no window steers: he is born, seen, hit, falls and stands up like anybody, and nothing of him is saved,
 // handed over or told to him. The figures are the tests' own (OurFight), with no chance in them.
-public class CellWatchTests
+public partial class CellWatchTests
 {
     private const byte Burst = (byte)FightAbility.ControlledBurst;
     private const uint UpAfter = 60;
@@ -32,7 +32,8 @@ public class CellWatchTests
         var cell = New();
         cell.Join(1, East(3_000), "abc", 1);
 
-        Assert.Empty(cell.KeepWatch(Start + 1, isMine: true));
+        // The players here are told of one who left, whether they had seen him or not.
+        Assert.Equal([(1, new PlayerLeft(Watch.Id))], cell.KeepWatch(Start + 1, isMine: true));
         Assert.Equal([(1, East(3_000)), (Watch.Id, Post)], cell.Members);
         Assert.Equal([(1, East(3_000))], cell.Steered);
         var he = cell.Copies.Single(c => c.PlayerId == Watch.Id);
@@ -245,6 +246,24 @@ public class CellWatchTests
         Assert.Empty(cell.Members);
     }
 
+    [Fact]
+    public void HeNeedsFiguresOfHisOwn()
+    {
+        var cell = new Cell(Ground.SmallWorld) { Car = true, Fight = new(Ours with { Opponent = null }, 1, "{}"), Trial = new(new TrialRules(UpAfter, WholeAfter), _ => Post), Watch = Round };
+        Assert.Contains("Opponent", Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: true)).Message, StringComparison.Ordinal);
+        Assert.Empty(cell.Members);
+    }
+
+    // He is born at one place and stands up at another's word: they are to be the same.
+    [Fact]
+    public void WhereHeStandsUpIsHisFirstPost()
+    {
+        var cell = new Cell(Ground.SmallWorld) { Car = true, Fight = new(Ours, 1, "{}"), Trial = new(new TrialRules(UpAfter, WholeAfter), _ => Post with { ZCm = Post.ZCm + 1 }), Watch = Round };
+        Assert.Contains("first post", Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: true)).Message, StringComparison.Ordinal);
+        Assert.Contains("first post", Assert.Throws<InvalidOperationException>(() => cell.KeepWatch(Start + 1, isMine: false)).Message, StringComparison.Ordinal);
+        Assert.Empty(cell.Members);
+    }
+
     // Whom one shot at far from here is not the one who is born: no lock, no sight and no wound goes along.
     [Fact]
     public void WhoIsBornIsNobodyWhoWasMarkedBefore()
@@ -305,6 +324,27 @@ public class CellWatchTests
         {
             Assert.Equal(0, he.Lock);
         }
+    }
+
+    // Only whoever was somewhere else before he was born here may still have another one in sight. Whoever comes by a hand-over comes
+    // from a server that runs, and that tells its own (KeepWatch). One who is no member, or where nobody keeps watch, is told nothing.
+    [Theory]
+    [InlineData(Way.Save, 20, true)]
+    [InlineData(Way.Save, 21, true)]
+    [InlineData(Way.Save, 22, false)]
+    [InlineData(Way.HandOver, 20, false)]
+    public void WhoComesFromASaveOfBeforeHisBirthIsToldThatTheOldOneHasGone(Way way, uint madeAfter, bool isTold)
+    {
+        var before = WithAMarkOn(Watch.Id, madeAfter);
+        var cell = New();
+        cell.KeepWatch(Start + 21, isMine: true);
+        Run(cell, Start + 21, Start + 24);
+        Assert.Null(cell.WatchBeforeTo(1));
+        Comes(cell, before, way, Start + madeAfter);
+        Assert.Equal(isTold ? new PlayerLeft(Watch.Id) : null, cell.WatchBeforeTo(1));
+
+        cell.KeepWatch(Start + 25, isMine: false);
+        Assert.Null(cell.WatchBeforeTo(1));
     }
 
     // As when both come in one turn, and the messages are taken first.
