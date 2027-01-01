@@ -1,0 +1,178 @@
+using Gametest.Rules.Bodies;
+
+namespace Gametest.Rules.Tests;
+
+/// <summary>What is said after twelve people have been measured: the limits, and which answer goes before which.</summary>
+public class PeopleVerdictTests
+{
+    private const int Alone = 0, Today = 1, Fifteen = 2, Eighteen = 3, NewWay = 4, Coarse = 5, Dusk = 6, TodayAgain = 7;
+
+    [Theory]
+    [InlineData(28.0, 33.3, PeopleAnswer.Yes)]
+    [InlineData(28.1, 33.3, PeopleAnswer.Between)]
+    [InlineData(28.0, 33.4, PeopleAnswer.Between)]
+    public void EighteenThousandIsBorneWhenTheNewClothesWayIs(double average, double nineteen, PeopleAnswer expected)
+    {
+        var (answer, words) = PeopleVerdict.Of(Rows((NewWay, average, nineteen)));
+
+        Assert.Equal(expected, answer);
+        Assert.StartsWith(expected == PeopleAnswer.Yes ? "YES, 18 000\n" : "BETWEEN, 15 000\n", words, StringComparison.Ordinal);
+    }
+
+    // The new way costs 4.0 ms on the average and 5.0 on nineteen of twenty.
+    [Theory]
+    [InlineData(24.0, 28.3, PeopleAnswer.Between)]
+    [InlineData(24.1, 28.3, PeopleAnswer.No)]
+    [InlineData(24.0, 28.4, PeopleAnswer.No)]
+    public void FifteenThousandIsBorneWithWhatTheNewWayCosts(double average, double nineteen, PeopleAnswer expected)
+    {
+        var (answer, words) = PeopleVerdict.Of(Rows((Fifteen, average, nineteen), (Eighteen, 27, 31), (NewWay, 31, 36)));
+
+        Assert.Equal(expected, answer);
+        Assert.StartsWith(expected == PeopleAnswer.No ? "NO\n" : "BETWEEN, 15 000\n", words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhatIsJustAtTheLimitIsNotOverItForTheComputersRounding() =>
+        // 22.0 and 32.2 less 26.2 is 28.0, but a little more in the computer's numbers.
+        Assert.Equal(PeopleAnswer.Between, PeopleVerdict.Of(Rows((Fifteen, 22.0, 24), (Eighteen, 26.2, 30), (NewWay, 32.2, 36))).Answer);
+
+    [Fact]
+    public void TheNewWayNeverCountsAsAGain() =>
+        Assert.Equal(PeopleAnswer.No, PeopleVerdict.Of(Rows((Fifteen, 28.2, 32), (Eighteen, 30, 33), (NewWay, 29, 33))).Answer);
+
+    [Theory]
+    [InlineData(28.0, 33.3, PeopleAnswer.No)]
+    [InlineData(28.1, 33.3, PeopleAnswer.NotTwelve)]
+    [InlineData(28.0, 33.4, PeopleAnswer.NotTwelve)]
+    public void WhenTodaysPeopleAreNotBorneItIsNotTheClothes(double average, double nineteen, PeopleAnswer expected)
+    {
+        var (answer, words) = PeopleVerdict.Of(Rows((Today, average, nineteen), (TodayAgain, average, nineteen), (Coarse, average, nineteen), (Fifteen, 31, 36), (Eighteen, 34, 40), (NewWay, 36, 42)));
+
+        Assert.Equal(expected, answer);
+        Assert.StartsWith(expected == PeopleAnswer.No ? "NO\n" : "NO, AND NOT TWELVE\n", words, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(20.1, 21.6, PeopleAnswer.Yes)]
+    [InlineData(20.1, 21.7, PeopleAnswer.Again)]
+    [InlineData(21.6, 20.1, PeopleAnswer.Yes)]
+    [InlineData(21.7, 20.1, PeopleAnswer.Again)]
+    public void WhenTheFirstAndTheLastAreNotAlikeItIsRunAgain(double first, double last, PeopleAnswer expected)
+    {
+        var (answer, words) = PeopleVerdict.Of(Rows((Today, first, 25), (Coarse, first, 25), (TodayAgain, last, 25)));
+
+        Assert.Equal(expected, answer);
+        Assert.Equal(expected == PeopleAnswer.Again, words.StartsWith("RUN IT AGAIN\n", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    // The twelve cost 20 ms: a tenth of it is 2.
+    [InlineData(5, 25, 27.0, PeopleAnswer.Yes)]
+    [InlineData(5, 25, 27.2, PeopleAnswer.NotFair)]
+    [InlineData(5, 25, 23.0, PeopleAnswer.Yes)]
+    [InlineData(5, 25, 22.8, PeopleAnswer.NotFair)]
+    // They cost 4 ms: then it is 1 ms that counts.
+    [InlineData(5, 9, 10.0, PeopleAnswer.Yes)]
+    [InlineData(5, 9, 10.1, PeopleAnswer.NotFair)]
+    public void WhenTheStandInCostsAnotherThanTheRealItIsNotFair(double alone, double today, double coarse, PeopleAnswer expected)
+    {
+        var (answer, words) = PeopleVerdict.Of(Rows((Alone, alone, 12), (Today, today, 29), (TodayAgain, today, 29), (Coarse, coarse, 30)));
+
+        Assert.Equal(expected, answer);
+        Assert.Equal(expected == PeopleAnswer.NotFair, words.StartsWith("NOT FAIR\n", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    // Five passes: from 15 000 to 18 000 there should be 180 000 more.
+    [InlineData(180_000, PeopleAnswer.Yes)]
+    [InlineData(183_000, PeopleAnswer.Yes)]
+    [InlineData(184_000, PeopleAnswer.NotFair)]
+    [InlineData(176_000, PeopleAnswer.NotFair)]
+    [InlineData(0, PeopleAnswer.NotFair)]
+    public void WhenTheEngineDoesNotDrawAsManyMoreItIsNotFair(long more, PeopleAnswer expected)
+    {
+        var rows = Rows();
+        rows[Eighteen] = rows[Eighteen] with { Triangles = rows[Fifteen].Triangles + more };
+
+        Assert.Equal(expected, PeopleVerdict.Of(rows).Answer);
+    }
+
+    [Fact]
+    public void WhenNoMoreAreDrawnAtAllItIsNotFair() =>
+        Assert.Equal(PeopleAnswer.NotFair, PeopleVerdict.Of([.. Rows().Select(r => r with { Triangles = 2_000_000 })]).Answer);
+
+    [Theory]
+    [InlineData(20, 22, 24)] // would be yes
+    [InlineData(20, 22, 29)] // between
+    [InlineData(20, 29, 32)] // no
+    [InlineData(30, 32, 35)] // not twelve
+    public void NotFairAndAgainGoBeforeEveryOtherAnswer(double today, double fifteen, double eighteen)
+    {
+        (int, double, double)[] rows = [(Today, today, today + 2), (Coarse, today, today + 2), (TodayAgain, today, today + 2), (Fifteen, fifteen, fifteen + 2), (Eighteen, eighteen, eighteen + 2), (NewWay, eighteen, eighteen + 2)];
+
+        Assert.DoesNotContain(PeopleVerdict.Of(Rows(rows)).Answer, (PeopleAnswer[])[PeopleAnswer.NotFair, PeopleAnswer.Again]);
+        Assert.Equal(PeopleAnswer.NotFair, PeopleVerdict.Of(Rows([.. rows, (Coarse, today + 5, today + 7)])).Answer);
+        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(Rows([.. rows, (TodayAgain, today + 5, today + 7)])).Answer);
+        // When the computer was not calm, nothing is known of the stand-in either.
+        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(Rows([.. rows, (TodayAgain, today + 5, today + 7), (Coarse, today + 5, today + 7)])).Answer);
+    }
+
+    [Fact]
+    public void WhenFewerTrianglesAreNotBorneButMoreAreItIsRunAgain() =>
+        Assert.Equal(PeopleAnswer.Again, PeopleVerdict.Of(Rows((Today, 28.1, 32), (Coarse, 28.1, 32), (TodayAgain, 28.1, 32), (Eighteen, 27.5, 32), (NewWay, 28, 32))).Answer);
+
+    [Fact]
+    public void TheDuskIsToldAndNotJudged() => Assert.Equal(PeopleAnswer.Yes, PeopleVerdict.Of(Rows((Dusk, 60, 80))).Answer);
+
+    [Fact]
+    public void TheRowsAreKnownByWhatTheyAreAndNotByTheirPlace()
+    {
+        var rows = Rows((NewWay, 29, 33));
+
+        Assert.Equal(PeopleVerdict.Of(rows), PeopleVerdict.Of([.. rows.Reverse()]));
+    }
+
+    [Fact]
+    public void ARowTooFewOrTooManyGivesNoAnswer()
+    {
+        var rows = Rows();
+
+        Assert.Throws<ArgumentException>(() => PeopleVerdict.Of(rows[1..]));
+        Assert.Throws<ArgumentException>(() => PeopleVerdict.Of([.. rows, rows[2]]));
+        Assert.Throws<ArgumentException>(() => PeopleVerdict.Of([rows[1], .. rows[1..]]));
+        Assert.Throws<ArgumentException>(() => PeopleVerdict.Of([rows[0] with { What = "something else" }, .. rows[1..]]));
+        // A row that was never measured is no fast one.
+        Assert.Throws<ArgumentException>(() => PeopleVerdict.Of(Rows((NewWay, 0, 0))));
+        Assert.Throws<ArgumentException>(() => PeopleVerdict.Of(Rows((TodayAgain, double.NaN, 25))));
+    }
+
+    [Fact]
+    public void TheWordsTellTheNumbersBesideTheirLimits()
+    {
+        var words = PeopleVerdict.Of(Rows((NewWay, 24.06, 30.44))).Words;
+
+        Assert.Contains("24.1 ms", words, StringComparison.Ordinal);
+        Assert.Contains("30.4 ms", words, StringComparison.Ordinal);
+        Assert.Contains("28.0 ms", words, StringComparison.Ordinal);
+        Assert.Contains("33.3 ms", words, StringComparison.Ordinal);
+    }
+
+    /// <summary>A run on a computer that bears it all, with other times where they are given; the last given counts.</summary>
+    private static PeopleRow[] Rows(params (int Row, double Average, double Nineteen)[] others)
+    {
+        // Seen and in shadow five times, beside two million of the land.
+        long Drawn(int each) => 2_000_000 + (5L * 12 * each);
+        (double Average, double Nineteen, long Triangles)[] run =
+        [
+            (8, 10, 2_060_000), (20, 23, Drawn(12_250)), (21, 24, Drawn(15_000)), (22, 25, Drawn(18_000)),
+            (24, 28, Drawn(18_000)), (20, 23, Drawn(12_250)), (26, 30, Drawn(18_000)), (20, 23, Drawn(12_250)),
+        ];
+        foreach (var (row, average, nineteen) in others)
+        {
+            run[row] = (average, nineteen, run[row].Triangles);
+        }
+
+        return [.. run.Select((r, i) => new PeopleRow(PeopleVerdict.Rows[i], r.Average, r.Nineteen, r.Average - 1, 5, r.Triangles))];
+    }
+}

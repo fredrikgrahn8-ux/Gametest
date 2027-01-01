@@ -1,0 +1,144 @@
+using System.Globalization;
+
+namespace Gametest.Rules.Bodies;
+
+/// <summary>One row of the measure of twelve people near by.</summary>
+/// <param name="What">Which row it is: one of <see cref="PeopleVerdict.Rows"/>, and what is read in the table.</param>
+/// <param name="AverageMs">From one picture to the next, vsync off.</param>
+/// <param name="NineteenOfTwentyMs">Nineteen of twenty pictures took at most this.</param>
+/// <param name="CardMs">What the graphics card took of it. Told, not judged.</param>
+/// <param name="ProcessorMs">What the processor's drawing took of it. Told, not judged.</param>
+/// <param name="Triangles">All that the engine drew for one picture, in shadow passes too.</param>
+public sealed record PeopleRow(string What, double AverageMs, double NineteenOfTwentyMs, double CardMs, double ProcessorMs, long Triangles);
+
+/// <summary>What the measure of twelve people says.</summary>
+public enum PeopleAnswer
+{
+    /// <summary>18 000 triangles a person are borne.</summary>
+    Yes,
+
+    /// <summary>15 000 are, and 18 000 are not.</summary>
+    Between,
+
+    /// <summary>Only today's are.</summary>
+    No,
+
+    /// <summary>Not even today's are, so it is not for the clothes to answer.</summary>
+    NotTwelve,
+
+    /// <summary>The computer was not calm: nothing is known.</summary>
+    Again,
+
+    /// <summary>The stand-ins do not cost what real forms do: nothing is known.</summary>
+    NotFair,
+}
+
+/// <summary>The limits of the measure of twelve people near by, and the words it ends in, for somebody who has only pressed a button: the answer first.</summary>
+public static class PeopleVerdict
+{
+    /// <summary>Of the 33.3 ms that a picture may take at 30 a second, what a whole evening adds is left.</summary>
+    public const double MostAverageMs = 28;
+
+    /// <summary>30 pictures a second.</summary>
+    public const double MostNineteenOfTwentyMs = 33.3;
+
+    /// <summary>How much the same row may differ, first and last, on a calm computer.</summary>
+    public const double MostDriftMs = 1.5;
+
+    /// <summary>How much the stand-ins' cost may differ from the real forms', the larger of the two.</summary>
+    public const double MostUnlike = 0.10;
+    public const double MostUnlikeMs = 1;
+
+    /// <summary>How much the rise in triangles drawn may differ from what it should be.</summary>
+    public const double MostMiscounted = 0.02;
+
+    // A sum that is just at a limit can be a little over it in the computer's numbers.
+    private const double Rounding = 1e-9;
+
+    // What is added to each of the twelve from the second row to the third, and from the third to the fourth.
+    private const double FirstRise = 15_000 - 12_250;
+    private const double SecondRise = 18_000 - 15_000;
+
+    public const string Alone = "You alone";
+    public const string Today = "Twelve people, 12 250 triangles each, as today";
+    public const string Fifteen = "Twelve people, 15 000 triangles each";
+    public const string Eighteen = "Twelve people, 18 000 triangles each";
+    public const string NewWay = "Twelve people, 18 000 triangles each, clothes made the new way";
+    public const string Coarse = "Twelve people, 12 250 triangles each, made from coarser clothes";
+    public const string Dusk = "Twelve people, 18 000 triangles each, the new way, by lamplight";
+    public const string TodayAgain = "Twelve people, 12 250 triangles each, as today, once more";
+
+    /// <summary>What each row is called, in the order they are measured in.</summary>
+    public static IReadOnlyList<string> Rows { get; } = [Alone, Today, Fifteen, Eighteen, NewWay, Coarse, Dusk, TodayAgain];
+
+    /// <summary>The answer, and the words for it: the first line is the answer itself, and the lines after it say why.</summary>
+    /// <param name="rows">All of <see cref="Rows"/>, each once. They are told apart by what they are called, never by where they stand.</param>
+    public static (PeopleAnswer Answer, string Words) Of(IReadOnlyList<PeopleRow> rows)
+    {
+        if (!rows.Select(r => r.What).Order(StringComparer.Ordinal).SequenceEqual(Rows.Order(StringComparer.Ordinal)))
+        {
+            throw new ArgumentException($"each row is measured once, but these were given: {string.Join("; ", rows.Select(r => r.What))}", nameof(rows));
+        }
+
+        if (rows.FirstOrDefault(r => !Measured(r.AverageMs) || !Measured(r.NineteenOfTwentyMs)) is { } empty)
+        {
+            throw new ArgumentException($"nothing was measured: {empty}", nameof(rows));
+        }
+
+        PeopleRow Row(string what) => rows.Single(r => r.What == what);
+        var (today, fifteen, eighteen, newWay, coarse) = (Row(Today), Row(Fifteen), Row(Eighteen), Row(NewWay), Row(Coarse));
+
+        var drift = Math.Abs(Row(TodayAgain).AverageMs - today.AverageMs);
+        if (drift > MostDriftMs + Rounding)
+        {
+            return (PeopleAnswer.Again, $"RUN IT AGAIN\nThe same twelve people were measured first and last, and the two differ by {Ms(drift)}. The most is {Ms(MostDriftMs)}.\nClose other programs, then press the button again.");
+        }
+
+        var cost = today.AverageMs - Row(Alone).AverageMs;
+        var unlike = Math.Abs(coarse.AverageMs - today.AverageMs);
+        if (unlike > Math.Max(MostUnlikeMs, cost * MostUnlike) + Rounding)
+        {
+            return (PeopleAnswer.NotFair, $"NOT FAIR\nThe test's own clothes do not cost what real ones do: they differ by {Ms(unlike)} at the same number of triangles.\nSo this test gives no answer. Nothing is wrong with your computer.");
+        }
+
+        // How many times each is drawn, for the picture and for the shadows, is the same in all rows, so the two rises are to each other as the triangles added.
+        var (first, second) = (fifteen.Triangles - today.Triangles, eighteen.Triangles - fifteen.Triangles);
+        var expected = first * SecondRise / FirstRise;
+        if (first <= 0 || Math.Abs(second - expected) > expected * MostMiscounted)
+        {
+            return (PeopleAnswer.NotFair, string.Create(CultureInfo.InvariantCulture, $"NOT FAIR\nThe triangles drawn did not rise as they should: by {first} and then by {second}.\nSo this test gives no answer. Nothing is wrong with your computer."));
+        }
+
+        // What the new way costs; that it was measured as less than nothing is chance, and is not counted as a gain.
+        var fifteenNewWay = fifteen with
+        {
+            AverageMs = fifteen.AverageMs + Math.Max(0, newWay.AverageMs - eighteen.AverageMs),
+            NineteenOfTwentyMs = fifteen.NineteenOfTwentyMs + Math.Max(0, newWay.NineteenOfTwentyMs - eighteen.NineteenOfTwentyMs),
+        };
+        var (bearsEighteen, bearsFifteen) = (Passes(newWay), Passes(fifteenNewWay));
+        if (!Passes(today))
+        {
+            return bearsEighteen || bearsFifteen
+                ? (PeopleAnswer.Again, "RUN IT AGAIN\nToday's people were too slow, but people with more triangles were not. Both cannot be true.\nClose other programs, then press the button again.")
+                : (PeopleAnswer.NotTwelve, $"NO, AND NOT TWELVE\nTwelve people near by are too much already as they are today, so it is not the new clothes' fault.\n{Told(today)}");
+        }
+
+        if (bearsEighteen)
+        {
+            return (PeopleAnswer.Yes, $"YES, 18 000\nYour computer can show twelve people near by with 18 000 triangles each, in clothes made the new way.\n{Told(newWay)}");
+        }
+
+        return bearsFifteen
+            ? (PeopleAnswer.Between, $"BETWEEN, 15 000\n18 000 triangles for each person is too much, but 15 000 is not.\nAt 18 000: {Told(newWay)}\nAt 15 000: {Told(fifteenNewWay)}")
+            : (PeopleAnswer.No, $"NO\nYour computer can show twelve people near by as they are today, but not with more triangles.\nAt 15 000: {Told(fifteenNewWay)}");
+    }
+
+    private static bool Measured(double ms) => double.IsFinite(ms) && ms > 0;
+
+    private static bool Passes(PeopleRow row) => row.AverageMs <= MostAverageMs + Rounding && row.NineteenOfTwentyMs <= MostNineteenOfTwentyMs + Rounding;
+
+    private static string Told(PeopleRow row) =>
+        $"One picture took {Ms(row.AverageMs)} on average (the most is {Ms(MostAverageMs)}), and nineteen of twenty took at most {Ms(row.NineteenOfTwentyMs)} (the most is {Ms(MostNineteenOfTwentyMs)}).";
+
+    private static string Ms(double ms) => ms.ToString("0.0", CultureInfo.InvariantCulture) + " ms";
+}
