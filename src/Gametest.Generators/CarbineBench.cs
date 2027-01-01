@@ -20,6 +20,9 @@ public static class CarbineBench
     /// <summary>How many carbines "Random" stands side by side.</summary>
     public const int RandomCount = 100;
 
+    // The slider that is only a stock's.
+    internal const string StockKey = "stock";
+
     /// <summary>The eight sliders in the recipe's order; ranges are the recipe's own, in its units.</summary>
     public static IReadOnlyList<BenchSlider> Sliders { get; } =
     [
@@ -27,7 +30,7 @@ public static class CarbineBench
         new("barrel-diameter", "barrel diameter", 160, 260, 10, "mm"),
         new("receiver", "receiver length", 220, 300, 1, "mm"),
         new("receiver-height", "receiver height", 50, 80, 1, "mm"),
-        new("stock", "stock length", 200, 280, 1, "mm"),
+        new(StockKey, "stock length", 200, 280, 1, "mm"),
         new("grip-angle", "grip angle", 100, 250, 10, "deg"),
         new("magazine", "magazine length", 120, 240, 1, "mm"),
         new("sight-height", "sight height", 30, 70, 1, "mm"),
@@ -39,6 +42,14 @@ public static class CarbineBench
         ArgumentNullException.ThrowIfNull(range);
         var (least, most) = (range.Least.Numbers(), range.Most.Numbers());
         return [.. Sliders.Select((slider, place) => slider with { Min = least[place], Max = most[place] })];
+    }
+
+    /// <summary>Whether a weapon of this frame has what the slider is about: the stock's length is none of a weapon without a stock.</summary>
+    public static bool IsFor(BenchSlider slider, WeaponFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(slider);
+        ArgumentNullException.ThrowIfNull(frame);
+        return slider.Key != StockKey || frame.Slots.Contains(CarbineSlot.Stock);
     }
 
     /// <summary>

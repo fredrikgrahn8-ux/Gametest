@@ -23,7 +23,7 @@ internal static class PlainIrons
     private const double Post = 1.6;
 
     /// <summary>The library's entry.</summary>
-    public static CarbinePart Part { get; } = CarbinePart.Sight("sight-irons", "plain irons", Build, Wears, bareRail: 0, lowLine: Line);
+    public static CarbinePart Part { get; } = CarbinePart.Sight("sight-irons", "plain irons", Build, Wears, bareRail: 0, lowLine: Line) with { IsOnlyWhereNamed = true };
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
@@ -71,7 +71,7 @@ internal static class PlainIrons
 internal static class PistolScaleGrip
 {
     /// <summary>The library's entry.</summary>
-    public static CarbinePart Part { get; } = CarbinePart.Grip("grip-scales", "scaled grip", Build, m => m.Places.Grip.Wears(m).Concat(Wears(m)));
+    public static CarbinePart Part { get; } = CarbinePart.Grip("grip-scales", "scaled grip", Build, m => m.Places.Grip.Wears(m).Concat(Wears(m))) with { IsOnlyWhereNamed = true };
 
     // Half as thick as the steel between the scales is.
     private const double Half = 13;
@@ -122,7 +122,7 @@ internal static class PistolGripMagazine
         Moves = ["magazine", "base plate"],
         // Along the grip, until what was highest up is past the mouth.
         Removal = m => new(new((float)m.OnGrip(m.Magazine + 20).X, (float)m.OnGrip(m.Magazine + 20).Y, 0), [new(-Out * m.Lean.Sin, -Out * m.Lean.Cos, 0)]),
-    });
+    }) with { IsOnlyWhereNamed = true };
 
     private const double Out = 114;
 

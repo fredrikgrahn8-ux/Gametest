@@ -169,14 +169,19 @@ public static class CarbineLibrary
     /// <summary>The parts that are offered for a slot, in order: not the retired.</summary>
     public static IReadOnlyList<CarbinePart> In(CarbineSlot slot) => [.. All.Where(p => p.Slot == slot && !p.IsRetired)];
 
-    /// <summary>The parts that are offered for a slot of a frame, in order: those that it <see cref="WeaponFrame.Takes"/>, drafts too, or else all that are offered; none where it has no such slot.</summary>
+    /// <summary>The parts that are offered for a slot of a frame, in order: those that it <see cref="WeaponFrame.Takes"/>, drafts too, or else all that are offered but those that ask to be named; none where it has no such slot.</summary>
     public static IReadOnlyList<CarbinePart> In(WeaponFrame frame, CarbineSlot slot)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        return !frame.Slots.Contains(slot) ? []
-            : frame.Takes is { } taken ? [.. KnownParts.Where(p => p.Slot == slot && !p.IsRetired && taken.Contains(p.Key))]
-            : In(slot);
+        return Offered(frame.Takes is null ? All : KnownParts, frame, slot);
     }
+
+    /// <summary>The same out of other parts than those that are in the lists today.</summary>
+    internal static IReadOnlyList<CarbinePart> Offered(IEnumerable<CarbinePart> of, WeaponFrame frame, CarbineSlot slot) =>
+        frame.Slots.Contains(slot) ? [.. of.Where(p => p.Slot == slot && !p.IsRetired && Takes(frame, p))] : [];
+
+    /// <summary>Whether a part goes on a frame at all, as far as the two say it: the frame names it, or takes what does not ask to be named.</summary>
+    internal static bool Takes(WeaponFrame frame, CarbinePart part) => frame.Takes?.Contains(part.Key) ?? !part.IsOnlyWhereNamed;
 
     /// <summary>
     /// The part that a slot has when nothing is said of it, by its key and not by its place in the list: a carbine that was stored

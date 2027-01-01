@@ -11,7 +11,7 @@ public sealed class CarbineFit
     private readonly WeaponFrame frame;
     private readonly CarbineLayout layout;
     private readonly Dictionary<CarbinePart, Piece[]> built = [];
-    private readonly Dictionary<(CarbinePart Part, bool Turned), string?> alone = [];
+    private readonly Dictionary<(CarbinePart Part, bool Turned, double Line), string?> alone = [];
     private readonly Dictionary<(CarbinePart Part, bool Turned), string?> inTheArms = [];
 
     /// <summary>For the frame's weapons of this size.</summary>
@@ -42,7 +42,7 @@ public sealed class CarbineFit
     /// <summary>Why the frame does not take a part whatever its form is: it goes into a slot that is not there, or has not been tried; or null.</summary>
     private string? NotTaken(CarbinePart part, CarbineParts parts) =>
         part.Shares.Where(slot => !parts.Has(slot)).Select(slot => $"the {part.Name} goes into the {WeaponFrame.Word(slot)}, and {parts.HasNo(slot)}").FirstOrDefault()
-        ?? (frame.Takes?.Contains(part.Key) == false ? $"the {part.Name} does not go on the {frame.Name}" : null);
+        ?? (!CarbineLibrary.Takes(frame, part) ? $"the {part.Name} does not go on the {frame.Name}" : null);
 
     /// <summary>
     /// How a body holds a weapon of these parts: with the hand turned where a part asks for it, and also where an arm is in the way of the feed or the grip as the weapon is held usually, and in the way of
@@ -80,13 +80,14 @@ public sealed class CarbineFit
 
     private static (ArmRoom Arm, SolidForm Form)[] Arms(IEnumerable<ArmRoom> rooms) => [.. rooms.Select(a => (a, SolidForm.Rod(a.From, a.To, a.Radius)))];
 
-    /// <summary>What is wrong with a feed or a grip on this frame, whatever it is put together with but for how the hand holds.</summary>
+    /// <summary>What is wrong with a feed or a grip on this frame, whatever it is put together with but for how the hand holds and how high the sight's line goes: that is asked to be free, and a sight may have one of its own.</summary>
     private string? Alone(CarbinePart part, CarbineParts parts)
     {
         var held = Held(parts);
-        if (!alone.TryGetValue((part, held.IsTurned), out var why))
+        var asked = (part, held.IsTurned, parts[CarbineSlot.Sight].SightAxis(layout));
+        if (!alone.TryGetValue(asked, out var why))
         {
-            alone[(part, held.IsTurned)] = why = InTheWay(part, parts, held);
+            alone[asked] = why = InTheWay(part, parts, held);
         }
 
         return why;

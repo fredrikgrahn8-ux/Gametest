@@ -399,4 +399,56 @@ public class FrameSlotsTests
         Assert.Empty(WeaponList.Missing(WeaponListTests.Listed));
         Assert.Contains("bare", Assert.Throws<FormatException>(() => CarbineLine.Read("family: standard, bare")).Message, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// What was found out about a part once is kept for the next question, and the line that is looked along goes as high as the sight has it: a part that stands up behind is before a low line and under a high one, whichever of
+    /// the two sights it was asked with first.
+    /// </summary>
+    [Theory]
+    [InlineData("sight-irons", "sight-trestle")]
+    [InlineData("sight-trestle", "sight-irons")]
+    public void WhatWasFoundWithOneSightIsNotSaidOfAnother(params string[] order)
+    {
+        var fin = CarbinePart.Feed(
+            "feed-test-fin", "finned magazine",
+            m => [.. BareFrame.Magazine.Build(m), new("fin", CarbinePlainParts.Box(new(4, 9, m.Top - 2, m.Top + 11, 3)), Treatment.PhosphatedSteel)], BareFrame.Magazine.Wears, BareFrame.Magazine.Feeding!);
+        var frame = Bare with
+        {
+            Takes = Bare.Takes!.Concat(["sight-irons", fin.Key]).ToHashSet(),
+            KeptFree = (m, parts) => [new("the sight line", new(0, m.Muzzle, parts[CarbineSlot.Sight].SightAxis(m) + 0.5, parts[CarbineSlot.Sight].SightAxis(m) + 8, 4), IsLookedThrough: true)],
+        };
+        var fit = new CarbineFit(frame, Usual);
+        Assert.Equal(
+            order.Select(key => key == "sight-irons" ? "the finned magazine is in the way of the sight line" : null),
+            order.Select(key => fit.WhyNot(CarbineParts.StoredOn(frame, key).With(fin))));
+    }
+
+    /// <summary>
+    /// What is made for a hand that holds alone, or has been tried on the pistol alone, is offered where a frame names it and nowhere else, also once it is released: a frame that takes all that is offered is not offered these.
+    /// </summary>
+    [Fact]
+    public void WhatIsThePistolsIsNotOfferedToTheLongWeapons()
+    {
+        CarbinePart[] released = [.. CarbineLibrary.All, .. CarbineLibrary.DraftParts.Where(p => p != BareFrame.Magazine)];
+        string[] own = ["feed-grip", "grip-scales", "sight-irons"];
+        Assert.Equal(own, released.Except(CarbineLibrary.All).Select(p => p.Key).Order(StringComparer.Ordinal));
+        Assert.All(CarbineLibrary.AllFrames, frame =>
+        {
+            Assert.All(frame.Slots, slot => Assert.Equal(CarbineLibrary.In(slot), CarbineLibrary.Offered(released, frame, slot)));
+            // And whoever asks for one by its name is told.
+            var fit = new CarbineFit(frame, frame.Range.Usual);
+            Assert.All(own, key => Assert.NotNull(fit.WhyNot(CarbineParts.FirstOf(frame).With(CarbineLibrary.Find(key)))));
+            Assert.Equal($"the scaled grip does not go on the {frame.Name}", fit.WhyNot(CarbineParts.FirstOf(frame).With(CarbineLibrary.Find("grip-scales"))));
+        });
+        var pistol = CarbineLibrary.FindFrame("frame-pistol");
+        Assert.Equal(own, pistol.Slots.SelectMany(slot => CarbineLibrary.Offered(released, pistol, slot)).Except(CarbineLibrary.All).Select(p => p.Key).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>The bench shows no slider for the length of what is not there, and all eight where all is.</summary>
+    [Fact]
+    public void ThereIsNoSliderForAStockThatIsNotThere()
+    {
+        Assert.Equal(["barrel", "barrel-diameter", "receiver", "receiver-height", "grip-angle", "magazine", "sight-height"], CarbineBench.Sliders.Where(slider => CarbineBench.IsFor(slider, Bare)).Select(s => s.Key));
+        Assert.All(CarbineLibrary.AllFrames, frame => Assert.All(CarbineBench.Sliders, slider => Assert.True(CarbineBench.IsFor(slider, frame))));
+    }
 }

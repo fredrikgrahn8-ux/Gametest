@@ -74,6 +74,11 @@ public sealed record CarbinePart
     public bool IsRetired { get; init; }
 
     /// <summary>
+    /// Whether it goes only on a frame that names it in <see cref="WeaponFrame.Takes"/>: it is made for a hand that holds alone, or has been tried on no other weapon. One that takes all that is offered is not offered it.
+    /// </summary>
+    public bool IsOnlyWhereNamed { get; init; }
+
+    /// <summary>
     /// Where the spine goes on into a stock or a handguard, beyond the receiver. The spine is then one piece
     /// with no joint. Without any it stops inside the receiver's band, and the part carries itself.
     /// </summary>

@@ -71,9 +71,6 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     private const string FamilyName = "family";
     private const string CopyWord = "copy";
 
-    // The slider that is only a stock's.
-    private const string StockLength = "stock";
-
     /// <summary>The line. <see cref="Read"/> gives the same back.</summary>
     public string Write()
     {
@@ -118,7 +115,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
 
         var mix = MixOf(line, name, read);
         // A length of what is not there is no length, whatever number it is.
-        if (read.Tells(StockLength) && !mix.Parts.Has(CarbineSlot.Stock))
+        if (read.Tells(CarbineBench.StockKey) && !mix.Parts.Has(CarbineSlot.Stock))
         {
             throw new FormatException($"'{line}' cannot be made: {mix.Parts.HasNo(CarbineSlot.Stock)}");
         }

@@ -39,7 +39,7 @@ public sealed record WeaponFrame(string Key, string Name)
     /// <summary>The key of the part that each slot has when nothing is said of it: the library's, unless something else is said, and then of every slot that it has.</summary>
     public IReadOnlyDictionary<CarbineSlot, string> First { get => field ?? CarbineLibrary.FirstKeys; init; }
 
-    /// <summary>The keys of the parts that have been tried on it, and that alone go on it; null means all that are offered.</summary>
+    /// <summary>The keys of the parts that have been tried on it, and that alone go on it; null means all that are offered but those that ask to be named (<see cref="CarbinePart.IsOnlyWhereNamed"/>).</summary>
     public IReadOnlySet<string>? Takes { get; init; }
 
     /// <summary>The places that its parts share, for a size.</summary>
