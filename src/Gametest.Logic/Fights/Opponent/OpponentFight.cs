@@ -61,7 +61,7 @@ public static class OpponentFight
                 AskedIn = now.Turn,
                 HeavyIn = HeavyIn(now),
                 ActsFrom = now.Self.AimsUntil != 0 && now.Turn > now.Self.AimsUntil ? now.Self.ActsFrom + (now.Turn - now.Self.AimsUntil) : now.Memory.ActsFrom,
-                Quiet = [.. now.Memory.Quiet.Where(id => id != now.Sees.HitBy && !now.Others.Any(o => o.Id == id && (Threatens(o) || (now.IsInView(o) && !now.IsInside(o)))))],
+                Quiet = now.Memory.Quiet.Any(id => !IsStillQuiet(now, id)) ? [.. now.Memory.Quiet.Where(id => IsStillQuiet(now, id))] : now.Memory.Quiet,
             },
         };
     }
@@ -87,6 +87,12 @@ public static class OpponentFight
         return LetsGo(turn) ?? StandsThroughHisAim(turn) ?? GoesToFind(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
     }
 
+    private static bool IsStillQuiet(OpponentMoment now, int id)
+    {
+        var other = now.Find(id);
+        return id != now.Sees.HitBy && !Threatens(other) && !(now.IsInView(other) && !now.IsInside(other));
+    }
+
     private static bool Threatens(OpponentOther other) => other.LocksHim || other.TakesAimAtHim;
 
     // The weapon is seen to go up when his lock is half and not when he marks: from there the one he warns can know of it. The lock he is told
@@ -107,7 +113,8 @@ public static class OpponentFight
 
         var passed = now.Turn > memory.AskedIn ? now.Turn - memory.AskedIn : 0;
         var counts = Math.Min(passed, WarnsAtOnceTurns);
-        var isWarned = now.Others.Any(o => o.Id == memory.Marks && now.IsInView(o) && now.IsInside(o) && !o.GoesFromHim);
+        var other = now.Find(memory.Marks);
+        var isWarned = now.IsInView(other) && now.IsInside(other) && !other.GoesFromHim;
         return memory with
         {
             WeaponUpSince = (memory.WeaponUpSince ?? memory.AskedIn) + (passed - counts),
@@ -118,9 +125,8 @@ public static class OpponentFight
     // Rows 7 and 8. Hit by one he is told of, he fights that one, whomever he was warning; one who has been warned he fights when the warning is over.
     private static OpponentFighting? Begins(OpponentMoment now)
     {
-        var shooter = now.Others.FirstOrDefault(o => o.Id == now.Sees.HitBy && !o.IsDown);
-        var marked = now.Others.FirstOrDefault(o => o.Id == now.Memory.Marks);
-        return shooter.Id != 0 ? With(shooter)
+        var (shooter, marked) = (now.Find(now.Sees.HitBy), now.Find(now.Memory.Marks));
+        return shooter.Id != 0 && !shooter.IsDown ? With(shooter)
             : marked.Id != 0 && WarningIsOver(now, marked) ? With(marked)
             : null;
 
@@ -139,7 +145,7 @@ public static class OpponentFight
     // What the turn tells of the one he fights.
     private static Turned Follows(OpponentMoment now, OpponentFighting fight)
     {
-        var other = now.Others.FirstOrDefault(o => o.Id == fight.Id);
+        var other = now.Find(fight.Id);
         var isSeen = now.IsInView(other);
         var hits = now.Sees.HitBy == fight.Id;
         fight = fight with

@@ -297,6 +297,21 @@ public class OpponentMindTests
         Assert.DoesNotContain(watch.Memory.Knows, k => k.Id == late.Id);
     }
 
+    // Whoever he has looked at and then not noticed for as long as he remembers anybody is somebody new, also when it is there again in that very turn.
+    [Theory]
+    [InlineData(99, false)]
+    [InlineData(100, true)]
+    public void WhoHasBeenGoneForAsLongIsLookedAtAsNew(int goneFor, bool isLookedAt)
+    {
+        var watch = new Watched(AllRound, OnTheWay);
+        var it = Other(5_900, 600);
+        watch.Go(40, _ => [it]);
+        watch.Go(goneFor - 1, _ => []);
+        var turn = watch.Turn;
+        watch.Next(it);
+        Assert.Equal(isLookedAt, watch.Memory.LooksSince == turn);
+    }
+
     // So does one whom he has looked at, and hears when it is time again.
     [Fact]
     public void WhoIsHeardAgainDuringALookIsLookedAtAfterIt()
