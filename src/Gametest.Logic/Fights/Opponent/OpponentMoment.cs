@@ -8,7 +8,8 @@ namespace Gametest.Logic.Fights.Opponent;
 /// <param name="Memory">What he remembers.</param>
 /// <param name="Round">The round he walks.</param>
 /// <param name="Figures">His figures.</param>
-internal sealed record OpponentMoment(OpponentSees Sees, OpponentMemory Memory, WatchRound Round, OpponentFigures Figures)
+/// <param name="Cover">What he knows of his place; null for one who never gets behind anything, and then he has no use of his figures for it.</param>
+internal sealed record OpponentMoment(OpponentSees Sees, OpponentMemory Memory, WatchRound Round, OpponentFigures Figures, WatchCover? Cover = null)
 {
     private const double CentiDegreesPerRadian = 18_000 / Math.PI;
 
@@ -67,7 +68,9 @@ internal sealed record OpponentMoment(OpponentSees Sees, OpponentMemory Memory, 
     public long AwaySquared(OpponentOther other) => Squared((other.XCm, other.ZCm), Self.XCm, Self.ZCm);
 
     // How far off a place is from where he is, to the nearest whole centimetre.
-    public int AwayCm((int XCm, int ZCm) place) => (int)Math.Round(Math.Sqrt(Squared(place, Self.XCm, Self.ZCm)), MidpointRounding.AwayFromZero);
+    public int AwayCm((int XCm, int ZCm) place) => LengthCm((long)place.XCm - Self.XCm, (long)place.ZCm - Self.ZCm);
+
+    public static int LengthCm(long dxCm, long dzCm) => (int)Math.Round(Math.Sqrt((dxCm * dxCm) + (dzCm * dzCm)), MidpointRounding.AwayFromZero);
 
     public bool IsWithin(OpponentOther other, int cm) => AwaySquared(other) <= (long)cm * cm;
 
@@ -89,7 +92,7 @@ internal sealed record OpponentMoment(OpponentSees Sees, OpponentMemory Memory, 
     public static int Heading(long dxCm, long dzCm) => Turned((int)Math.Round(Math.Atan2(dxCm, -(double)dzCm) * CentiDegreesPerRadian, MidpointRounding.AwayFromZero));
 
     // The same way, above -18 000 to 18 000.
-    private static int Turned(int centiDegrees)
+    public static int Turned(int centiDegrees)
     {
         var turned = ((centiDegrees % 36_000) + 36_000) % 36_000;
         return turned > 18_000 ? turned - 36_000 : turned;

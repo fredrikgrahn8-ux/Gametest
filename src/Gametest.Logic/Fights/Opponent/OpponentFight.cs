@@ -3,7 +3,8 @@ namespace Gametest.Logic.Fights.Opponent;
 /// <summary>
 /// The part of the opponent's mind that fights: when he does, whom he fires at and when, where his feet go meanwhile, and when he lets go.
 /// It is asked before the watch in each turn, one row after the other: he lets go; he stands through his aim; he goes round to find the
-/// other; he stops for the heavy shot; and else he goes to and fro on a leg of his round, and fires the quick one on the way.
+/// other; he gets behind something (<see cref="OpponentCover"/>); he stops for the heavy shot; and else he goes to and fro on a leg of his round,
+/// and fires the quick one on the way.
 /// <para>
 /// What a shot does, and when he can press again, is nowhere here: the rules say it to him as to anybody (<see cref="OpponentSelf"/>). What
 /// sets one grade of him apart from another is in <see cref="OpponentFigures"/>; the numbers here are the same for all.
@@ -83,8 +84,10 @@ public static class OpponentFight
             return null;
         }
 
-        var turn = Follows(now, fight);
-        return LetsGo(turn) ?? StandsThroughHisAim(turn) ?? GoesToFind(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
+        var turn = OpponentCover.Follows(Follows(now, fight));
+        return LetsGo(turn)
+            ?? OpponentCover.GoesThere(turn) ?? OpponentCover.RunsFromIt(turn) ?? StandsThroughHisAim(turn) ?? OpponentCover.StandsThereOrGoesBack(turn)
+            ?? GoesToFind(turn) ?? OpponentCover.LooksForCover(turn) ?? StopsForTheHeavy(turn) ?? GoesAndFires(turn);
     }
 
     private static bool IsStillQuiet(OpponentMoment now, OpponentQuiet quiet)
@@ -151,7 +154,7 @@ public static class OpponentFight
         var hits = now.Sees.HitBy == fight.Id;
         fight = fight with
         {
-            SeenIn = isSeen ? now.Turn : fight.SeenIn,
+            SeenIn = isSeen || (other.IsSeen && OpponentCover.HasHisBackTurned(now)) ? now.Turn : fight.SeenIn,
             SeenAt = isSeen ? (other.XCm, other.ZCm) : fight.SeenAt,
             HasHeardSince = !isSeen && (now.Hears(other) || fight.HasHeardSince),
             OutsideSince = !isSeen ? fight.OutsideSince : now.IsInside(other) ? null : fight.OutsideSince ?? now.Turn,
@@ -209,7 +212,13 @@ public static class OpponentFight
             return null;
         }
 
-        var memory = now.Memory with { Marks = 0, Fight = null, Quiet = hasFallen ? [.. now.Memory.Quiet, new(fight.Id, now.Turn - (uint)now.Figures.SeesLateTurns)] : now.Memory.Quiet };
+        var memory = now.Memory with
+        {
+            Marks = 0,
+            Fight = null,
+            Cover = OpponentCover.Leaves(now.Memory.Cover, now.Turn),
+            Quiet = hasFallen ? [.. now.Memory.Quiet, new(fight.Id, now.Turn - (uint)now.Figures.SeesLateTurns)] : now.Memory.Quiet,
+        };
         return OpponentMind.BeginsToLook(now with { Memory = memory }, fight.Id, memory.TowardsCentiDegrees);
     }
 
@@ -226,7 +235,7 @@ public static class OpponentFight
     private static (OpponentDoes, OpponentMemory)? GoesToFind(Turned turn)
     {
         var (now, fight, other, _) = turn;
-        if (!now.IsPast(fight.SeenIn ?? fight.Since, now.Figures.LooksForTurns))
+        if (!HasToLook(turn))
         {
             return null;
         }
@@ -238,6 +247,8 @@ public static class OpponentFight
             now.Self.OnlyWalks ? OpponentGoes.Strolls : OpponentGoes.Jogs,
             now.Hears(other) ? now.Memory.TowardsCentiDegrees : AlongTheRound(round, LegFrom(round, spot, back), back));
     }
+
+    internal static bool HasToLook(Turned turn) => turn.Now.IsPast(turn.Fight.SeenIn ?? turn.Fight.Since, turn.Now.Figures.LooksForTurns);
 
     // Row 12. It is asked anew in each turn that he stands before the press: when one of it holds no longer, he goes on.
     private static (OpponentDoes, OpponentMemory)? StopsForTheHeavy(Turned turn)
@@ -265,20 +276,30 @@ public static class OpponentFight
     private static (OpponentDoes, OpponentMemory) GoesAndFires(Turned turn)
     {
         var (now, fight, _, isSeen) = turn;
-        var (round, spot) = (now.Round, now.Memory.Spot);
         if (!isSeen && fight.SeenIn is { } seen && (fight.TurnedIn is not { } turned || (seen > turned && now.IsPast(turned, TurnsBackAfterTurns))))
         {
             fight = fight with { Back = !fight.Back, TurnedIn = now.Turn };
         }
 
+        turn = OnHisLeg(turn with { Fight = fight });
+        return FiresTheQuick(turn, Goes(turn, OpponentGoes.Strolls, now.Memory.TowardsCentiDegrees));
+    }
+
+    // To and fro on a leg.
+    internal static Turned OnHisLeg(Turned turn)
+    {
+        var (fight, round, spot) = (turn.Fight, turn.Now.Round, turn.Now.Memory.Spot);
+
         // A step may end a little past a corner: that is the end of the leg too. Anywhere else he has been put, and takes the leg he is on.
         var leg = fight.Leg ?? LegFrom(round, spot, fight.Back);
         var isAtTheEnd = spot.Leg == Beside(round, leg, 1);
         var isAtTheStart = spot == new RoundSpot(leg, 0) || spot.Leg == Beside(round, leg, -1);
-        fight = fight with { Leg = isAtTheEnd || isAtTheStart ? leg : spot.Leg, Back = isAtTheEnd || (fight.Back && !isAtTheStart), Searches = false };
-        var goes = Goes(turn with { Fight = fight }, OpponentGoes.Strolls, now.Memory.TowardsCentiDegrees);
-        return MayPress(turn) && now.Self.LockPercent >= QuickLockPercent ? Presses(goes, FightAbility.ControlledBurst, now.Turn) : goes;
+        return turn with { Fight = fight with { Leg = isAtTheEnd || isAtTheStart ? leg : spot.Leg, Back = isAtTheEnd || (fight.Back && !isAtTheStart), Searches = false } };
     }
+
+    // Row 13.
+    internal static (OpponentDoes, OpponentMemory) FiresTheQuick(Turned turn, (OpponentDoes, OpponentMemory) done) =>
+        MayPress(turn) && turn.Now.Self.LockPercent >= QuickLockPercent ? Presses(done, FightAbility.ControlledBurst, turn.Now.Turn) : done;
 
     // What both keys wait for. His own waiting begins when the pause is over, also the pause that a late shot would have had.
     private static bool MayPress(Turned turn)
@@ -291,11 +312,11 @@ public static class OpponentFight
             && (now.Memory.Pressed is not { } last || now.IsPast(last.Turn, BetweenPressesTurns));
     }
 
-    private static (OpponentDoes, OpponentMemory) Stands(Turned turn, uint? stopsSince) => (
+    internal static (OpponentDoes, OpponentMemory) Stands(Turned turn, uint? stopsSince) => (
         OpponentMind.Stands(turn.Now.Memory.TowardsCentiDegrees, turn.Now.Memory.Marks),
         turn.Now.Memory with { Fight = turn.Fight with { GoesSince = null, StopsSince = stopsSince } });
 
-    private static (OpponentDoes, OpponentMemory) Goes(Turned turn, OpponentGoes how, int heading) => (
+    internal static (OpponentDoes, OpponentMemory) Goes(Turned turn, OpponentGoes how, int heading) => (
         new(how, turn.Fight.Back, heading, turn.Now.Memory.Marks),
         turn.Now.Memory with { Fight = turn.Fight with { GoesSince = turn.Fight.GoesSince ?? turn.Now.Turn, StopsSince = null } });
 
@@ -303,11 +324,11 @@ public static class OpponentFight
         (done.Does with { Presses = ability }, done.Memory with { Pressed = (ability, turn) });
 
     // The leg that he goes along from a place: from a corner it is the one before it when he goes back.
-    private static int LegFrom(WatchRound round, RoundSpot spot, bool back) => back && spot.CmAlong == 0 ? Beside(round, spot.Leg, -1) : spot.Leg;
+    internal static int LegFrom(WatchRound round, RoundSpot spot, bool back) => back && spot.CmAlong == 0 ? Beside(round, spot.Leg, -1) : spot.Leg;
 
     private static int Beside(WatchRound round, int leg, int by) => (leg + by + round.Corners.Count) % round.Corners.Count;
 
-    private static int AlongTheRound(WatchRound round, int leg, bool back)
+    internal static int AlongTheRound(WatchRound round, int leg, bool back)
     {
         var (from, to) = (round.Corners[leg], round.Corners[Beside(round, leg, 1)]);
         var way = back ? -1L : 1L;
@@ -315,5 +336,5 @@ public static class OpponentFight
     }
 
     // A turn of a fight: what he is told of the one he fights, and whether he sees that one.
-    private readonly record struct Turned(OpponentMoment Now, OpponentFighting Fight, OpponentOther Other, bool IsSeen);
+    internal readonly record struct Turned(OpponentMoment Now, OpponentFighting Fight, OpponentOther Other, bool IsSeen);
 }

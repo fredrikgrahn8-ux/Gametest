@@ -45,6 +45,9 @@ public sealed record OpponentMemory
     /// <summary>The fight he is in, null for none.</summary>
     public OpponentFighting? Fight { get; init; }
 
+    /// <summary>What he remembers of getting behind something. Empty when he has been given no spots.</summary>
+    public OpponentCovering Cover { get; init; } = new();
+
     /// <summary>The last key he pressed and the turn he did it in, whatever came of it; null for none.</summary>
     public (FightAbility Ability, uint Turn)? Pressed { get; init; }
 
@@ -81,6 +84,46 @@ public sealed record OpponentMemory
     /// <summary>The memory of one who has just been born, or has got up: he has noticed nobody, and a post he is at he has just come to.</summary>
     /// <param name="turn">The turn.</param>
     public static OpponentMemory Begins(uint turn) => new() { AtPostSince = turn, AskedIn = turn };
+}
+
+/// <summary>
+/// What the opponent remembers of getting behind something. He is on his round, and may look at a <see cref="Spot"/>; he goes to it, off the round
+/// (<see cref="Leg"/>); he stands at it (<see cref="ThereSince"/>); and he goes back from it, off the round and without a spot.
+/// </summary>
+public sealed record OpponentCovering
+{
+    /// <summary>What has hurt him lately, each with its turn and how much of a whole suit it took, in percent.</summary>
+    public IReadOnlyList<(uint Turn, int Percent)> Hits { get; init; } = [];
+
+    /// <summary>The spot that he looks at, goes to or stands at; null for none.</summary>
+    public CoverSpot? Spot { get; init; }
+
+    /// <summary>The turn he began to look at the spot in, null when he does not go for one.</summary>
+    public uint? LooksSince { get; init; }
+
+    /// <summary>
+    /// The leg of the round that he left, null while he is on the round. From it there is a clear way to the spot and back: where he is then
+    /// says nothing of it, for at a corner that is the next one.
+    /// </summary>
+    public int? Leg { get; init; }
+
+    /// <summary>The nearest that he has been to the spot on his way, in centimetres, and in how many turns since then he has been asked and come no nearer.</summary>
+    public (int Cm, int Turns)? Nearest { get; init; }
+
+    /// <summary>The turn he came to the spot in, null before that.</summary>
+    public uint? ThereSince { get; init; }
+
+    /// <summary>The turn from which the spot has not covered him, null while it does.</summary>
+    public uint? OpenSince { get; init; }
+
+    /// <summary>The turn he last left a spot in, or gave up the way to one; null for not yet.</summary>
+    public uint? LeftIn { get; init; }
+
+    /// <summary>The turn he was driven out of a spot in, null when that is over.</summary>
+    public uint? DrivenOutIn { get; init; }
+
+    /// <summary>Which way round he runs from the one who drove him out.</summary>
+    public bool RunsBack { get; init; }
 }
 
 /// <summary>Somebody whom the opponent lets be, for one of the two fell.</summary>

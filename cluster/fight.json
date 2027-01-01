@@ -31,6 +31,7 @@
   },
   "opponent": {
     "post": { "standsSeconds": 8, "seesDegrees": 200, "looksSeconds": 4, "looksAgainSeconds": 12, "raisesWithinMetres": 40, "lowersBeyondMetres": 42, "keepsWithinMetres": 36 },
-    "grades": { "first": { "seesLateSeconds": 1.2, "warnsSeconds": 5, "warnsAtLeastSeconds": 3, "warnsUntilMetres": 10, "waitsSeconds": 2.4, "standsBeforeAimSeconds": 0.8, "heavyEverySeconds": 16, "looksForSeconds": 3, "givesUpSeconds": 14, "quietSeconds": 14 } }
+    "grades": { "first": { "seesLateSeconds": 1.2, "warnsSeconds": 5, "warnsAtLeastSeconds": 3, "warnsUntilMetres": 10, "waitsSeconds": 2.4, "standsBeforeAimSeconds": 0.8, "heavyEverySeconds": 16, "looksForSeconds": 3, "givesUpSeconds": 14, "quietSeconds": 14,
+      "cover": { "hurtPercent": 13, "hurtOverSeconds": 4, "beyondMetres": 12, "withinMetres": 15, "looksBeforeSeconds": 0.5, "staysSeconds": 8, "drivenOutSeconds": 3, "restsSeconds": 14, "sitsSeconds": 14 } } }
   }
 }

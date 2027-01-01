@@ -6,7 +6,8 @@ namespace Gametest.Logic.Fights.Opponent;
 /// time is the number of a turn that has come or not.
 /// <para>
 /// He asks one row after the other in each turn, and the first that holds is what he does: he is down; he fights (<see cref="OpponentFight"/>);
-/// he keeps the one he has marked; he lets go of that one; he marks one who comes in; he looks at one whom he notices; he walks his round.
+/// he keeps the one he has marked; he lets go of that one; he marks one who comes in; he looks at one whom he notices; he goes back to his
+/// round when he has left it (<see cref="OpponentCover"/>); he walks his round.
 /// </para>
 /// </summary>
 public static class OpponentMind
@@ -22,19 +23,25 @@ public static class OpponentMind
     /// <param name="memory">What he remembers: <see cref="OpponentMemory.Begins"/> the first time, and since then what was answered last.</param>
     /// <param name="round">The round he walks.</param>
     /// <param name="figures">His figures.</param>
+    /// <param name="cover">What he knows of his place, or null: without it, or without figures for it (<see cref="OpponentFigures.Cover"/>), he never gets behind anything.</param>
     /// <returns>What he wants to do, and what he is to be handed as his memory in the next turn.</returns>
-    public static (OpponentDoes Does, OpponentMemory Memory) Next(OpponentSees sees, OpponentMemory memory, WatchRound round, OpponentFigures figures)
+    public static (OpponentDoes Does, OpponentMemory Memory) Next(
+        OpponentSees sees, OpponentMemory memory, WatchRound round, OpponentFigures figures, WatchCover? cover = null)
     {
         ArgumentNullException.ThrowIfNull(sees);
         ArgumentNullException.ThrowIfNull(memory);
         ArgumentNullException.ThrowIfNull(round);
         ArgumentNullException.ThrowIfNull(figures);
-        var spot = RoundWalk.Nearest(round, sees.Self.XCm, sees.Self.ZCm);
-        var now = new OpponentMoment(sees, memory with { Spot = spot, AtPostSince = RoundWalk.IsAtPost(round, spot) ? memory.AtPostSince ?? sees.Turn : null }, round, figures);
+        cover = figures.Cover is null ? null : cover;
+        var covering = cover is null ? memory.Cover : OpponentCover.Comes(sees, memory, round, figures.Cover!);
+        var spot = cover is not null && covering.Leg is { } leg ? RoundWalk.NearestOn(round, leg, sees.Self.XCm, sees.Self.ZCm) : RoundWalk.Nearest(round, sees.Self.XCm, sees.Self.ZCm);
+        var isAtPost = RoundWalk.IsAtPost(round, spot) && (cover is null || covering.Leg is null);
+        var now = new OpponentMoment(sees, memory with { Spot = spot, AtPostSince = isAtPost ? memory.AtPostSince ?? sees.Turn : null, Cover = covering }, round, figures, cover);
         return LiesDown(now) ?? Awake(OpponentFight.Remembering(Noticing(now.TakesThemIn())));
 
         static (OpponentDoes, OpponentMemory) Awake(OpponentMoment now) =>
-            OpponentFight.Next(now) ?? KeepsTheMark(now) ?? LetsGo(now) ?? MarksOneInside(now) ?? Looks(now) ?? WalksTheRound(now);
+            OpponentFight.Next(now) ?? KeepsTheMark(now) ?? LetsGo(now) ?? MarksOneInside(now) ?? Looks(now) ?? OpponentCover.GoesBack(now)
+            ?? WalksTheRound(now);
     }
 
     // Row 1. When he gets up he begins anew, but for whom he fought when he fell (row 15) and for when he fired the heavy shot (row 12).
@@ -166,6 +173,9 @@ public static class OpponentMind
         var (memory, others) = (now.Memory, now.Others);
         var (known, at) = (memory.Knows, 0);
         var again = now.Figures.LooksAgainTurns;
+
+        // Who runs to a spot has nobody marked, and still fights the same one.
+        var turnsTo = memory.Marks != 0 ? memory.Marks : now.Cover is not null && memory.Fight is { } fight ? fight.Id : memory.LooksAt;
         Span<bool> isFound = known.Count <= 256 ? stackalloc bool[known.Count] : new bool[known.Count];
         var knows = new List<OpponentKnows>(Math.Max(known.Count, others.Length));
         for (var i = 0; i < others.Length; i++)
@@ -191,7 +201,7 @@ public static class OpponentMind
             was = was.Id != 0 && now.IsPast(was.NoticedIn, again) ? default : was;
             var isToBeLookedAt = was.Id == 0 || (of.IsHeard && was.LookedIn is { } looked && now.IsPast(looked, again));
             knows.Add(new(id, now.Turn, of.TowardsCentiDegrees, was.LookedIn, was.WaitsSince ?? (isToBeLookedAt ? now.Turn : null)));
-            if (id == (memory.Marks != 0 ? memory.Marks : memory.LooksAt))
+            if (id == turnsTo)
             {
                 memory = memory with { TowardsCentiDegrees = of.TowardsCentiDegrees };
             }

@@ -40,4 +40,5 @@ public readonly record struct OpponentOther(
 /// <param name="IsHit">Whether he has been hit since he was last asked.</param>
 /// <param name="Others">All he is told of, in any order.</param>
 /// <param name="HitBy">Who hit him since he was last asked, as far as he is told; 0 when he is not hit, or not told by whom.</param>
-public sealed record OpponentSees(uint Turn, OpponentSelf Self, bool IsHit, IReadOnlyList<OpponentOther> Others, int HitBy = 0);
+/// <param name="HitPercent">How much of a whole suit he has lost since he was last asked, in percent; 100 for any hit when the suit is gone.</param>
+public sealed record OpponentSees(uint Turn, OpponentSelf Self, bool IsHit, IReadOnlyList<OpponentOther> Others, int HitBy = 0, int HitPercent = 0);

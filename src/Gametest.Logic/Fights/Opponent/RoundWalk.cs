@@ -75,18 +75,7 @@ public static class RoundWalk
     public static RoundSpot Nearest(WatchRound round, int xCm, int zCm)
     {
         ArgumentNullException.ThrowIfNull(round);
-        return Enumerable.Range(0, round.Corners.Count).Select(NearestOnLeg).MinBy(AwaySquared);
-
-        RoundSpot NearestOnLeg(int leg)
-        {
-            var (from, to) = Ends(round, leg);
-            var length = LengthCm(round, leg);
-            long dx = to.XCm - from.XCm;
-            long dz = to.ZCm - from.ZCm;
-            var along = (dx * (xCm - from.XCm)) + (dz * (zCm - from.ZCm));
-            var cm = Math.Clamp(Divided(along * length, (dx * dx) + (dz * dz)), 0, length);
-            return cm == length ? new(Next(round, leg), 0) : new(leg, (int)cm);
-        }
+        return Enumerable.Range(0, round.Corners.Count).Select(leg => NearestOn(round, leg, xCm, zCm)).MinBy(AwaySquared);
 
         long AwaySquared(RoundSpot spot)
         {
@@ -95,6 +84,24 @@ public static class RoundWalk
             long dz = at.ZCm - zCm;
             return (dx * dx) + (dz * dz);
         }
+    }
+
+    /// <summary>The place on one leg of the round that is nearest to a place in the world. The far end of the leg is where the next one begins.</summary>
+    /// <param name="round">The round.</param>
+    /// <param name="leg">The leg.</param>
+    /// <param name="xCm">The world's x.</param>
+    /// <param name="zCm">The world's z.</param>
+    /// <returns>The place on the round.</returns>
+    public static RoundSpot NearestOn(WatchRound round, int leg, int xCm, int zCm)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        var (from, to) = Ends(round, leg);
+        var length = LengthCm(round, leg);
+        long dx = to.XCm - from.XCm;
+        long dz = to.ZCm - from.ZCm;
+        var along = (dx * (xCm - from.XCm)) + (dz * (zCm - from.ZCm));
+        var cm = Math.Clamp(Divided(along * length, (dx * dx) + (dz * dz)), 0, length);
+        return cm == length ? new(Next(round, leg), 0) : new(leg, (int)cm);
     }
 
     /// <summary>Whether the shorter way round from one place to another goes back. When both are as long, it does not.</summary>

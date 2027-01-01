@@ -62,4 +62,38 @@ public sealed record OpponentFigures
 
     /// <summary>How long after one of the two has fallen he lets the other be, when nothing has ended it sooner, in turns, 1 to 36 000.</summary>
     public required int QuietTurns { get; init => field = Within(value, 1, MostTurns); }
+
+    /// <summary>How he gets behind something; null for one who never does.</summary>
+    public OpponentCoverFigures? Cover { get; init; }
+}
+
+/// <summary>The figures of how the opponent gets behind something. In the same units as <see cref="OpponentFigures"/>, and refused in the same way.</summary>
+public sealed record OpponentCoverFigures
+{
+    /// <summary>How much of a whole suit he has to have lost to get behind something, in percent, 1 to 100.</summary>
+    public required int HurtPercent { get; init => field = Within(value, 1, 100); }
+
+    /// <summary>In how long a time he has to have lost it, in turns, 10 to 300.</summary>
+    public required int HurtOverTurns { get; init => field = Within(value, 10, 300); }
+
+    /// <summary>How far off the other is, and more, for him to do so, in centimetres, 0 to 10 000: close up he stays and fights.</summary>
+    public required int BeyondCm { get; init => field = Within(value, 0, 10_000); }
+
+    /// <summary>How far off a spot is at most, in centimetres, 100 to 5 000.</summary>
+    public required int WithinCm { get; init => field = Within(value, 100, 5_000); }
+
+    /// <summary>How long he looks there before he sets out, in turns, 0 to 50.</summary>
+    public required int LooksBeforeTurns { get; init => field = Within(value, 0, 50); }
+
+    /// <summary>How long he stands at a spot at most, in turns, 10 to 1 200.</summary>
+    public required int StaysTurns { get; init => field = Within(value, 10, 1_200); }
+
+    /// <summary>How long he has the weapon down when somebody has come round and driven him out, in turns, 0 to 300.</summary>
+    public required int DrivenOutTurns { get; init => field = Within(value, 0, 300); }
+
+    /// <summary>How long it is at least from when he has left a spot until he goes for one again, in turns, 0 to 1 200.</summary>
+    public required int RestsTurns { get; init => field = Within(value, 0, 1_200); }
+
+    /// <summary>How long the other has stayed in one place behind something when he comes round that one, in turns, 10 to 6 000.</summary>
+    public required int SitsTurns { get; init => field = Within(value, 10, 6_000); }
 }

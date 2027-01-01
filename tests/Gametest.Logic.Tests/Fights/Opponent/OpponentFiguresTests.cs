@@ -71,4 +71,42 @@ public class OpponentFiguresTests
             _ => (Any with { QuietTurns = value }).QuietTurns,
         };
     }
+
+    [Theory]
+    [InlineData(nameof(OpponentCoverFigures.HurtPercent), 1, 100)]
+    [InlineData(nameof(OpponentCoverFigures.HurtOverTurns), 10, 300)]
+    [InlineData(nameof(OpponentCoverFigures.BeyondCm), 0, 10_000)]
+    [InlineData(nameof(OpponentCoverFigures.WithinCm), 100, 5_000)]
+    [InlineData(nameof(OpponentCoverFigures.LooksBeforeTurns), 0, 50)]
+    [InlineData(nameof(OpponentCoverFigures.StaysTurns), 10, 1_200)]
+    [InlineData(nameof(OpponentCoverFigures.DrivenOutTurns), 0, 300)]
+    [InlineData(nameof(OpponentCoverFigures.RestsTurns), 0, 1_200)]
+    [InlineData(nameof(OpponentCoverFigures.SitsTurns), 10, 6_000)]
+    public void ACoverFigureOutsideItsLimitsIsRefusedByItsName(string name, int least, int most)
+    {
+        Assert.Equal(least, Said(least));
+        Assert.Equal(most, Said(most));
+        Assert.Equal(name, Assert.Throws<ArgumentOutOfRangeException>(() => Said(least - 1)).ParamName);
+        Assert.Equal(name, Assert.Throws<ArgumentOutOfRangeException>(() => Said(most + 1)).ParamName);
+
+        int Said(int value)
+        {
+            var any = new OpponentCoverFigures
+            {
+                HurtPercent = 1, HurtOverTurns = 10, BeyondCm = 1, WithinCm = 100, LooksBeforeTurns = 1, StaysTurns = 10, DrivenOutTurns = 1, RestsTurns = 1, SitsTurns = 10,
+            };
+            return name switch
+            {
+                nameof(OpponentCoverFigures.HurtPercent) => (any with { HurtPercent = value }).HurtPercent,
+                nameof(OpponentCoverFigures.HurtOverTurns) => (any with { HurtOverTurns = value }).HurtOverTurns,
+                nameof(OpponentCoverFigures.BeyondCm) => (any with { BeyondCm = value }).BeyondCm,
+                nameof(OpponentCoverFigures.WithinCm) => (any with { WithinCm = value }).WithinCm,
+                nameof(OpponentCoverFigures.LooksBeforeTurns) => (any with { LooksBeforeTurns = value }).LooksBeforeTurns,
+                nameof(OpponentCoverFigures.StaysTurns) => (any with { StaysTurns = value }).StaysTurns,
+                nameof(OpponentCoverFigures.DrivenOutTurns) => (any with { DrivenOutTurns = value }).DrivenOutTurns,
+                nameof(OpponentCoverFigures.RestsTurns) => (any with { RestsTurns = value }).RestsTurns,
+                _ => (any with { SitsTurns = value }).SitsTurns,
+            };
+        }
+    }
 }

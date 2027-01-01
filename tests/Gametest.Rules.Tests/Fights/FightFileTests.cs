@@ -27,7 +27,8 @@ public class FightFileTests
     private static readonly string AsPlanned = Ours[..Ours.IndexOf("\"opponent\"", StringComparison.Ordinal)] + """
         "opponent": {
           "post": { "standsSeconds": 6, "seesDegrees": 200, "looksSeconds": 4, "looksAgainSeconds": 12, "raisesWithinMetres": 40, "lowersBeyondMetres": 42, "keepsWithinMetres": 36 },
-          "grades": { "first": { "seesLateSeconds": 1.2, "warnsSeconds": 5, "warnsAtLeastSeconds": 3, "warnsUntilMetres": 10, "waitsSeconds": 2.4, "standsBeforeAimSeconds": 0.8, "heavyEverySeconds": 16, "looksForSeconds": 3, "givesUpSeconds": 14, "quietSeconds": 15 } }
+          "grades": { "first": { "seesLateSeconds": 1.2, "warnsSeconds": 5, "warnsAtLeastSeconds": 3, "warnsUntilMetres": 10, "waitsSeconds": 2.4, "standsBeforeAimSeconds": 0.8, "heavyEverySeconds": 16, "looksForSeconds": 3, "givesUpSeconds": 14, "quietSeconds": 15,
+            "cover": { "hurtPercent": 13, "hurtOverSeconds": 4, "beyondMetres": 12, "withinMetres": 15, "looksBeforeSeconds": 0.5, "staysSeconds": 8, "drivenOutSeconds": 3, "restsSeconds": 14, "sitsSeconds": 14 } } }
         }
         }
         """;
@@ -248,6 +249,72 @@ public class FightFileTests
     [InlineData("\"quietSeconds\": 12", "\"quietSeconds\": 0", "QuietTurns")]
     [InlineData("\"quietSeconds\": 12", "\"quietSeconds\": 12.05", "opponent.grades.first.quietSeconds")]
     public void AFigureOfHisOutsideItsLimitsIsRefused(string was, string becomes, params string[] named) => ABadFileIsRefusedByName(was, becomes, named);
+
+    [Fact]
+    public void HisCoverFiguresAreRead()
+    {
+        Assert.Equal((13, 40, 1_200, 1_500, 5, 80, 30, 140, 140), Said(AsPlanned));
+        Assert.Equal((17, 30, 1_100, 1_400, 4, 70, 20, 120, 130), Said(Ours));
+
+        static (int, int, int, int, int, int, int, int, int) Said(string json)
+        {
+            var his = FightFile.Parse(json).Opponent!.Cover!;
+            return (his.HurtPercent, his.HurtOverTurns, his.BeyondCm, his.WithinCm, his.LooksBeforeTurns, his.StaysTurns, his.DrivenOutTurns, his.RestsTurns, his.SitsTurns);
+        }
+    }
+
+    // What covers anybody has the same name at the top of the file, so it is the one of his that is looked up.
+    [Theory]
+    [InlineData("cover")]
+    [InlineData("hurtPercent")]
+    [InlineData("hurtOverSeconds")]
+    [InlineData("beyondMetres")]
+    [InlineData("withinMetres")]
+    [InlineData("looksBeforeSeconds")]
+    [InlineData("staysSeconds")]
+    [InlineData("drivenOutSeconds")]
+    [InlineData("restsSeconds")]
+    [InlineData("sitsSeconds")]
+    public void AMissingOrMisspeltCoverNameIsRefused(string name)
+    {
+        foreach (var misspelt in new[] { false, true })
+        {
+            var parts = JsonNode.Parse(Ours, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip })!;
+            var first = parts["opponent"]!["grades"]!["first"]!;
+            var holder = (name == "cover" ? first : first["cover"]!).AsObject();
+            var was = holder[name]!.DeepClone();
+            Assert.True(holder.Remove(name));
+            if (misspelt)
+            {
+                holder.Add(name + "s", was);
+            }
+
+            var refused = Assert.Throws<InvalidDataException>(() => FightFile.Parse(parts.ToJsonString())).Message;
+            Assert.StartsWith("fight.json", refused, StringComparison.Ordinal);
+            Assert.Contains(misspelt ? $"'{name}s'" : $"'{name}'", refused, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"hurtPercent\": 17", "\"hurtPercent\": 0", "HurtPercent")]
+    [InlineData("\"hurtPercent\": 17", "\"hurtPercent\": 17.5", "opponent.grades.first.cover.hurtPercent", "percent")]
+    [InlineData("\"hurtOverSeconds\": 3", "\"hurtOverSeconds\": 30.1", "HurtOverTurns")]
+    [InlineData("\"hurtOverSeconds\": 3", "\"hurtOverSeconds\": 3.05", "opponent.grades.first.cover.hurtOverSeconds")]
+    [InlineData("\"beyondMetres\": 11", "\"beyondMetres\": -0.01", "BeyondCm")]
+    [InlineData("\"beyondMetres\": 11", "\"beyondMetres\": 11.001", "opponent.grades.first.cover.beyondMetres")]
+    [InlineData("\"withinMetres\": 14", "\"withinMetres\": 0.9", "WithinCm")]
+    [InlineData("\"withinMetres\": 14", "\"withinMetres\": 14.001", "opponent.grades.first.cover.withinMetres")]
+    [InlineData("\"looksBeforeSeconds\": 0.4", "\"looksBeforeSeconds\": 5.1", "LooksBeforeTurns")]
+    [InlineData("\"looksBeforeSeconds\": 0.4", "\"looksBeforeSeconds\": 0.45", "opponent.grades.first.cover.looksBeforeSeconds")]
+    [InlineData("\"staysSeconds\": 7", "\"staysSeconds\": 0.9", "StaysTurns")]
+    [InlineData("\"staysSeconds\": 7", "\"staysSeconds\": 7.05", "opponent.grades.first.cover.staysSeconds")]
+    [InlineData("\"drivenOutSeconds\": 2", "\"drivenOutSeconds\": 30.1", "DrivenOutTurns")]
+    [InlineData("\"drivenOutSeconds\": 2", "\"drivenOutSeconds\": 2.05", "opponent.grades.first.cover.drivenOutSeconds")]
+    [InlineData("\"restsSeconds\": 12", "\"restsSeconds\": 120.1", "RestsTurns")]
+    [InlineData("\"restsSeconds\": 12", "\"restsSeconds\": 12.05", "opponent.grades.first.cover.restsSeconds")]
+    [InlineData("\"sitsSeconds\": 13", "\"sitsSeconds\": 0.9", "SitsTurns")]
+    [InlineData("\"sitsSeconds\": 13", "\"sitsSeconds\": 13.05", "opponent.grades.first.cover.sitsSeconds")]
+    public void ACoverFigureOfHisOutsideItsLimitsIsRefused(string was, string becomes, params string[] named) => ABadFileIsRefusedByName(was, becomes, named);
 
     // Else he would raise and lower by turns at one who stands between the two.
     [Fact]
