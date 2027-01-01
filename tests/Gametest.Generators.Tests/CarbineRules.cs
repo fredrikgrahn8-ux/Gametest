@@ -91,7 +91,7 @@ internal sealed class CarbineRules
     private Body[] Common(CarbineParts parts)
     {
         var key = string.Join(' ', parts.All.SelectMany(p => p.Spine(layout)))
-            + $" {parts[CarbineSlot.Sight].BareRail:R} {parts[CarbineSlot.Muzzle].BarrelBehindMuzzle:R} {parts.Feeding.Well} {parts.Feeding.HasPort}";
+            + $" {parts[CarbineSlot.Sight].BareRail:R} {parts[CarbineSlot.Sight].LowLine:R} {parts[CarbineSlot.Muzzle].BarrelBehindMuzzle:R} {parts.Feeding.Well} {parts.Feeding.HasPort}";
         if (!commons.TryGetValue(key, out var common))
         {
             commons[key] = common = [.. frame.Build(layout, parts, CarbineLibrary.AllFinishes[0]).Select(Known)];
@@ -102,10 +102,12 @@ internal sealed class CarbineRules
 
     /// <summary>
     /// What is wrong with the frame itself, with the standard's parts and as it gives way for each sort of feed: with what it costs and where it wears. It is asked once for a size, and not with
-    /// every choice of parts.
+    /// every choice of parts. Where the standard's sight does without a rail it is asked with one too, and with the sight that covers the least of it.
     /// </summary>
     public string[] FrameFaults() => [.. CarbineMixes.In(frame, CarbineSlot.Feed).DistinctBy(f => (f.Feeding!.Well, f.Feeding.HasPort, f.Feeding.Cases))
-        .SelectMany(feed => JudgeFrame(first.With(feed)).Select(f => $"{frame.Name} for the {feed.Name}: {f}: {size}"))];
+        .SelectMany(feed => Railed().Prepend(first[CarbineSlot.Sight]).SelectMany(sight => JudgeFrame(first.With(feed).With(sight))).Select(f => $"{frame.Name} for the {feed.Name}: {f}: {size}"))];
+
+    private IEnumerable<CarbinePart> Railed() => first[CarbineSlot.Sight].LowLine is null ? [] : CarbineMixes.In(frame, CarbineSlot.Sight).Where(s => s.LowLine is null).OrderBy(s => s.BareRail).Take(1);
 
     private IEnumerable<string> JudgeFrame(CarbineParts parts)
     {
@@ -254,7 +256,10 @@ internal sealed class CarbineRules
         var around = Common(first.With(part));
         // Those that a part may lengthen, and which it then answers for.
         var common = around.Where(b => b.Name is "spine" or "barrel").ToArray();
-        var cost = Triangles(own) + Math.Max(0, Triangles(around) - Triangles(Common(first)));
+        // A rail that the standard does without is the frame's own cost: see FrameFaults.
+        var standard = Common(first);
+        var grown = Triangles(around.Where(b => b.Name != "rail" || standard.Any(s => s.Name == "rail"))) - Triangles(standard);
+        var cost = Triangles(own) + Math.Max(0, grown);
         if (cost > joint.MostTriangles)
         {
             yield return $"costs {cost} triangles of {joint.MostTriangles}";

@@ -10,7 +10,8 @@ namespace Gametest.Generators;
 /// </summary>
 /// <remarks>
 /// Three of the bodies are known by name, since the parts change them or stand on them: the <c>spine</c>, whose top is the receiver's and
-/// which parts may lengthen, the <c>barrel</c>, which ends where the muzzle's part says, and the <c>rail</c>. The two that the parts begin
+/// which parts may lengthen, the <c>barrel</c>, which ends where the muzzle's part says, and the <c>rail</c>, which may be left out under a sight that is fixed on the body itself
+/// (<see cref="CarbinePart.LowLine"/>). The two that the parts begin
 /// inside are the <c>stock band</c> and the <c>handguard band</c>. All five fill the joints' sockets. A frame gives away its magazine and its grip: the first part of either
 /// slot is the frame's own, and is made as its <see cref="WeaponPlaces"/> say. What there is under the receiver, and whether there is a port, is as the feed asks.
 /// <para>

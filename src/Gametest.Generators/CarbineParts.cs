@@ -91,6 +91,19 @@ public sealed record CarbinePart
     /// </summary>
     public double BareRail { get; private init; }
 
+    /// <summary>
+    /// How high over the receiver's top a sight's own line goes, in millimetres, where the sight is fixed straight on the body and asks for no rail; null when it stands on the rail and its line is as high as the size
+    /// says. Nobody comes down to a low line with a stock at the shoulder.
+    /// </summary>
+    public double? LowLine { get; private init; }
+
+    /// <summary>How high over the bore the line of sight goes with this sight.</summary>
+    public double SightAxis(CarbineLayout m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        return LowLine is { } low ? m.Top + low : m.SightAxis;
+    }
+
     /// <summary>How near the rear end of a sight the eye comes at the nearest, in millimetres.</summary>
     public double EyeRelief { get; private init; }
 
@@ -141,18 +154,28 @@ public sealed record CarbinePart
         string? heldBy = null) =>
         new(CarbineSlot.Handguard, key, name, build, wears) { Spine = spine ?? (_ => []), HeldBy = heldBy };
 
-    /// <summary>A sight, with how much of the rail its foot covers, and how near the eye may come: the more it magnifies, the further off.</summary>
+    /// <summary>
+    /// A sight, with how much of the rail its foot covers, and how near the eye may come: the more it magnifies, the further off. One that is fixed on the body itself tells how high over that its own line goes, and is not for
+    /// what has a stock.
+    /// </summary>
     public static CarbinePart Sight(
         string key,
         string name,
         Func<CarbineLayout, IEnumerable<TargetPart>> build,
         Func<CarbineLayout, IEnumerable<WearPlace>> wears,
         double bareRail,
-        double eyeRelief = 60)
+        double eyeRelief = 60,
+        double? lowLine = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(bareRail);
         ArgumentOutOfRangeException.ThrowIfNegative(eyeRelief);
-        return new(CarbineSlot.Sight, key, name, build, wears) { BareRail = bareRail, EyeRelief = eyeRelief };
+        return new(CarbineSlot.Sight, key, name, build, wears)
+        {
+            BareRail = bareRail,
+            EyeRelief = eyeRelief,
+            LowLine = lowLine,
+            Refuses = (_, parts) => lowLine is not null && parts.Has(CarbineSlot.Stock) ? $"nobody can look along the {name} with a stock at the shoulder" : null,
+        };
     }
 
     /// <summary>A muzzle, with how far into it the barrel goes.</summary>

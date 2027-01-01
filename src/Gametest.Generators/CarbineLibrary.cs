@@ -29,8 +29,8 @@ public static class CarbineLibrary
     // What the tests try as drafts beside the library's own, each in its own flow, for they run side by side.
     private static readonly AsyncLocal<(IReadOnlyList<WeaponFrame> Frames, IReadOnlyList<CarbinePart> Parts, IReadOnlyList<CarbineExample> Examples)?> Tried = new();
 
-    private static readonly CarbinePart[] OwnDraftParts = [];
-    private static readonly WeaponFrame[] OwnDraftFrames = [];
+    private static readonly CarbinePart[] OwnDraftParts = [PlainIrons.Part, PistolScaleGrip.Part, PistolGripMagazine.Part];
+    private static readonly WeaponFrame[] OwnDraftFrames = [PistolFrame.Frame];
 
     /// <summary>The key of the part that each slot has when nothing is said of it: see <see cref="Default"/>.</summary>
     internal static IReadOnlyDictionary<CarbineSlot, string> FirstKeys { get; } = new Dictionary<CarbineSlot, string>
@@ -131,7 +131,13 @@ public static class CarbineLibrary
     ];
 
     // Last, for they are made of what is in the lists above.
-    private static readonly CarbineExample[] OwnDraftExamples = [];
+    private static readonly CarbineExample[] OwnDraftExamples =
+    [
+        // The first is what the frame has at first.
+        new("pistol", CarbineParts.FirstOf(PistolFrame.Frame), FindFinish("finish-dark-grey")) { Frame = PistolFrame.Frame },
+        new("pistol mended", CarbineParts.StoredOn(PistolFrame.Frame, "sight-trestle", "muzzle-slim", "grip-scales"), FindFinish("finish-sand")) { Frame = PistolFrame.Frame },
+        new("pistol guarded", CarbineParts.StoredOn(PistolFrame.Frame, "sight-guarded", "muzzle-square"), FindFinish("finish-green")) { Frame = PistolFrame.Frame },
+    ];
 
     /// <summary>The parts that are drafts: see the remarks.</summary>
     public static IReadOnlyList<CarbinePart> DraftParts => Tried.Value is { } tried ? [.. OwnDraftParts, .. tried.Parts] : OwnDraftParts;

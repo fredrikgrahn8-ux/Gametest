@@ -56,7 +56,8 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <item><b>Sight.</b> Stands on the rail: its foot reaches under the teeth's tops, H / 2 + 5.5, and covers all of the
 /// rail that it asks to have bare, which is 16 wide; the teeth are 21.2. Frozen: the sight line. Looking forward along it the eye
 /// meets glass, whose middle is within 1 of the line, or a post at most 8 wide, whose tip is. The room goes to the axis + <see cref="OverTheSight"/>, but over the axis + <see cref="SightBody"/>
-/// there is only what folds up out of the way, as a cap over a lens does: seen along the bore no more than <see cref="ThinOverTheSight"/> of it is in a line, so that it is never a wall beside what is looked at.</item>
+/// there is only what folds up out of the way, as a cap over a lens does: seen along the bore no more than <see cref="ThinOverTheSight"/> of it is in a line, so that it is never a wall beside what is looked at.
+/// One with a line of its own (<see cref="CarbinePart.LowLine"/>) is fixed in the receiver's top instead, down to 1.5 under it, and that line is what is frozen.</item>
 /// <item><b>Muzzle.</b> Goes round the barrel, of radius e, behind where the part says that it ends. Frozen: the muzzle. The part's foremost
 /// point is at x = M.</item>
 /// <item><b>Feed.</b> Goes in where its <see cref="FeedWay"/> says, and so has its socket there: the receiver's underside, its left side, the top over the chamber, or the front of the
@@ -72,7 +73,7 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <param name="Rooms">All of the part is in these boxes, or in those of the slots whose room it shares.</param>
 /// <param name="Frozen">The frozen point that the part must honour; a feed has none.</param>
 /// <param name="MostTriangles">
-/// The most triangles that the part may cost: its own, and those that the common bodies grow by for it, over the standard's.
+/// The most triangles that the part may cost: its own, and those that the common bodies grow by for it, over the standard's. A rail that the standard's sight does without is the frame's own cost and not the part's.
 /// With <see cref="WeaponFrame.MostOwnTriangles"/> the limits of all the slots make up what a whole weapon may have, whatever is mixed.
 /// </param>
 public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnlyList<CarbineBox> Rooms, CarbinePoint? Frozen, int MostTriangles)
@@ -118,6 +119,11 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
     {
         ArgumentNullException.ThrowIfNull(part);
         var joint = Of(part.Slot, m, part.Feeding?.Way ?? FeedWay.Below);
+        if (part.LowLine is not null)
+        {
+            return joint with { Rooms = [.. joint.Rooms.Select(room => room with { Low = joint.Socket.Low })], Frozen = joint.Frozen! with { Y = part.SightAxis(m) } };
+        }
+
         return part.Slot == CarbineSlot.Grip && part.Shares.Contains(CarbineSlot.Stock) ? joint with { Rooms = [.. joint.Rooms, new(-m.Stock, 1 + Hair, -m.Top - 130, -m.Top - 60 - Hair, 35)] } : joint;
     }
 

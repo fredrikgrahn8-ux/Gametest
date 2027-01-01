@@ -66,7 +66,9 @@ public sealed record WeaponMeasures
         ArgumentNullException.ThrowIfNull(recipe);
         var size = mix.Frame.Range.As(recipe);
         var layout = mix.Frame.Layout(size);
-        var frames = layout.Measures;
+        // The line that is aimed along is the sight's own where it has one, for the hands to lift the weapon to.
+        var sight = mix.Parts[CarbineSlot.Sight];
+        var frames = sight.LowLine is null ? layout.Measures : layout.Measures with { SightLine = new(layout.Measures.SightLine.X, Whole(sight.SightAxis(layout))) };
         var grip = mix.Parts[CarbineSlot.Grip];
         var held = new CarbineFit(mix.Frame, size).Held(mix.Parts);
 
@@ -87,7 +89,7 @@ public sealed record WeaponMeasures
             OfTheFrame = frames,
             LeanDeg = grip.Leans?.Invoke(layout) ?? size.GripAngleTenthDeg / 10.0,
             Handling = held with { GripLower = held.GripLower + ((float)grip.HeldLower / 1000) },
-            EyeRelief = mix.Parts[CarbineSlot.Sight].EyeRelief,
+            EyeRelief = sight.EyeRelief,
             SightRear = Mm(points.Where(p => p.Y > line.Y - beside).Select(p => p.X).DefaultIfEmpty(line.X).Min()),
             // The grip and the sight may go as far back as the receiver, and are no butt.
             ButtEnds = mix.Parts.Has(CarbineSlot.Stock) ? (Mm(butt.Min()), Mm(butt.Max())) : (-layout.Top, layout.Top),
