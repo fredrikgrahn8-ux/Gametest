@@ -33,7 +33,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
             fight.Presses(FightAbility.CoveringFire);
             fight.Presses(FightAbility.ControlledBurst);
         });
-        var (won, middle) = (fights.Count(f => f.HeFalls), Middle(fights));
+        var (won, middle) = (fights.Count(f => f.IsWon), Middle(fights));
         Assert.True(won >= 38 && middle is >= 12 and <= 30, Says(fights));
     }
 
@@ -47,7 +47,7 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
                 fight.Presses(FightAbility.ControlledBurst);
             }
         });
-        Assert.True(fights.Count(f => f.HeFalls) >= 30, Says(fights));
+        Assert.True(fights.Count(f => f.IsWon) >= 30, Says(fights));
     }
 
     [Fact]
@@ -126,7 +126,11 @@ public class KnownWatchFightsTests(ITestOutputHelper output)
         CultureInfo.InvariantCulture,
         $"he falls in {fights.Count(f => f.HeFalls)} of {fights.Count}, the player in {fights.Count(f => f.YouFall)}; from the first shot {fights.Min(f => f.Seconds):0.0} to {fights.Max(f => f.Seconds):0.0} s, the middle one {Middle(fights):0.0} s");
 
-    private sealed record Ended(bool HeFalls, bool YouFall, double Seconds);
+    private sealed record Ended(bool HeFalls, bool YouFall, double Seconds)
+    {
+        // Where both fall nobody has won.
+        public bool IsWon => this is { HeFalls: true, YouFall: false };
+    }
 
     // One player and he in a cell of their own, a turn at a time as the cell server runs it.
     private sealed class Fight
