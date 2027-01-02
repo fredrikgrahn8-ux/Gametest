@@ -32,8 +32,8 @@ Feature: The first expedition
 
   Scenario: We share the ore
     Given both at the lift
-    When the lift is done
-    Then it says "You hold 500 ore" in both windows
+    When the lift is done, one takes what fits and puts the last square of it back, and the other takes the rest
+    Then each of us has 500 ore
 
   Scenario: The buoy by the silo hears us
     Given 500 ore with each of us and the rain over
