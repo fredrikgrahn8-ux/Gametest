@@ -8,7 +8,7 @@ Feature: The silo and a server that falls
   Scenario: The work goes on to the end
     Given the silo back after the fall
     When the vessel and the lift are done
-    Then the ore is mine to hold, and the lock's repair is shown
+    Then the silo stands open with the ore in it, and once the ore is out the lock's repair is shown
 
   Scenario: The lock stayed broken
     Given the lock broken before the server fell, and the repair shown
@@ -27,5 +27,5 @@ Feature: The silo and a server that falls
 
   Scenario: The work can be finished while the server is away
     Given cell server 1 still away
-    When the vessel, the lift and the safe repair are done
+    When the vessel and the lift are done, the ore taken out and the safe repair done
     Then the lock is mended, and it is not what it was
