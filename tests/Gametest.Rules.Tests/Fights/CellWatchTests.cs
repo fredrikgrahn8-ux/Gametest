@@ -15,16 +15,16 @@ namespace Gametest.Rules.Tests.Fights;
 // handed over or told to him. The figures are the tests' own (OurFight), with no chance in them.
 public partial class CellWatchTests
 {
-    private const byte Burst = (byte)FightAbility.ControlledBurst;
+    internal const byte Burst = (byte)FightAbility.ControlledBurst;
     private const uint UpAfter = 60;
     private const uint WholeAfter = 100;
-    private const uint Start = 1_000;
+    internal const uint Start = 1_000;
 
-    private static readonly FightFigures Ours = FightFile.Parse(OurFight.Json) with { HarmVariesPerMille = 0 };
+    internal static readonly FightFigures Ours = FightFile.Parse(OurFight.Json) with { HarmVariesPerMille = 0 };
     private static readonly WatchWorld Round = new(TheCar.Watch);
 
     // At his first post, which is at the eastern crate, he looks away from the car: east, and a little south as the post lies.
-    private static readonly State Post = new(TheCar.Watch.Corners[0].XCm, TheCar.Watch.Corners[0].ZCm, 9_395);
+    internal static readonly State Post = new(TheCar.Watch.Corners[0].XCm, TheCar.Watch.Corners[0].ZCm, 9_395);
 
     [Fact]
     public void HeIsBornAtHisFirstPostWhole()
@@ -486,11 +486,11 @@ public partial class CellWatchTests
 
     private static State East(int cm) => new(Post.XCm + cm, Post.ZCm, 0);
 
-    private static Fighter HimIn(Cell cell) => cell.FighterOf(Watch.Id)!;
+    internal static Fighter HimIn(Cell cell) => cell.FighterOf(Watch.Id)!;
 
     private static State StateOf(Cell cell) => cell.Members.Single(m => m.PlayerId == Watch.Id).State;
 
-    private static Other[] OthersOf(IReadOnlyList<(int PlayerId, WorldState Message)> states, int player) => states.Single(s => s.PlayerId == player).Message.Others;
+    internal static Other[] OthersOf(IReadOnlyList<(int PlayerId, WorldState Message)> states, int player) => states.Single(s => s.PlayerId == player).Message.Others;
 
     private static Cell New(bool fight = true, bool trial = true, bool outpost = false, bool ticks = true)
     {

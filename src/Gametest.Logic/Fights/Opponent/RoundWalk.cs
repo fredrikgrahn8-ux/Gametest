@@ -75,18 +75,7 @@ public static class RoundWalk
     public static RoundSpot Nearest(WatchRound round, int xCm, int zCm)
     {
         ArgumentNullException.ThrowIfNull(round);
-        return Enumerable.Range(0, round.Corners.Count).Select(NearestOnLeg).MinBy(AwaySquared);
-
-        RoundSpot NearestOnLeg(int leg)
-        {
-            var (from, to) = Ends(round, leg);
-            var length = LengthCm(round, leg);
-            long dx = to.XCm - from.XCm;
-            long dz = to.ZCm - from.ZCm;
-            var along = (dx * (xCm - from.XCm)) + (dz * (zCm - from.ZCm));
-            var cm = Math.Clamp(Divided(along * length, (dx * dx) + (dz * dz)), 0, length);
-            return cm == length ? new(Next(round, leg), 0) : new(leg, (int)cm);
-        }
+        return Enumerable.Range(0, round.Corners.Count).Select(leg => NearestOn(round, leg, xCm, zCm)).MinBy(AwaySquared);
 
         long AwaySquared(RoundSpot spot)
         {
@@ -97,6 +86,24 @@ public static class RoundWalk
         }
     }
 
+    /// <summary>The place on one leg of the round that is nearest to a place in the world. The far end of the leg is where the next one begins.</summary>
+    /// <param name="round">The round.</param>
+    /// <param name="leg">The leg.</param>
+    /// <param name="xCm">The world's x.</param>
+    /// <param name="zCm">The world's z.</param>
+    /// <returns>The place on the round.</returns>
+    public static RoundSpot NearestOn(WatchRound round, int leg, int xCm, int zCm)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        var (from, to) = Ends(round, leg);
+        var length = LengthCm(round, leg);
+        long dx = to.XCm - from.XCm;
+        long dz = to.ZCm - from.ZCm;
+        var along = (dx * (xCm - from.XCm)) + (dz * (zCm - from.ZCm));
+        var cm = Math.Clamp(Divided(along * length, (dx * dx) + (dz * dz)), 0, length);
+        return cm == length ? new(Next(round, leg), 0) : new(leg, (int)cm);
+    }
+
     /// <summary>Whether the shorter way round from one place to another goes back. When both are as long, it does not.</summary>
     /// <param name="round">The round.</param>
     /// <param name="from">The place one is at.</param>
@@ -105,11 +112,29 @@ public static class RoundWalk
     public static bool GoesBack(WatchRound round, RoundSpot from, RoundSpot to)
     {
         ArgumentNullException.ThrowIfNull(round);
-        var whole = FromTheStart(round.Corners.Count);
-        var forward = (FromTheStart(to.Leg) + to.CmAlong - FromTheStart(from.Leg) - from.CmAlong + whole) % whole;
-        return whole - forward < forward;
+        var forward = AheadCm(round, from, to);
+        return WholeCm(round) - forward < forward;
+    }
 
-        int FromTheStart(int legs) => Enumerable.Range(0, legs).Sum(leg => LengthCm(round, leg));
+    // How far it is from one place on the round to another, the way that it is walked.
+    internal static int AheadCm(WatchRound round, RoundSpot from, RoundSpot to)
+    {
+        var whole = WholeCm(round);
+        return (FromTheStart(round, to.Leg) + to.CmAlong - FromTheStart(round, from.Leg) - from.CmAlong + whole) % whole;
+    }
+
+    // How long the whole round is.
+    internal static int WholeCm(WatchRound round) => FromTheStart(round, round.Corners.Count);
+
+    private static int FromTheStart(WatchRound round, int legs)
+    {
+        var cm = 0;
+        for (var leg = 0; leg < legs; leg++)
+        {
+            cm += LengthCm(round, leg);
+        }
+
+        return cm;
     }
 
     private static int Next(WatchRound round, int leg) => (leg + 1) % round.Corners.Count;

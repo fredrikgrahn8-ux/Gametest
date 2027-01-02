@@ -12,7 +12,7 @@ namespace Gametest.Rules.Tests.Fights;
 // whoever he meets bear a good deal more where a test asks for a long fight.
 public partial class CellWatchTests
 {
-    private const byte Heavy = (byte)FightAbility.CoveringFire;
+    internal const byte Heavy = (byte)FightAbility.CoveringFire;
 
     private static FightFigures Sturdy => AsPlanned with { SuitTenths = 60_000 };
 
@@ -629,11 +629,28 @@ public partial class CellWatchTests
     }
 
     // A fight of a minute and a half in a cell, and what was told him in each turn is written down. New eyes and a new mind, with no cell at all, are
-    // told the same: they want what he has done, turn by turn.
-    [Fact]
-    public void TheSameMessagesGiveTheSameDeeds()
+    // told the same: they want what he has done, turn by turn. So it is too where he knows of spots, and goes straight to a place and not along his round.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheSameMessagesGiveTheSameDeeds(bool hasSpots)
     {
-        var watch = new Steered(AsPlanned with { SuitTenths = 20_000 });
+        var fights = AsPlanned with { SuitTenths = 20_000 };
+        OpponentCoverFigures often = new()
+        {
+            HurtPercent = 1,
+            HurtOverTurns = 30,
+            BeyondCm = 500,
+            WithinCm = 2_500,
+            LooksBeforeTurns = 3,
+            StaysTurns = 50,
+            DrivenOutTurns = 20,
+            RestsTurns = 40,
+            SitsTurns = 600,
+        };
+        fights = hasSpots ? fights with { Opponent = fights.Opponent! with { Cover = often } } : fights;
+        var place = hasSpots ? new WatchCover(TheCar.Spots, [.. TheCar.Place.Things.Select(t => t.Solid)], Ground.SmallWorld, fights.Reach) : null;
+        var (straight, watch) = (0, new Steered(fights, hasSpots ? new(TheCar.Watch, TheCar.Spots) : null));
         watch.Joins(1, turn => FromTheMiddle(2_600 + Math.Abs(((int)(turn - Start) * 4 % 2_400) - 1_200), 700));
         FightsBack(watch, 1, Watch.Id, every: 30);
         List<(uint Turn, WorldState? Told, ShotsTold? Shots, OpponentSelf Self)> told = [];
@@ -641,7 +658,7 @@ public partial class CellWatchTests
         watch.Acts += () => told.Add((watch.Turn, watch.Cell.WatchSees, watch.Cell.WatchIsTold, HimselfIn(watch.Cell)));
         watch.Run(900, () => done.Add((watch.Him, HimIn(watch.Cell).Marked)));
 
-        var figures = AsPlanned.Opponent!;
+        var figures = fights.Opponent!;
         var (eyes, memory, clientTurn, refused) = (new WatchEyes(figures.SeesLateTurns), OpponentMemory.Begins(told[0].Turn), 1L, 0);
         for (var i = 0; i < told.Count; i++)
         {
@@ -655,7 +672,7 @@ public partial class CellWatchTests
                 eyes.Take(state, shots);
             }
 
-            (var does, memory) = OpponentMind.Next(eyes.Now(turn, self), memory, TheCar.Watch, figures);
+            (var does, memory) = OpponentMind.Next(eyes.Now(turn, self), memory, TheCar.Watch, figures, place);
             var (him, marked) = done[i];
             var before = clientTurn;
             clientTurn = 1 + (3L * i / 2);
@@ -672,13 +689,24 @@ public partial class CellWatchTests
             var goes = does.Goes != OpponentGoes.Stands && (memory.Fight is not null || turned == 0);
             var speed = does.Goes == OpponentGoes.Jogs ? FootSpeeds.WalkCmPerSecond : FootSpeeds.StrollCmPerSecond;
             var way = (int)((clientTurn * speed / 15) - (before * speed / 15));
+            if (does.To is { } to)
+            {
+                var (dx, dz) = ((double)to.XCm - self.XCm, (double)to.ZCm - self.ZCm);
+                var part = Math.Min(1, way / Math.Sqrt((dx * dx) + (dz * dz)));
+                Assert.Equal((turn, self.XCm + (int)Math.Round(dx * part), self.ZCm + (int)Math.Round(dz * part)), (turn, him.XCm, him.ZCm));
+                straight++;
+                continue;
+            }
+
             Assert.Equal((turn, goes ? RoundWalk.At(TheCar.Watch, RoundWalk.Step(TheCar.Watch, memory.Spot, way, does.Back, stopsAtPosts: true)) : (self.XCm, self.ZCm)), (turn, (him.XCm, him.ZCm)));
         }
+
+        Assert.True(hasSpots ? straight > 50 : straight == 0, $"{straight}");
 
         // Nobody falls, and so the rules let go of no mark that he wants.
         Assert.Equal(0, refused);
         Assert.True(watch.Presses.Count > 10);
-        Assert.Contains(watch.Presses, p => p.Ability == FightAbility.CoveringFire);
+        Assert.True(hasSpots || watch.Presses.Any(p => p.Ability == FightAbility.CoveringFire));
 
         static OpponentSelf HimselfIn(Cell cell) => cell.FighterOf(Watch.Id) is { } he
             ? new(
@@ -711,6 +739,25 @@ public partial class CellWatchTests
                 (nameof(OpponentSelf.ZCm), typeof(int)),
             ],
             typeof(OpponentSelf).GetProperties(All).Select(p => (p.Name, p.PropertyType)).OrderBy(p => p.Name, StringComparer.Ordinal));
+
+        // His mind is handed that, what hurt him and who did it, and whom he is told of; and of his place where he can get behind something, what stands
+        // there, the ground and the rule's reach, and nobody.
+        Assert.Equal(
+            [
+                (nameof(OpponentSees.HitBy), typeof(int)), (nameof(OpponentSees.HitPercent), typeof(int)), (nameof(OpponentSees.IsHit), typeof(bool)),
+                (nameof(OpponentSees.Others), typeof(IReadOnlyList<OpponentOther>)), (nameof(OpponentSees.Self), typeof(OpponentSelf)), (nameof(OpponentSees.Turn), typeof(uint)),
+            ],
+            Shown(typeof(OpponentSees)));
+        Assert.Equal(
+            [
+                (nameof(WatchCover.Ground), typeof(Ground)), (nameof(WatchCover.Reach), typeof(CoverReach)),
+                (nameof(WatchCover.Spots), typeof(IReadOnlyList<CoverSpot>)), (nameof(WatchCover.Things), typeof(IReadOnlyList<Solid>)),
+            ],
+            Shown(typeof(WatchCover)));
+        Assert.Equal([typeof(IReadOnlyList<int>), typeof(int), typeof(int), typeof(string)], Shown(typeof(CoverSpot)).Select(p => p.Item2).OrderBy(t => t.Name, StringComparer.Ordinal));
+
+        static IEnumerable<(string, Type)> Shown(Type type) =>
+            type.GetProperties(BindingFlags.Instance | BindingFlags.Public).Select(p => (p.Name, p.PropertyType)).OrderBy(p => p.Name, StringComparer.Ordinal);
 
         static IEnumerable<Type> Within(Type type) => type.GetGenericArguments().SelectMany(Within).Prepend(type);
 
@@ -795,7 +842,7 @@ public partial class CellWatchTests
     }
 
     // This one has another marked all the time, and presses a key as often as that.
-    private static void FightsBack(Steered watch, int player, int whom, int every, byte ability = Burst) => watch.Acts += () =>
+    internal static void FightsBack(Steered watch, int player, int whom, int every, byte ability = Burst) => watch.Acts += () =>
     {
         watch.Cell.Mark(player, watch.Turn, whom);
         if (watch.Turn % every == 0)
@@ -804,7 +851,7 @@ public partial class CellWatchTests
         }
     };
 
-    private static FightFigures WithHeavy(FightFigures figures, Func<FightAbilityFigures, FightAbilityFigures> heavy) => figures with
+    internal static FightFigures WithHeavy(FightFigures figures, Func<FightAbilityFigures, FightAbilityFigures> heavy) => figures with
     {
         Abilities = figures.Abilities.ToDictionary(a => a.Key, a => a.Key == FightAbility.CoveringFire ? heavy(a.Value) : a.Value),
     };

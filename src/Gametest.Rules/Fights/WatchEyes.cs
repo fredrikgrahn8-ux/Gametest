@@ -11,8 +11,8 @@ namespace Gametest.Rules.Fights;
 /// to what his mind is handed. They hold nothing else, and what they say is as old as they are late, the shots too.
 /// <para>
 /// They say no more than his mind may know. Of one whom he only hears there is the direction and the pace;
-/// how one goes is read over a second and not between two messages, since a client's states come unevenly; and nothing is said of a suit,
-/// of what somebody has in the hands or does.
+/// how one goes is read over a second and not between two messages, since a client's states come unevenly; and nothing is said of a suit but his own,
+/// nor of what somebody has in the hands or does.
 /// </para>
 /// </summary>
 /// <param name="lateTurns">How many turns after a message he sees what is in it, 0 or more.</param>
@@ -44,6 +44,9 @@ public sealed class WatchEyes(int lateTurns)
     private uint? newest;
     private bool isHit;
 
+    // How much of a whole suit the hits have taken that he has not been asked about yet, in percent.
+    private int hitPercent;
+
     /// <summary>Takes what the cell has told him. A message that is no newer than the last is not taken.</summary>
     /// <param name="told">The message.</param>
     /// <param name="shots">What he is told of the shots of the same turn; null when that is nothing.</param>
@@ -58,7 +61,9 @@ public sealed class WatchEyes(int lateTurns)
         newest = told.Turn;
         var picture = spare.TryPop(out var used) ? used : new();
         picture.Turn = told.Turn;
-        picture.IsHit = told.You is { HitDamage: > 0 };
+
+        // When the suit is gone there is nothing left to take of it, and any hit is all of it.
+        picture.HitPercent = told.You is not { HitDamage: > 0 and var took } ? 0 : told.You.Suit == 0 ? 100 : took;
         picture.Shots = shots?.Shots ?? [];
         picture.People.Clear();
         foreach (var other in told.Others)
@@ -73,7 +78,7 @@ public sealed class WatchEyes(int lateTurns)
     /// <param name="turn">The turn.</param>
     /// <param name="self">What he knows of himself, which is not late.</param>
     /// <returns>
-    /// All that his mind may know. A hit is said once, also when it was in a message between two that were asked for, and so is a shot. Of
+    /// All that his mind may know. A hit is said once, also when it was in a message between two that were asked for, and so is a shot; what several took is said in one sum. Of
     /// several who have hit him it is the one he has marked, and else the last.
     /// </returns>
     public OpponentSees Now(uint turn, OpponentSelf self)
@@ -90,8 +95,8 @@ public sealed class WatchEyes(int lateTurns)
             others[i] = AsHeKnows(seen!.People[i], self);
         }
 
-        var sees = new OpponentSees(turn, self, isHit, others, hitBy);
-        isHit = false;
+        var sees = new OpponentSees(turn, self, isHit, others, hitBy, hitPercent);
+        (isHit, hitPercent) = (false, 0);
         hits.Clear();
         fired.Clear();
         return sees;
@@ -106,7 +111,8 @@ public sealed class WatchEyes(int lateTurns)
 
     private void See(Picture told)
     {
-        isHit |= told.IsHit;
+        isHit |= told.HitPercent > 0;
+        hitPercent += told.HitPercent;
         foreach (var shot in told.Shots)
         {
             if (shot.Shooter == 0)
@@ -193,7 +199,7 @@ public sealed class WatchEyes(int lateTurns)
     {
         public uint Turn { get; set; }
 
-        public bool IsHit { get; set; }
+        public int HitPercent { get; set; }
 
         public ToldShot[] Shots { get; set; } = [];
 

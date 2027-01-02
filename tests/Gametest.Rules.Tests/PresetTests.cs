@@ -751,6 +751,7 @@ public class PresetTests
         // Facing out: east, and a little south as the post lies.
         Assert.Equal(new State(xCm, zCm, 9_395), alone.StartOf(Watch.Place - 1));
         Assert.Equal(alone.Watch!.FirstPost, alone.StartOf(Watch.Place - 1));
+        Assert.Equal((TheCar.Watch, TheCar.Spots), (alone.Watch.Round, alone.Watch.Spots));
         Assert.Equal((alone.PlaceFor(0), alone.PlaceFor(1), alone.PlaceFor(253)), (alone.StartOf(0), alone.StartOf(1), alone.StartOf(253)));
 
         // Where he is not, that number is a player's like any other.

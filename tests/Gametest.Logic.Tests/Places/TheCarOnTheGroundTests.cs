@@ -19,10 +19,6 @@ public class TheCarOnTheGroundTests(ITestOutputHelper output)
     // The boxes are drawn sunk 100 cm, so that no gap shows under one.
     private const int DeepestCornerCm = 90;
 
-    // A jog, the fastest he goes: 5 m a second in one of a client's 15 turns a second.
-    private const int JogStepCm = 34;
-    private const int ClientTurnsPerSecond = 15;
-
     private static readonly bool[] BothWays = [false, true];
 
     private static readonly FightPlace Car = TheCar.Place;
@@ -110,7 +106,7 @@ public class TheCarOnTheGroundTests(ITestOutputHelper output)
             from back in BothWays
             from step in StepsAlong(leg, back)
             let verdict = StepCheck.Check(
-                Land, step.From.XCm, step.From.ZCm, step.To.XCm, step.To.ZCm, 1, ClientTurnsPerSecond, FootSpeeds.WalkCmPerSecond, obstacles)
+                Land, step.From.XCm, step.From.ZCm, step.To.XCm, step.To.ZCm, 1, JoggedWay.ClientTurnsPerSecond, FootSpeeds.WalkCmPerSecond, obstacles)
             where verdict != StepVerdict.Taken
             select $"leg {leg}{(back ? " back" : "")}, {step.From} to {step.To}: {verdict}";
         Assert.Empty(faults);
@@ -126,7 +122,7 @@ public class TheCarOnTheGroundTests(ITestOutputHelper output)
 
         foreach (var leg in Enumerable.Range(0, watch.Corners.Count))
         {
-            var spots = SpotsAlong(leg, everyCm: 1, back: false);
+            var spots = SpotsAlong(leg);
             var (nearestCm, name) = spots.SelectMany(spot => Car.Things.Select(t => (Cm: AwayCm(t.Solid.On, spot), t.Name))).Min();
             var (rise, at) = spots.Select(spot => (Rise: RiseCm(spot), spot)).Max();
             output.WriteLine($"leg {leg}: {spots.Count - 1} cm, nearest {name} at {nearestCm:0} cm, "
@@ -135,28 +131,24 @@ public class TheCarOnTheGroundTests(ITestOutputHelper output)
         }
     }
 
-    // One leg from end to end in steps of a jog, the last of them as short as it has to be.
+    // One leg from end to end as he jogs it.
     private static IEnumerable<((int XCm, int ZCm) From, (int XCm, int ZCm) To)> StepsAlong(int leg, bool back)
     {
-        var spots = SpotsAlong(leg, JogStepCm, back);
-        return spots.Zip(spots.Skip(1));
+        var corners = TheCar.Watch.Corners;
+        var (from, to) = (corners[leg], corners[(leg + 1) % corners.Count]);
+        return back ? JoggedWay.Steps(to, from) : JoggedWay.Steps(from, to);
     }
 
-    private static List<(int XCm, int ZCm)> SpotsAlong(int leg, int everyCm, bool back)
+    // Each centimetre of one leg.
+    private static List<(int XCm, int ZCm)> SpotsAlong(int leg)
     {
         var watch = TheCar.Watch;
         var (from, to) = (new RoundSpot(leg, 0), new RoundSpot((leg + 1) % watch.Corners.Count, 0));
-        if (back)
-        {
-            (from, to) = (to, from);
-        }
-
         var spots = new List<(int XCm, int ZCm)> { RoundWalk.At(watch, from) };
         for (var spot = from; spot != to;)
         {
-            var next = RoundWalk.Step(watch, spot, everyCm, back, stopsAtPosts: false);
-            var pastTheEnd = back ? next.Leg != leg : next.Leg == to.Leg;
-            spot = pastTheEnd ? to : next;
+            var next = RoundWalk.Step(watch, spot, 1, back: false, stopsAtPosts: false);
+            spot = next.Leg == to.Leg ? to : next;
             spots.Add(RoundWalk.At(watch, spot));
         }
 

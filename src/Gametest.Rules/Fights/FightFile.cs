@@ -99,8 +99,22 @@ public static class FightFile
             LooksForTurns = Turns(first.LooksForSeconds, $"{First}.looksForSeconds"),
             GivesUpTurns = Turns(first.GivesUpSeconds, $"{First}.givesUpSeconds"),
             QuietTurns = Turns(first.QuietSeconds, $"{First}.quietSeconds"),
+            Cover = OpponentCover(first.Cover, $"{First}.cover"),
         };
     }
+
+    private static OpponentCoverFigures OpponentCover(SaidHisCover said, string name) => new()
+    {
+        HurtPercent = Whole(said.HurtPercent, 1, "percent", $"{name}.hurtPercent"),
+        HurtOverTurns = Turns(said.HurtOverSeconds, $"{name}.hurtOverSeconds"),
+        BeyondCm = Centimetres(said.BeyondMetres, $"{name}.beyondMetres"),
+        WithinCm = Centimetres(said.WithinMetres, $"{name}.withinMetres"),
+        LooksBeforeTurns = Turns(said.LooksBeforeSeconds, $"{name}.looksBeforeSeconds"),
+        StaysTurns = Turns(said.StaysSeconds, $"{name}.staysSeconds"),
+        DrivenOutTurns = Turns(said.DrivenOutSeconds, $"{name}.drivenOutSeconds"),
+        RestsTurns = Turns(said.RestsSeconds, $"{name}.restsSeconds"),
+        SitsTurns = Turns(said.SitsSeconds, $"{name}.sitsSeconds"),
+    };
 
     private static FightAbilityFigures Ability(SaidAbility said, string name)
     {
@@ -191,5 +205,10 @@ public static class FightFile
 
     private sealed record SaidGrade(
         decimal SeesLateSeconds, decimal WarnsSeconds, decimal WarnsAtLeastSeconds, decimal WarnsUntilMetres, decimal WaitsSeconds,
-        decimal StandsBeforeAimSeconds, decimal HeavyEverySeconds, decimal LooksForSeconds, decimal GivesUpSeconds, decimal QuietSeconds);
+        decimal StandsBeforeAimSeconds, decimal HeavyEverySeconds, decimal LooksForSeconds, decimal GivesUpSeconds, decimal QuietSeconds,
+        SaidHisCover Cover);
+
+    private sealed record SaidHisCover(
+        decimal HurtPercent, decimal HurtOverSeconds, decimal BeyondMetres, decimal WithinMetres, decimal LooksBeforeSeconds,
+        decimal StaysSeconds, decimal DrivenOutSeconds, decimal RestsSeconds, decimal SitsSeconds);
 }

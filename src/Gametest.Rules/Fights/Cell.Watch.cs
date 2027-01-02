@@ -29,6 +29,9 @@ public sealed partial class Cell
     // What the last run of the fight has to answer him.
     private readonly List<PressAnswer> watchAnswers = [];
 
+    // What he knows of his place (WatchWorld.Spots), once it has been asked for.
+    private WatchCover? watchCover;
+
     // His eyes and what he remembers, while he is here.
     private Steering? steering;
 
@@ -176,10 +179,11 @@ public sealed partial class Cell
 
         he.ComesTo(turn);
         var before = he.Memory;
-        var (does, memory) = OpponentMind.Next(he.Eyes.Now(turn, WatchKnowsOfHimself(member)), before, Watch!.Round, Fight!.Figures.Opponent!);
+        var (does, memory) = OpponentMind.Next(he.Eyes.Now(turn, WatchKnowsOfHimself(member)), before, Watch!.Round, Fight!.Figures.Opponent!, WatchKnowsOfHisPlace());
         he.Memory = memory;
         MarksAsHeWants(turn, he, does.Marks);
         SaysHowHeFights(before, memory);
+        SaysHowHeTakesCover(turn, before, memory);
         if (memory.LooksSince == turn)
         {
             watchSaid.Add(new(WatchDid.Looks, memory.LooksAt));
@@ -205,6 +209,10 @@ public sealed partial class Cell
             he.GoesAt, he.ActsFrom, he.ReadyFrom(FightAbility.CoveringFire));
     }
 
+    // The spots, and what is solid and hides in this world, with the ground and the reach that the rules go by: the same as long as the world stands.
+    private WatchCover? WatchKnowsOfHisPlace() =>
+        Watch!.Spots is { } spots ? watchCover ??= new(spots, Solids.Hiding, ground, Fight!.Figures.Reach) : null;
+
     // A fight that has begun, one that is over, and that he begins to hold his fire in it.
     private void SaysHowHeFights(OpponentMemory before, OpponentMemory now)
     {
@@ -229,16 +237,55 @@ public sealed partial class Cell
         }
     }
 
-    // On his round he turns first, and goes when he faces the way that he is to go. In a fight he goes whichever way he faces.
+    // A spot that he goes for, and one that he means no longer, which may be the same one again in the same turn; that he sets out to come round
+    // somebody; and that he has got nowhere.
+    private void SaysHowHeTakesCover(uint turn, OpponentMemory before, OpponentMemory now)
+    {
+        var (was, cover, whom) = (before.Cover, now.Cover, now.Fight?.Id ?? before.Fight?.Id ?? 0);
+        var takes = cover.Spot is not null && cover.LooksSince == turn;
+        if (cover.StuckIn == turn)
+        {
+            watchSaid.Add(new(WatchDid.Stuck, whom, At: was.Spot?.Name));
+        }
+        else if (was.Spot is { } left && (cover.Spot is null || takes))
+        {
+            watchSaid.Add(new(WatchDid.LeavesCover, whom, At: left.Name));
+        }
+
+        if (takes)
+        {
+            watchSaid.Add(new(WatchDid.TakesCover, whom, At: cover.Spot!.Name));
+        }
+
+        // At a run he has a place to come to. A few steps off he has the stretch that he is to go to and fro on at once, and the count of how long the
+        // other has stayed begins anew in that turn.
+        if (was.ComesTo is null && (cover.ComesTo is not null || (cover.Keeps is not null && cover.Sits?.Since == turn)))
+        {
+            watchSaid.Add(new(WatchDid.ComesRound, whom));
+        }
+    }
+
+    // On his round he turns first, and goes when he faces the way that he is to go. In a fight he goes whichever way he faces, and straight to a place
+    // when he nearly faces it: it is never quite the way that he went until then.
     private void GoesAsHeWants(Steering he, Member member, OpponentDoes does)
     {
         var (round, memory) = (Watch!.Round, he.Memory);
         var heading = TurnedTowards(member.State.HeadingCentiDegrees, does.HeadingCentiDegrees);
         var at = member.State with { HeadingCentiDegrees = heading };
         var (comesToAPost, jogs) = (false, does.Goes == OpponentGoes.Jogs);
-        if (does.Goes != OpponentGoes.Stands && (memory.Fight is not null || heading == member.State.HeadingCentiDegrees))
+        var wayCm = does.Goes == OpponentGoes.Stands ? 0 : he.WayCm(jogs ? FootSpeeds.WalkCmPerSecond : FootSpeeds.StrollCmPerSecond);
+        if (does.To is { } to)
         {
-            var spot = RoundWalk.Step(round, memory.Spot, he.WayCm(jogs ? FootSpeeds.WalkCmPerSecond : FootSpeeds.StrollCmPerSecond), does.Back, stopsAtPosts: true);
+            if (memory.Fight is not null || Math.Abs((int)Heading.Normalise(does.HeadingCentiDegrees - heading)) <= OpponentCover.FacesCentiDegrees)
+            {
+                var stood = at;
+                at = Towards(at, to, wayCm);
+                comesToAPost = at != stood && RoundWalk.Nearest(round, at.XCm, at.ZCm) is var spot && RoundWalk.IsAtPost(round, spot) && RoundWalk.At(round, spot) == (at.XCm, at.ZCm);
+            }
+        }
+        else if (does.Goes != OpponentGoes.Stands && (memory.Fight is not null || heading == member.State.HeadingCentiDegrees))
+        {
+            var spot = RoundWalk.Step(round, memory.Spot, wayCm, does.Back, stopsAtPosts: true);
             comesToAPost = RoundWalk.IsAtPost(round, spot);
             var (xCm, zCm) = RoundWalk.At(round, spot);
             at = new(xCm, zCm, heading);
@@ -258,6 +305,16 @@ public sealed partial class Cell
         }
 
         he.IsRefused = came == UpdateResult.Refused;
+    }
+
+    // So far straight to a place, and never past it.
+    private static State Towards(State stood, (int XCm, int ZCm) to, int wayCm)
+    {
+        var (dx, dz) = ((double)to.XCm - stood.XCm, (double)to.ZCm - stood.ZCm);
+        var away = Math.Sqrt((dx * dx) + (dz * dz));
+        return away <= wayCm
+            ? stood with { XCm = to.XCm, ZCm = to.ZCm }
+            : stood with { XCm = stood.XCm + (int)Math.Round(dx * wayCm / away), ZCm = stood.ZCm + (int)Math.Round(dz * wayCm / away) };
     }
 
     // A mark that is refused is asked for again in the next turn, as his mind says. It is not asked for on one who was not in his last picture, whom a

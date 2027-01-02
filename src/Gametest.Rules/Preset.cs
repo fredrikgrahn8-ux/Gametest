@@ -76,8 +76,8 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// </summary>
     public string? Opponent { get; init; }
 
-    /// <summary>What the cells go by for the <see cref="Opponent"/>: the round about the car; null when there is none.</summary>
-    public WatchWorld? Watch => Opponent is null ? null : new(Gametest.Logic.Places.TheCar.Watch);
+    /// <summary>What the cells go by for the <see cref="Opponent"/>: the round about the car, and the spots there; null when there is none.</summary>
+    public WatchWorld? Watch => Opponent is null ? null : new(Gametest.Logic.Places.TheCar.Watch, Gametest.Logic.Places.TheCar.Spots);
 
     /// <summary>The ore each player who joins is handed out of the silo, for a trial of one step; the preset's "startOre", 0 without. Needs the silo.</summary>
     public int StartOre { get; init; }

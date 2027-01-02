@@ -51,5 +51,27 @@ public static class TheCar
             InWorld(-1_500, 0), InWorld(-1_300, -1_800), InWorld(-150, -1_900), InWorld(1_300, -1_900),
         ]);
 
+    /// <summary>The spots that one who keeps watch here can get behind: one at each thin thing, 60 cm out from the middle of the side that faces his round.</summary>
+    public static IReadOnlyList<CoverSpot> Spots { get; } =
+    [
+        Spot("E1", 1_370, 100, 0, 7),
+        Spot("W1", -1_370, -100, 3, 4),
+        Spot("N1", 700, 1_100, 1),
+        Spot("S1", -700, -1_100, 5),
+        Spot("N2", 400, 2_380, 0, 1, 2),
+        Spot("S2", -400, -2_380, 4, 5, 6),
+        Spot("B1", 1_720, 1_400, 0, 1, 7),
+        Spot("B2", -1_720, -1_400, 3, 4, 5),
+        Spot("NW", -1_980, 800, 3, 4),
+        Spot("SE", 1_980, -800, 0, 7),
+    ];
+
+    // From the middle, as the plan counts.
+    private static CoverSpot Spot(string name, int xCm, int zCm, params int[] legs)
+    {
+        var (worldXCm, worldZCm) = InWorld(xCm, zCm);
+        return new(name, worldXCm, worldZCm, legs);
+    }
+
     private static (int XCm, int ZCm) InWorld(int xCm, int zCm) => (MiddleXCm + xCm, MiddleZCm + zCm);
 }

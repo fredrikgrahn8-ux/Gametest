@@ -38,7 +38,8 @@ internal static class OurFight
           },
           "opponent": {
             "post": { "standsSeconds": 5, "seesDegrees": 180, "looksSeconds": 3, "looksAgainSeconds": 10, "raisesWithinMetres": 30, "lowersBeyondMetres": 33, "keepsWithinMetres": 25 },
-            "grades": { "first": { "seesLateSeconds": 0.9, "warnsSeconds": 45, "warnsAtLeastSeconds": 40, "warnsUntilMetres": 8, "waitsSeconds": 2, "standsBeforeAimSeconds": 0.6, "heavyEverySeconds": 13, "looksForSeconds": 2.5, "givesUpSeconds": 11, "quietSeconds": 12 } }
+            "grades": { "first": { "seesLateSeconds": 0.9, "warnsSeconds": 45, "warnsAtLeastSeconds": 40, "warnsUntilMetres": 8, "waitsSeconds": 2, "standsBeforeAimSeconds": 0.6, "heavyEverySeconds": 13, "looksForSeconds": 2.5, "givesUpSeconds": 11, "quietSeconds": 12,
+              "cover": { "hurtPercent": 17, "hurtOverSeconds": 3, "beyondMetres": 11, "withinMetres": 14, "looksBeforeSeconds": 0.4, "staysSeconds": 7, "drivenOutSeconds": 2, "restsSeconds": 12, "sitsSeconds": 13 } } }
           }
         }
         """;
