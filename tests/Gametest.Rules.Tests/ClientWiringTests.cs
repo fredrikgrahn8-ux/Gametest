@@ -1089,6 +1089,24 @@ public partial class ClientWiringTests
     }
 
     // A method of MatchGui.cs, to its last brace.
+    // 1 and 2 press no shot from hands that are in the open silo, and none while it is asked how many or while that hangs at the pointer.
+    // While the number is typed N is no key of the match either, as M is none.
+    [Fact]
+    public void NoShotIsPressedAtTheOpenSiloNorWhileHowManyIsAsked()
+    {
+        var match = Match.ReplaceLineEndings("\n");
+        var gui = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+        var fight = ClientProject.RepoFile("client", "Match.Fight.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("private bool HandsAreBusy => BusyHands.Are(workHeld, job, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), bagOpen && besideOpen.IsOpen((long)Time.GetTicksMsec()));", gui, StringComparison.Ordinal);
+        InOrder(In(fight, "private FightRefusal WhyNot(long now)"), [": HandsAreBusy ? FightRefusal.HandsBusy"]);
+        InOrder(In(fight, "private FightRefusal WhyNotAim(long now)"), [": HandsAreBusy ? FightRefusal.HandsBusy"]);
+
+        Assert.Contains("if (land?.IsCovered != true && stackHand.Asks is null)\n        {\n            TakeTaps(@event);", match, StringComparison.Ordinal);
+        InOrder(In(gui, "private void NumberKeys(ulong now, bool isOneAlone = false)"), ["stackHand.Hangs is not null ? default : numberKeys.Look(", "Fire(now);", "Cover(now);"]);
+        Assert.Contains("when handoff is not null:\n                // The window without the keys is the one that is heard, or no more. No key is this one's while a number is typed.\n                if (stackHand.Asks is null)\n                {\n                    handoff.SayHears(heardWindow.Press());", match, StringComparison.Ordinal);
+    }
+
     private static string Body(string head) => In(OnScreen, head);
 
     // One of Match.Mouse.cs.

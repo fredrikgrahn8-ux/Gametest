@@ -1508,8 +1508,12 @@ public partial class Match : Node3D
                 AskOtherToTake(pressedAt);
                 break;
             case InputEventKey { PhysicalKeycode: Key.N, Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false } when handoff is not null:
-                // The window without the keys is the one that is heard, or no more.
-                handoff.SayHears(heardWindow.Press());
+                // The window without the keys is the one that is heard, or no more. No key is this one's while a number is typed.
+                if (stackHand.Asks is null)
+                {
+                    handoff.SayHears(heardWindow.Press());
+                }
+
                 break;
             case not null when @event.IsActionPressed(actionNames["release_mouse"]):
                 Escape();

@@ -26,7 +26,7 @@ public sealed partial class Cell
 
     private bool WorksAt(bool works, State at) => Silo && works && Gametest.Logic.Work.Silo.InReach(at.XCm, at.ZCm);
 
-    // A state says that it works, or it has opened the silo. That is remembered until the fight is run (LetAimsGoAtWork), for two or three
+    // A state says that it works, or it has opened the silo or takes ore out of it. That is remembered until the fight is run (LetAimsGoAtWork), for two or three
     // states come in a turn. Whoever begins it with a press on a heavy waiting has let go of the press too (LetsGoOfAHeavy).
     private void HasPutItsHandsTo(int playerId, Member member, bool anew)
     {

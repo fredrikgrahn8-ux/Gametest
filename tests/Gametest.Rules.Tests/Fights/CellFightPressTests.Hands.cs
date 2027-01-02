@@ -148,6 +148,31 @@ public partial class CellFightPressTests
         Assert.Equal((0u, 0), (ShotTurnOf(cell, One), he.Heat));
     }
 
+    // The silo stands open to whoever is at it, and the server takes its ore out for one who has not opened it: by the press, or by the
+    // message that empties a backpack. That too is hands put to it.
+    [Theory]
+    [InlineData("by the press")]
+    [InlineData("as a backpack is emptied")]
+    public void WhoTakesOreOutOfTheSiloLetsGoOfHisAim(string how)
+    {
+        var (cell, turn) = StandsAtTheSilo("opens the silo");
+        var pressed = turn + 1;
+        cell.Press(One, Heavy, 1, pressed);
+        Assert.Equal([(One, Went(1, Recovers))], Works(cell, pressed, holds: false));
+
+        // The host books what the silo lost in a turn; until it has, no ore is taken out.
+        Assert.Empty(cell.OreLosses(pressed));
+        var (booking, told) = how == "by the press"
+            ? cell.TryBesideOre(One, new((byte)BesideDo.Out, (byte)BesideKind.Silo, Ore: 13), OutpostWorld.By(), pressed)
+            : cell.TryFetchOre(One, OutpostWorld.By(), pressed);
+
+        Assert.NotNull(booking);
+        Assert.Null(told);
+        Assert.Equal([(One, No(0, FightRefusal.HandsBusy, Recovers - 1))], Works(cell, pressed + 1, holds: false));
+        Assert.Equal(((FightAbility?)null, 0), (cell.FighterOf(One)!.Aims, cell.FighterOf(One)!.Heat));
+        NothingIsFired(cell, pressed + 1, Recovers);
+    }
+
     // A step and the work in one turn: it is the work that is said, as of a press, and one end is all it has.
     [Fact]
     public void AStepAtTheWorkIsNotSaidOfAnAim()

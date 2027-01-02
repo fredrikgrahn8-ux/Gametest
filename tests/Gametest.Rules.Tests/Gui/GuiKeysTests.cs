@@ -507,6 +507,18 @@ public class GuiKeysTests
         Assert.Equal(WheelDo.Zoom, GuiKeys.Wheel(On(new() { Silo = counts.Silo! with { ByItself = true, Working = true } })));
     }
 
+    // At the open silo with somebody marked Esc shuts what is open, one a press, and only then lets go of the mark: the mark is what the
+    // heavy shot is aimed by.
+    [Fact]
+    public void AtTheOpenSiloTheMarkIsLetGoAfterWhatIsOpen()
+    {
+        Assert.Equal(EscDoes.ShutsSplit, GuiKeys.Esc(false, false, false, true, false, true, true, splits: true));
+        Assert.Equal(EscDoes.LetsGo, GuiKeys.Esc(false, true, false, true, false, true, true));
+        Assert.Equal(EscDoes.ShutsBeside, GuiKeys.Esc(false, false, false, true, false, true, true));
+        Assert.Equal(EscDoes.ShutsBag, GuiKeys.Esc(false, false, false, false, false, true, true));
+        Assert.Equal(EscDoes.Unmarks, GuiKeys.Esc(false, false, false, false, false, false, true));
+    }
+
     // All that Esc can close, up at once and somebody marked: what lies on top goes, one a press, then the mark, and last it is the way out.
     [Fact]
     public void OnePressClosesOneThing()
