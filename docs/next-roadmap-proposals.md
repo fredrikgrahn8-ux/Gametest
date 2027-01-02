@@ -44,6 +44,9 @@ concept has taken a row in, the row moves to *Done since*.
 | Nobody runs backward: going backward one walks or jogs | Said in the conversation on 26 December 2026 | 3.1, the paces, perhaps | Yes, #159 |
 | Telling players apart at long range is not a goal | Said in the conversation on 26 December 2026 | 7.3, *Appearance tells*, 17.4 and 17.5, perhaps | Nothing to build |
 | The light, medium and heavy suits are built on the same base suit; weight is shown by more and heavier plates | [The owner's reply on #168](https://github.com/fredrikgrahn8-ux/Gametest/pull/168#issuecomment-8145500728), 28 December 2026 | 7.3, *Three weight classes*, and 17.3, *Suit and clothes*, perhaps | No |
+| Clothes are an open library of garments that can be mixed and put on anybody. No colour and no outfit belongs to one of the powers; tones are chosen from outside, for each person too | Said in the conversation on 1 January 2027 | 7.3, *Appearance tells*, and 17.3, *Suit and clothes*, perhaps | No |
+| Everybody may show a bare face, soldiers too | Said in the conversation on 1 January 2027 | 7.3, *Appearance tells*, perhaps | No |
+| A person's body and clothes may have 18 000 triangles near by in place of 12 000, weapon apart. It is tried first, with twelve people near by on the owner's computer | Said in the conversation on 1 January 2027 | 17.10 | No: this pull request measures it |
 
 ## Proposals the owner has said yes to
 

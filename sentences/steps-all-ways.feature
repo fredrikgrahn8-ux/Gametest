@@ -3,7 +3,7 @@ Feature: Steps all ways
   Scenario: The legs go sideways
     Given a person at the jog, seen from behind
     When I hold D, and then A
-    Then hips and legs are turned to where he goes and the feet step that way, while chest and weapon stay ahead
+    Then hips and legs are turned to where he goes and the feet step that way, and the chest follows some of the way with the weapon he has let down, while the head stays ahead
 
   Scenario: The legs go on the slant
     Given the same person
