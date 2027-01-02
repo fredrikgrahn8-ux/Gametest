@@ -1,4 +1,5 @@
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Outposts;
@@ -172,10 +173,30 @@ public class DistressFactsTests
         var (along, both) = ((byte)EmptiedStays.Along, (byte)(EmptiedStays.Along | EmptiedStays.Room));
         Assert.Equal("Only two things go with you: 1 thing stays here", Line(After(new Emptied((byte)EmptiedWhat.EnoughAlong, 0, 0, 0, 1, along))));
         Assert.Equal("Only two things go with you: 2 things stay here", Line(After(new Emptied((byte)EmptiedWhat.EnoughAlong, 0, 0, 0, 2, along))));
-        Assert.Equal("You have no room, and only two things go with you: 250 ore and 2 things left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 2, both))));
+        Assert.Equal("It is too heavy, and only two things go with you: 250 ore and 2 things left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 2, both))));
         Assert.Equal("You took 100 ore; 2 things left: only two things go with you", Line(After(new Emptied((byte)EmptiedWhat.Took, 100, 0, 0, 2, along))));
-        Assert.Equal("You took 250 ore; 250 ore and 1 thing left: you have no room, and only two things go with you", Line(After(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250, 1, both))));
-        Assert.Equal("You took 100 ore; 250 ore left", Line(After(new Emptied((byte)EmptiedWhat.Took, 100, 0, 250, 0, (byte)EmptiedStays.Room))));
+        Assert.Equal("You took 250 ore; 250 ore and 1 thing left: it is too heavy, and only two things go with you", Line(After(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250, 1, both))));
+        Assert.Equal("You took 100 ore; 250 ore left: it is too heavy", Line(After(new Emptied((byte)EmptiedWhat.Took, 100, 0, 250, 0, (byte)EmptiedStays.Room))));
+    }
+
+    // Where it is the squares that stop the ore, that is said, and until the news is over also when some have been emptied since.
+    [Fact]
+    public void WhereNoSlotIsFreeTheLineSaysThatThereIsNoRoom()
+    {
+        var both = (byte)(EmptiedStays.Along | EmptiedStays.Room);
+        Assert.Equal("You have no room, and only two things go with you: 250 ore and 2 things left", NoSlot(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 250, 2, both)));
+        Assert.Equal("You took 250 ore; 250 ore and 1 thing left: you have no room, and only two things go with you", NoSlot(new Emptied((byte)EmptiedWhat.Took, 250, 0, 250, 1, both)));
+        Assert.Equal("You took 250 ore; 500 ore left: you have no room", NoSlot(new Emptied((byte)EmptiedWhat.Took, 250, 0, 500, 0, (byte)EmptiedStays.Room)));
+        Assert.Equal("You have no room for it: 500 ore left", NoSlot(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 500, 0, (byte)EmptiedStays.Room)));
+
+        static string NoSlot(Emptied told)
+        {
+            var facts = After(told);
+            facts.LookAtBag(BackpackFit.NoSlot);
+            facts.LookAtBag(BackpackFit.TooHeavy);
+            facts.LookAtBag(BackpackFit.Fits);
+            return Line(facts);
+        }
     }
 
     [Fact]
@@ -189,7 +210,7 @@ public class DistressFactsTests
         Assert.Equal("You took 500 ore and 1 thing; nothing is left", Line(After(new Emptied((byte)EmptiedWhat.Took, 500, 1))));
         Assert.Equal("Wait a moment, then press again", Line(After(new Emptied((byte)EmptiedWhat.OneAtATime))));
         Assert.Equal("There is nothing within reach", Line(After(new Emptied((byte)EmptiedWhat.NotHere))));
-        Assert.Equal("You have no room for it: 500 ore left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 500, 0, (byte)EmptiedStays.Room))));
+        Assert.Equal("Too heavy for the backpack: 500 ore left", Line(After(new Emptied((byte)EmptiedWhat.NoRoom, 0, 0, 500, 0, (byte)EmptiedStays.Room))));
         Assert.Equal("Somebody else was at it first", Line(After(new Emptied((byte)EmptiedWhat.SomebodyWasFirst))));
         Assert.Equal("", Line(After(new Emptied((byte)EmptiedWhat.SomebodyWasFirst)), DistressFacts.NewsMs));
     }

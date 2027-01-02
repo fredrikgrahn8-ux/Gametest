@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Camera;
@@ -14,11 +15,12 @@ public class BagDropTests
     private const int Tool = 7, Cassette = 9, PackA = 11, PackB = 12, Lying = 21, LyingPackA = 31, LyingPackB = 32;
     private const int InBox = Spots.BoxFirst - 1, PacksInBox = Spots.BoxFirst - 2;
 
-    // The tool in 0, the cassette in 1, a pile of two packs in 2 and 60 ore in 3 and 4. In the silo 25 ore, a torch and a pile of two packs.
+    // The tool in 0, the cassette in 1, a pile of two packs in 2 and 60 ore in 3. In the silo 25 ore, a torch and a pile of two packs.
     private static readonly ClientSees Open = new()
     {
         WorldAtMs = null,
         E = EHeld.No,
+        PlayerId = 1,
         NowMs = 10_000,
         HasSilo = true,
         XCm = Silo.XCm - 200,
@@ -39,7 +41,7 @@ public class BagDropTests
     public void TheSquaresAreInOneCount()
     {
         Assert.Equal((-201, -224, -300), (Spots.BoxFirst, Spots.BoxLast, Spots.Throw));
-        Assert.Equal([0, 1, 2, 3, 4], GuiMatch.StateOf(Open).Slots.Select(s => s.Index));
+        Assert.Equal([0, 1, 2, 3], GuiMatch.StateOf(Open).Slots.Select(s => s.Index));
         Assert.Equal([Spots.BoxFirst, InBox, PacksInBox], GuiMatch.StateOf(Open).Beside!.Slots.Select(s => s.Index));
 
         // With no ore there the things stay where they were.
@@ -94,8 +96,7 @@ public class BagDropTests
     [InlineData(0, "breaching tool")]
     [InlineData(1, "cassette, 7.00 kWh")]
     [InlineData(2, "2 cell packs, 0.75 kWh")]
-    [InlineData(3, "50 ore")]
-    [InlineData(4, "10 ore")]
+    [InlineData(3, "60 ore")]
     public void ADropOnTheTargetAsks(int from, string lost)
     {
         foreach (var sees in new[] { Open, Shut })
@@ -110,6 +111,17 @@ public class BagDropTests
             Assert.Equal([("Confirm", Spots.Confirm), ("Decline", Spots.Decline)], window.Shown.Where(i => i.Slot is Spots.Confirm or Spots.Decline).Select(i => (i.Title, i.Slot!.Value)));
             Assert.Empty(window.Did);
         }
+    }
+
+    // 310 ore and the tool alone, so that the ore lies in squares 1 and 2.
+    [Theory]
+    [InlineData(1, "250 ore")]
+    [InlineData(2, "60 ore")]
+    public void EachSquareOfOreIsAskedAboutByItself(int from, string lost)
+    {
+        var window = new Window(TwoSquaresOfOre);
+        window.Drag(from, Spots.Throw);
+        Assert.Equal([lost], window.Question.Facts);
     }
 
     // One thing is one press, whichever way it goes, and it is sent when the button comes up over the other side and not before.
@@ -368,9 +380,9 @@ public class BagDropTests
         }
 
         var ore = new Window(Open);
-        ore.Drag(4, Spots.Throw);
+        ore.Drag(3, Spots.Throw);
         ore.News(Open);
-        Assert.Equal(4, ore.Hand.Asked);
+        Assert.Equal(3, ore.Hand.Asked);
         ore.News(Open with { Ore = 55 });
         Assert.Null(ore.Hand.Asked);
 
@@ -389,17 +401,223 @@ public class BagDropTests
     [Fact]
     public void WhatIsSentWhenItCrosses()
     {
-        static BesidePress In(int thing = 0, int ore = 0) => new((byte)BesideDo.In, (byte)BesideKind.Silo, 0, thing, ore);
-        static BesidePress Out(int thing = 0) => new((byte)BesideDo.Out, (byte)BesideKind.Silo, 0, thing);
         Assert.Equal([In(Tool)], GuiMatch.ToCross(Open, 0));
         Assert.Equal([In(PackA), In(PackB)], GuiMatch.ToCross(Open, 2));
-        Assert.Equal([In(ore: 50)], GuiMatch.ToCross(Open, 3));
-        Assert.Equal([In(ore: 10)], GuiMatch.ToCross(Open, 4));
+        Assert.Equal([In(ore: 60)], GuiMatch.ToCross(Open, 3));
+        Assert.Equal([In(ore: 250)], GuiMatch.ToCross(TwoSquaresOfOre, 1));
+        Assert.Equal([In(ore: 60)], GuiMatch.ToCross(TwoSquaresOfOre, 2));
         Assert.Equal([Out()], GuiMatch.ToCross(Open, Spots.BoxFirst));
         Assert.Equal([Out(Lying)], GuiMatch.ToCross(Open, InBox));
         Assert.Equal([Out(LyingPackA), Out(LyingPackB)], GuiMatch.ToCross(Open, PacksInBox));
         Assert.Empty(GuiMatch.ToCross(Open, 8));
         Assert.Empty(GuiMatch.ToCross(Shut, 0));
+
+        // A part goes with its number, or as the first of the pile; never more than lies there.
+        Assert.Equal([Out(ore: 13)], GuiMatch.ToCross(Open, Spots.BoxFirst, 13));
+        Assert.Equal([In(ore: 20)], GuiMatch.ToCross(Open, 3, 20));
+        Assert.Equal([Out(LyingPackA)], GuiMatch.ToCross(Open, PacksInBox, 1));
+        Assert.Equal([In(PackA)], GuiMatch.ToCross(Open, 2, 1));
+        Assert.Equal([Out(ore: 25)], GuiMatch.ToCross(Open, Spots.BoxFirst, 300));
+        Assert.Equal([In(ore: 60)], GuiMatch.ToCross(Open, 3, 300));
+        Assert.Equal([In(PackA), In(PackB)], GuiMatch.ToCross(Open, 2, 5));
+        Assert.Empty(GuiMatch.ToCross(Open, 8, 1));
+        Assert.Empty(GuiMatch.ToCross(Shut, 3, 20));
+
+        // 13 hang, and somebody else takes the last of it: no number is ever turned into 0, which asks for all.
+        foreach (var gone in new[] { 0, -1 })
+        {
+            Assert.Empty(GuiMatch.ToCross(Open with { Beside = Open.Beside! with { Ore = gone } }, Spots.BoxFirst, 13));
+        }
+
+        Assert.Empty(GuiMatch.ToCross(Open with { Slots = [new(3, null, [], 0)], Carried = [], Ore = 0 }, 3, 13));
+    }
+
+    // Shift and a click sends what a drag to the other side sends, both ways and for each kind of stack; a click alone sends nothing.
+    [Theory]
+    [InlineData(Spots.BoxFirst, 9)]
+    [InlineData(InBox, 9)]
+    [InlineData(PacksInBox, 9)]
+    [InlineData(0, InBox)]
+    [InlineData(2, InBox)]
+    [InlineData(3, InBox)]
+    public void ShiftAndAClickSendsWhatADragSends(int from, int to)
+    {
+        var (dragged, clicked, plain) = (new Window(Open), new Window(Open), new Window(Open));
+        dragged.Drag(from, to);
+        clicked.Click(from, StackKeys.Shift);
+        plain.Click(from);
+        plain.Click(from, StackKeys.Ctrl);
+        Assert.NotEmpty(clicked.Sent);
+        Assert.Equal(dragged.Sent, clicked.Sent);
+        Assert.Null(clicked.Hand.Held);
+        Assert.Empty(plain.Sent);
+
+        // Down with Shift and up on another square of its own side is a drag in the bag and no click.
+        var within = new Window(Open);
+        within.Press(0, StackKeys.Shift);
+        within.Up(9);
+        Assert.Equal(DropDoes.MovesInBag, within.Dropped.Does);
+        Assert.Empty(within.Sent);
+    }
+
+    // With a question up Shift is nothing: where Confirm is it answers what a click there does and no more, and nothing behind it goes over.
+    [Fact]
+    public void ShiftSaysNothingToAQuestion()
+    {
+        var window = Asked(Open);
+        window.Click(Spots.Confirm, StackKeys.Shift);
+        Assert.Equal((1, 0, 0), (window.Hand.Asked, window.Threw.Count, window.Sent.Count));
+        window.Wait(1_000);
+        window.Click(0, StackKeys.Shift);
+        window.Click(Spots.TakeAll, StackKeys.Shift);
+        Assert.Equal((1, 0, 0), (window.Hand.Asked, window.Threw.Count, window.Sent.Count));
+        window.Click(Spots.Decline, StackKeys.Shift);
+        Assert.Equal((null, 0, 0), (window.Hand.Asked, window.Threw.Count, window.Sent.Count));
+    }
+
+    // By weight: 600 fit beside the torch, 624 beside the breaching tool, 475 beside both. In the fourth row the torch has no room; in the last it
+    // just fits, and then no ore does.
+    [Theory]
+    [InlineData(false, 0, true, 600, true)]
+    [InlineData(true, 0, true, 475, true)]
+    [InlineData(true, 0, false, 624, false)]
+    [InlineData(true, 600, true, 24, false)]
+    [InlineData(false, 600, true, 0, true)]
+    public void TakeAllTakesTheThingsAndThenOreToTheBrim(bool hasTool, int ore, bool torchThere, int takes, bool takesTorch)
+    {
+        var sees = Open with
+        {
+            PlayerId = 1,
+            Carried = hasTool ? [new(Tool, GearThings.TestTool, GearPlace.None)] : [],
+            Ore = ore,
+            Beside = torchThere ? Told(1_000, (Lying, GearThings.CuttingTorch, 0)) : Told(1_000),
+        };
+
+        // The ore is first on the way: with a thing before it, it would be refused. And a press for 0 would mean all of it.
+        List<BesidePress> sends = [];
+        if (takes > 0)
+        {
+            sends.Add(Out(ore: takes));
+        }
+
+        if (takesTorch)
+        {
+            sends.Add(Out(Lying));
+        }
+
+        Assert.Equal(sends, GuiMatch.ToTakeAll(sees));
+        Assert.True(GuiMatch.StateOf(sees).Beside!.TakesAll);
+        Assert.Equal(RestStays.None, GuiMatch.StateOf(sees).Beside!.Stays);
+        var window = new Window(sees);
+        Assert.Equal((Spots.TakeAll, "Take all", string.Empty, string.Empty, GuiDo.None), Assert.Single(window.Shown, i => i.Slot == Spots.TakeAll) is var b ? (b.Slot, b.Title, b.Key, b.Action, b.Does) : default);
+        window.Click(Spots.TakeAll);
+        Assert.Equal(sends, window.Sent);
+    }
+
+    // Things alone, by id whatever order they are told in; and a pile of which only some go.
+    [Fact]
+    public void WithNoOreThereOnlyThingsAreSent()
+    {
+        var things = Open with { Ore = 0, Beside = Told(0, (LyingPackB, CellThings.Pack, 1_000), (Lying, GearThings.CuttingTorch, 0), (LyingPackA, CellThings.Pack, 500)) };
+        Assert.Equal([Out(Lying), Out(LyingPackA), Out(LyingPackB)], GuiMatch.ToTakeAll(things));
+        Assert.Equal([Out(LyingPackA)], GuiMatch.ToTakeAll(things with { Carried = [], Ore = 725 }));
+    }
+
+    // Two of one's own go along and no third, by the reckoning for a backpack: the first two by id, or one where one is carried.
+    [Fact]
+    public void TakeAllTakesOnlyTwoOfOnesOwnFromTheLocker()
+    {
+        var own = Locker.StockOf(1);
+        var sees = Open with { PlayerId = 1, Carried = [], Ore = 0, Beside = Told(0, [.. own.Take(3).Select(t => (t.Id, t.Recipe, 0))]) };
+        Assert.Equal([Out(own[0].Id), Out(own[1].Id)], GuiMatch.ToTakeAll(sees));
+        var one = sees with { Carried = [new(own[0].Id, own[0].Recipe, GearPlace.Tool)], Beside = Told(0, [.. own.Skip(1).Take(2).Select(t => (t.Id, t.Recipe, 0))]) };
+        Assert.Equal([Out(own[1].Id)], GuiMatch.ToTakeAll(one));
+    }
+
+    [Theory]
+    [InlineData(475, 25, false, RestStays.TooHeavy, "too heavy")]
+    [InlineData(0, 0, true, RestStays.Along, "only two things go with you")]
+    [InlineData(475, 25, true, RestStays.TooHeavy | RestStays.Along, "too heavy|only two things go with you")]
+    public void WhereTakeAllStoodItSaysWhyTheRestStays(int ore, int inside, bool packThere, RestStays stays, string says)
+    {
+        var own = Locker.StockOf(1);
+        var sees = Open with
+        {
+            PlayerId = 1,
+            Carried = [.. own.Take(2).Select(t => new ThingCarried(t.Id, t.Recipe, GearPlace.None))],
+            Ore = ore,
+            Beside = packThere ? Told(inside, (own[2].Id, own[2].Recipe, 0)) : Told(inside),
+        };
+
+        var state = GuiMatch.StateOf(sees);
+        Assert.Empty(GuiMatch.ToTakeAll(sees));
+        Assert.Equal((false, stays), (state.Beside!.TakesAll, state.Beside.Stays));
+        Assert.Equal(says.Split('|'), Assert.Single(GuiNow.Of(state, Learned.Nothing, false), i => i.Title == GuiWords.TheSilo).Facts);
+        Assert.DoesNotContain(GuiNow.Of(state, Learned.Nothing, false), i => i.Slot == Spots.TakeAll);
+    }
+
+    [Fact]
+    public void WhereNothingWouldMoveThereIsNoTakeAll()
+    {
+        static (RestStays? Stays, IReadOnlyList<string>? Facts) At(ClientSees sees)
+        {
+            var state = GuiMatch.StateOf(sees);
+            var shown = GuiNow.Of(state, Learned.Nothing, false);
+            Assert.Empty(GuiMatch.ToTakeAll(sees));
+            Assert.DoesNotContain(shown, i => i.Slot == Spots.TakeAll);
+            return (state.Beside?.Stays, shown.SingleOrDefault(i => i.Title == GuiWords.TheSilo)?.Facts);
+        }
+
+        var full = At(Open with { Carried = [], Ore = 750 });
+        Assert.Equal((RestStays.TooHeavy, "too heavy"), (full.Stays, Assert.Single(full.Facts!)));
+        var empty = At(Open with { Beside = Told(0) });
+        Assert.Equal(RestStays.None, empty.Stays);
+        Assert.Empty(empty.Facts!);
+        Assert.Equal((null, null), At(Shut));
+
+        var small = new CrateRecipe(100, 100, 100, 6, 300, 1);
+        var noSlot = At(Open with { Carried = [.. Enumerable.Range(40, 14).Select(id => new ThingCarried(id, small, GearPlace.None))], Ore = 500 });
+        Assert.Equal((RestStays.NoSlot, "no free slot"), (noSlot.Stays, Assert.Single(noSlot.Facts!)));
+    }
+
+    // While something of one's own is on its way the button is away, so that a double click takes once, and why the rest stays is not said yet: the
+    // bag that is known has not what comes, and the reason could be another when it has landed.
+    [Fact]
+    public void WhileSomethingIsOnItsWayThereIsNeitherButtonNorReason()
+    {
+        foreach (var sees in new[] { Open, Open with { Carried = [], Ore = 750 } })
+        {
+            var state = GuiMatch.StateOf(sees with { IsCrossing = true });
+            Assert.Empty(GuiMatch.ToTakeAll(sees with { IsCrossing = true }));
+            Assert.Equal((false, RestStays.None), (state.Beside!.TakesAll, state.Beside.Stays));
+            Assert.Empty(Assert.Single(GuiNow.Of(state, Learned.Nothing, false), i => i.Title == GuiWords.TheSilo).Facts);
+        }
+
+        var window = new Window(Open);
+        window.Click(Spots.TakeAll);
+        window.Click(Spots.TakeAll);
+        Assert.Equal([Out(ore: 25), Out(Lying), Out(LyingPackA), Out(LyingPackB)], window.Sent);
+    }
+
+    // Fourteen small things, and a torch and 1000 ore there: 250 ore and the torch fill the last two squares. The ore lands first, and the server
+    // counts the torch as in the bag; so does the word, which says the same before the torch has landed and after.
+    [Fact]
+    public void TheWordCountsWhatIsOnItsWay()
+    {
+        var small = new CrateRecipe(100, 100, 100, 6, 300, 1);
+        ThingCarried[] own = [.. Enumerable.Range(40, 14).Select(id => new ThingCarried(id, small, GearPlace.None))];
+        var before = Open with { Carried = own, Ore = 0, Beside = Told(1_000, (Lying, GearThings.CuttingTorch, 0)) };
+        Assert.Equal([Out(ore: 250), Out(Lying)], GuiMatch.ToTakeAll(before));
+
+        var word = new Word(WordKind.Emptied) { Emptied = new((byte)EmptiedWhat.Took, 250, OreLeft: 750, Stays: (byte)EmptiedStays.Room) };
+        static string? Says(ClientSees sees) => Assert.Single(GuiNow.Of(GuiMatch.StateOf(sees), Learned.Nothing, false), i => i.Kind == GuiKind.Word).Why;
+        var oreHasLanded = before with { Ore = 250, Word = word, IsCrossing = true, ComesOver = [GearThings.CuttingTorch] };
+        var torchToo = oreHasLanded with { Carried = [.. own, new(Lying, GearThings.CuttingTorch, GearPlace.None)], Beside = Told(750), IsCrossing = false, ComesOver = [] };
+        Assert.Equal(("You have no room for the rest.", "You have no room for the rest."), (Says(oreHasLanded), Says(torchToo)));
+        Assert.Equal((RestStays.None, RestStays.NoSlot), (GuiMatch.StateOf(oreHasLanded).Beside!.Stays, GuiMatch.StateOf(torchToo).Beside!.Stays));
+
+        // To one who knows the sentence it is in the word's facts, by the same count.
+        Assert.Contains("no room for the rest", GuiNow.Of(GuiMatch.StateOf(oreHasLanded), GuiNow.LearnedOf(GuiMatch.StateOf(oreHasLanded)), false).Single(i => i.Kind == GuiKind.Word).Facts);
     }
 
     [Fact]
@@ -407,7 +625,9 @@ public class BagDropTests
     {
         Assert.Equal([new ThrowAway(Tool)], GuiMatch.ToThrow(Shut, 0));
         Assert.Equal([new ThrowAway(PackA), new(PackB)], GuiMatch.ToThrow(Open, 2));
-        Assert.Equal([new ThrowAway(0, 50)], GuiMatch.ToThrow(Open, 3));
+        Assert.Equal([new ThrowAway(0, 60)], GuiMatch.ToThrow(Open, 3));
+        Assert.Equal([new ThrowAway(0, 250)], GuiMatch.ToThrow(TwoSquaresOfOre, 1));
+        Assert.Equal([new ThrowAway(0, 60)], GuiMatch.ToThrow(TwoSquaresOfOre, 2));
         Assert.Empty(GuiMatch.ToThrow(Open, InBox));
         Assert.Empty(GuiMatch.ToThrow(Open, Spots.BoxFirst));
         Assert.Empty(GuiMatch.ToThrow(Open, 8));
@@ -486,8 +706,15 @@ public class BagDropTests
         Assert.Equal(1, held.Hand.Held);
     }
 
+    // The tool in 0, 250 ore in 1 and 60 in 2.
+    private static ClientSees TwoSquaresOfOre => Open with { Ore = 310, Carried = [Open.Carried[0]] };
+
     // The tool in 0 and a pile of five packs of 300 Wh in 1.
     private static ClientSees FivePacks => Open with { Carried = [Open.Carried[0], .. Enumerable.Range(31, 5).Select(id => new ThingCarried(id, CellThings.Pack, GearPlace.None, 300))], Beside = Told(25) };
+
+    private static BesidePress In(int thing = 0, int ore = 0) => new((byte)BesideDo.In, (byte)BesideKind.Silo, 0, thing, ore);
+
+    private static BesidePress Out(int thing = 0, int ore = 0) => new((byte)BesideDo.Out, (byte)BesideKind.Silo, 0, thing, ore);
 
     private static Window Asked(ClientSees sees)
     {
@@ -539,16 +766,16 @@ public class BagDropTests
             Frame();
         }
 
-        public void Press(int? at)
+        public void Press(int? at, StackKeys with = StackKeys.None)
         {
             Hand.Shows(at);
-            Hand.Down(at, Sees.NowMs);
+            Hand.Down(at, Sees.NowMs, true, with);
             Point(at);
         }
 
-        public void Click(int? at)
+        public void Click(int? at, StackKeys with = StackKeys.None)
         {
-            Press(at);
+            Press(at, with);
             Wait(50);
             Up(at);
         }
@@ -562,7 +789,8 @@ public class BagDropTests
 
         public void Up(int? to)
         {
-            if (Spots.AnswerOf(Hand.Clicked(to)) is { } answer)
+            var (clicked, square, dragged) = (Hand.Clicked(to), Hand.ClickedSquare(to), Hand.Up(to));
+            if (Spots.AnswerOf(clicked) is { } answer)
             {
                 if (answer == BoxAnswer.Confirm && Hand.Asked is { } asked)
                 {
@@ -571,7 +799,16 @@ public class BagDropTests
 
                 Hand.LetGo();
             }
-            else if (Hand.Up(to) is { } drag)
+            else if (clicked == Spots.TakeAll)
+            {
+                Sent.AddRange(GuiMatch.ToTakeAll(Sees));
+                Sees = Sees with { IsCrossing = true };
+            }
+            else if (square is { } on && StackPress.Of(Sees, on.Spot, on.With) == StackDo.Crosses)
+            {
+                Sent.AddRange(GuiMatch.ToCross(Sees, on.Spot));
+            }
+            else if (dragged is { } drag)
             {
                 Dropped = BagDrop.Of(Sees, drag.From, drag.To);
                 if (Dropped.Does == DropDoes.AsksToThrow)

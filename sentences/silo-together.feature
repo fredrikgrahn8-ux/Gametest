@@ -20,10 +20,10 @@ Feature: The silo for two, and its lock
     When only one holds F
     Then it says that a second hand is needed, and the seconds stand still until both hold
 
-  Scenario: The two that lift share the ore
-    Given both lifting, each with one tool
-    When the lift is done
-    Then each holds half of the ore, and it is booked for each
+  Scenario: The two that lift take what they want
+    Given the lift done, each of us with one tool
+    When one takes all that fits, and the other takes the rest
+    Then the silo is empty, and what each took is booked for each
 
   Scenario: A run alone stops at the lift
     Given the preset silo-safe, and the first three steps done
@@ -36,11 +36,11 @@ Feature: The silo for two, and its lock
     Then the lock is broken, as the panel had said
 
   Scenario: The lock is mended, and it is not what it was
-    Given the lock broken
+    Given the lock broken, and the ore taken out
     When I do the three steps of the repair safely
     Then it is 70 of at most 80, and it was at most 100
 
   Scenario: Mended fast, it is worse
-    Given the lock broken
+    Given the lock broken, and the ore taken out
     When the three steps are done fast
     Then it is 50 of at most 50

@@ -8,6 +8,7 @@ using Gametest.Rules.BotCheck.Money;
 using Gametest.Rules.BotCheck.Trades;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 
 namespace Gametest.Rules.Tests.BotCheck.Money;
 
@@ -37,7 +38,6 @@ public partial class MoneyPageTests
         [nameof(ThingBookings.Burn)] = [ThingBookings.Burn(7, 10, 1, 1, 1)],
         [nameof(ThingBookings.FillSilo)] = [ThingBookings.FillSilo()],
         [nameof(ThingBookings.LoseOre)] = [ThingBookings.LoseOre(1, 100)],
-        [nameof(ThingBookings.TakeOre)] = [ThingBookings.TakeOre(1, 100)],
         [nameof(ThingBookings.FetchOre)] = [ThingBookings.FetchOre(1, 50, 100, By, 1)],
         [nameof(ThingBookings.Place)] = [ThingBookings.Place(7, 0, 0)],
         [nameof(ThingBookings.PickUp)] = [ThingBookings.PickUp(7, 1, 1)],
@@ -75,6 +75,11 @@ public partial class MoneyPageTests
                 }
             }
         }
+
+        // What the lift gave each hand is in kept ledgers, though no server books it any more.
+        var old = OldBookings.TakeOre(1, 100);
+        Assert.False(string.IsNullOrWhiteSpace(MoneyWords.Way(old.Reason, language)));
+        Assert.True(MoneyGates.IsRight(old.Asset, old.Reason, old.From, old.To));
 
         AssertDifferentWords(Enum.GetValues<EndReason>().Select(e => MoneyWords.Ending(e, language)));
         AssertDifferentWords(Enum.GetValues<Leg>().Select(l => MoneyWords.Leg(l, language)));

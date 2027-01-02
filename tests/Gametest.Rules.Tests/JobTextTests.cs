@@ -85,9 +85,9 @@ public class JobTextTests
             "1. break the casing · 40 s · heard to 150 m, felt to 40 m · done",
             "2. bypass the lock · 30 s · heard to 20 m, felt to 5 m · done",
             "3. free the ore tank · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · done",
-            "4. lift aboard · 20 s · heard to 60 m, felt to 120 m · one anchor point · next",
+            "4. lift aboard · 20 s · heard to 60 m, felt to 120 m · next",
             "ways of step 4 (Q changes):",
-            "fast · 20 s · heard to 60 m, felt to 120 m · loses no ore, one anchor point · chosen",
+            "fast · 20 s · heard to 60 m, felt to 120 m · loses no ore · chosen",
             "quiet · 110 s · heard to 10 m, felt to 15 m · loses no ore",
             "safe · 60 s · heard to 30 m, felt to 50 m · loses no ore",
             "ore in the silo: 900 of 1000",
@@ -199,7 +199,7 @@ public class JobTextTests
     [Fact]
     public void TheOpenSiloSaysWhatIsInside() =>
         Assert.Equal(
-            "the silo is open: all 4 steps done, 900 ore inside",
+            "the silo is open: 900 ore inside",
             JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900));
 
     [Fact]
@@ -230,7 +230,7 @@ public class JobTextTests
         Assert.Equal("hold F to bypass the lock, safe", JobText.Work(1, 0, false, JobPause.None, false, WorkWay.Safe, 1000));
         Assert.Equal("too far from the silo to work", JobText.Work(0, 0, false, JobPause.OutOfReach, true, WorkWay.Safe, 1000));
         Assert.Equal("stand still to work", JobText.Work(0, 3, false, JobPause.NotStill, true, WorkWay.Safe, 1000));
-        Assert.Equal("the silo is open: all 4 steps done, 1000 ore inside", JobText.Work(4, 0, false, JobPause.None, true, WorkWay.Safe, 1000));
+        Assert.Equal("the silo is open: 1000 ore inside", JobText.Work(4, 0, false, JobPause.None, true, WorkWay.Safe, 1000));
     }
 
     [Fact]
@@ -420,62 +420,39 @@ public class JobTextTests
         }
     }
 
+    // Nothing reads the anchor point before there is a vehicle to drive the cargo home in, so nothing is said of it: the fast lift costs its noise.
     [Fact]
-    public void TheFastLiftNamesItsAnchorBeforeTheChoice()
+    public void NoWayOfTheLiftSaysAnythingOfAnAnchorPoint()
     {
-        var fast = JobText.Steps(3, WorkWay.Fast, 900);
-        Assert.Equal("4. lift aboard · 20 s · heard to 60 m, felt to 120 m · one anchor point · next", fast[4]);
-        Assert.Equal("fast · 20 s · heard to 60 m, felt to 120 m · loses no ore, one anchor point · chosen", fast[6]);
-
-        var safe = JobText.Steps(3, WorkWay.Safe, 900);
-        Assert.DoesNotContain("anchor", safe[4], StringComparison.Ordinal);
-        Assert.Equal("fast · 20 s · heard to 60 m, felt to 120 m · loses no ore, one anchor point", safe[6]);
-    }
-
-    [Fact]
-    public void TheQuietLiftsPanelLinesCarryNoAnchorWords()
-    {
-        // The lift's own line and the quiet way's line, with the quiet way chosen or not.
-        var quiet = JobText.Steps(3, WorkWay.Quiet, 900);
-        var fast = JobText.Steps(3, WorkWay.Fast, 900);
-        Assert.DoesNotContain("anchor", quiet[4], StringComparison.Ordinal);
-        Assert.DoesNotContain("anchor", quiet[7], StringComparison.Ordinal);
-        Assert.StartsWith("quiet", quiet[7], StringComparison.Ordinal);
-        Assert.DoesNotContain("anchor", fast[7], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void TheTakeIsLoggedWithItsAnchor()
-    {
-        Assert.Equal("ore: player 1 takes 450 ore from the silo, on one anchor point", JobText.TakeLine(1, 450, true));
-        Assert.Equal("ore: player 2 takes 500 ore from the silo, on two anchor points", JobText.TakeLine(2, 500, false));
-        Assert.Equal("ore: 450 ore taken from the silo booked", JobText.TakeBookedLine(450));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.TakeLine(0, 450, true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.TakeLine(1, 0, true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.TakeBookedLine(0));
-
-        // The widest: a nine-digit player id and the silo's whole ore, on two anchor points.
-        string[] widest = [JobText.TakeLine(999_999_999, Silo.Ore, false), JobText.TakeLine(999_999_999, Silo.Ore, true), JobText.TakeBookedLine(Silo.Ore)];
-        foreach (var line in widest)
+        foreach (var way in WorkWays.Shown)
         {
-            Assert.True(line.Length <= 72, $"{line.Length}: {line}");
+            Assert.DoesNotContain(JobText.Steps(3, way, 900), l => l.Contains("anchor", StringComparison.Ordinal));
+            Assert.DoesNotContain(JobText.RepairSteps(0, 0, 0, true, way, new Durability(0, 100), 0, 450), l => l.Contains("anchor", StringComparison.Ordinal));
         }
+
+        var fast = JobText.Steps(3, WorkWay.Fast, 900);
+        Assert.Equal("4. lift aboard · 20 s · heard to 60 m, felt to 120 m · next", fast[4]);
+        Assert.Equal("fast · 20 s · heard to 60 m, felt to 120 m · loses no ore · chosen", fast[6]);
     }
 
+    // A nine-digit player id, and the longest reason.
     [Fact]
-    public void TheVesselAboardSaysWhatYouHold()
+    public void TheWidestFetchIsWithinALine()
     {
-        var one = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 450, oneAnchor: true);
-        var two = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 450, oneAnchor: false);
-        var none = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 0);
-        Assert.Equal("the ore tank is aboard: you hold 450 ore, on one anchor point", one);
-        Assert.Equal("the ore tank is aboard: you hold 450 ore, on two anchor points", two);
-        Assert.Equal("the ore tank is aboard: the hands that lifted it hold its ore", none);
-        Assert.Equal("the silo is open: all 4 steps done, 0 ore inside", JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: null));
-        foreach (var line in new[] { one, two, none })
-        {
-            Assert.True(line.Length <= 72, $"{line.Length}: {line}");
-        }
+        string[] widest = [JobText.FetchLine(999_999_999, new((byte)EmptiedWhat.Took, 750, OreLeft: 250)), JobText.FetchLine(999_999_999, new((byte)EmptiedWhat.SomebodyWasFirst))];
+        Assert.All(widest, line => Assert.True(line.Length <= 72, $"{line.Length}: {line}"));
+    }
+
+    [Theory]
+    [InlineData(1000, 0, "the silo is open: 1000 ore inside")]
+    [InlineData(250, 750, "the silo is open: 250 ore inside, you hold 750 ore")]
+    [InlineData(0, 750, "the silo is open: 0 ore inside, you hold 750 ore")]
+    [InlineData(0, null, "the silo is open: 0 ore inside")]
+    public void TheOpenSiloSaysWhatIsInItAndWhatYouHold(int ore, int? carried, string says)
+    {
+        var line = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, ore, carried: carried);
+        Assert.Equal(says, line);
+        Assert.True(line.Length <= 72, $"{line.Length}: {line}");
     }
 
     [Fact]
@@ -500,21 +477,6 @@ public class JobTextTests
         Assert.Equal("ore: player 1 fetched 25 ore from the silo, 0 left", JobText.OreLine(new(1, OreGoes.FromSilo, new((byte)EmptiedWhat.Took, 25))));
         Assert.Equal("ore: player 2 put 50 ore back in the silo, 75 there", JobText.OreLine(new(2, OreGoes.ToSilo, new((byte)EmptiedWhat.Took, 50, OreLeft: 75))));
         Assert.Equal("ore: player 3 put nothing back in the silo: SomebodyWasFirst", JobText.OreLine(new(3, OreGoes.ToSilo, new((byte)EmptiedWhat.SomebodyWasFirst))));
-    }
-
-    [Fact]
-    public void TheVesselAboardSaysWhatIsLeftInTheSilo()
-    {
-        static string Line(int left, int hold, bool oneAnchor = true) =>
-            JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, left, carried: hold, oneAnchor: oneAnchor);
-
-        Assert.Equal("aboard: you hold 475 ore, on one anchor point, 25 left in the silo", Line(25, 475));
-        Assert.Equal("the ore tank is aboard: 25 ore left in the silo", Line(25, 0));
-        Assert.Equal("the ore tank is aboard: you hold 475 ore, on one anchor point", Line(0, 475));
-        foreach (var line in new[] { Line(1000, 1000, false), Line(1000, 0) })
-        {
-            Assert.True(line.Length <= 72, $"{line.Length}: {line}");
-        }
     }
 
     [Fact]
@@ -565,12 +527,11 @@ public class JobTextTests
                 "quiet · 90 s · heard to 5 m, felt to 2 m · spares the lock",
                 "safe · 50 s · heard to 20 m, felt to 5 m · spares the lock",
                 "the lock: broken, 0 of at most 100",
-                "you hold 450 ore, on one anchor point",
+                "you hold 450 ore",
             ],
-            JobText.RepairSteps(0, 0, 0, true, WorkWay.Fast, new Durability(0, 100), 0, 450, true));
+            JobText.RepairSteps(0, 0, 0, true, WorkWay.Fast, new Durability(0, 100), 0, 450));
         Assert.EndsWith("its maximum 100 to 80", JobText.RepairSteps(0, 0, 0, true, WorkWay.Quiet, new Durability(0, 100), 0)[0]);
         Assert.EndsWith("100 to 70", JobText.RepairSteps(1, 1, 0, true, WorkWay.Quiet, new Durability(0, 100), 10)[0]);
-        Assert.Equal("you hold 450 ore, on two anchor points", JobText.RepairSteps(0, 0, 0, true, WorkWay.Fast, new Durability(0, 100), 0, 450)[^1]);
         Assert.Equal("the lock: 30 of at most 100; it was at most 100", JobText.RepairSteps(0, 0, 0, true, WorkWay.Fast, new Durability(30, 100), 0)[^1]);
     }
 
@@ -645,7 +606,7 @@ public class JobTextTests
                 Assert.True(JobText.RepairDoneLine(99, done + 1, way).Length <= 72);
                 foreach (var done2 in new[] { 0, 1, 2, 3 })
                 {
-                    foreach (var line in JobText.RepairSteps(done, done2 == 3 ? 7 : (1 << done2) - 1, 2, true, way, lock0, 20, 450, true))
+                    foreach (var line in JobText.RepairSteps(done, done2 == 3 ? 7 : (1 << done2) - 1, 2, true, way, lock0, 20, 450))
                     {
                         Assert.True(line.Length <= 100, line);
                     }

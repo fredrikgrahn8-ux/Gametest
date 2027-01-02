@@ -5,6 +5,7 @@ using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 
 namespace Gametest.Rules.Tests.Outposts;
 
@@ -81,6 +82,42 @@ public class CellSiloRestTests
         BothHave(world, 1, 639, 0);
     }
 
+    // Player 1 has 250 with it: 500 lie there, and there is room for them all.
+    [Theory]
+    [InlineData(0, 500)]
+    [InlineData(250, 250)]
+    [InlineData(1, 1)]
+    [InlineData(600, 500)]
+    [InlineData(-5, 500)]
+    public void WhoAsksForLessGetsLess(int asked, int gets)
+    {
+        var world = Opened(250, 250);
+        world.Join(1, At);
+
+        Assert.Null(world.Fetch(1, asked));
+        world.Run(3);
+
+        // It is not for want of room that the rest stays.
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, gets, OreLeft: 500 - gets), Answer(world, 1));
+        BothHave(world, 1, 250 + gets, 500 - gets);
+    }
+
+    // There is room for 50 and no more: also who asked for just that has none for the rest.
+    [Theory]
+    [InlineData(125)]
+    [InlineData(50)]
+    public void WhoFillsTheBagHearsThatThereIsNoRoomForTheRest(int asked)
+    {
+        var world = Opened(700, 50);
+        world.Join(1, At);
+
+        Assert.Null(world.Fetch(1, asked));
+        world.Run(3);
+
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 50, OreLeft: 200, Stays: (byte)EmptiedStays.Room), Answer(world, 1));
+        BothHave(world, 1, 750, 200);
+    }
+
     [Fact]
     public void ItIsAsMuchForOneWhoLiftedNothing()
     {
@@ -136,7 +173,7 @@ public class CellSiloRestTests
     public void OfTwoServersOneGetsIt(int first, int second)
     {
         var world = new OutpostWorld();
-        world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(8, 975)));
+        world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(8, 975)));
         Dictionary<int, Cell> cells = [];
         Dictionary<int, BookRequest> asked = [];
         foreach (var number in new[] { 1, 2 })
@@ -251,21 +288,39 @@ public class CellSiloRestTests
         Assert.Equal(default, keeps.TryFetchOre(1, OutpostWorld.By(), 1));
     }
 
+    // What the ore tank lost when it was freed fast is on its way still when the lift is done: how much lies there is not settled, and
+    // nobody gets any of it before it is.
     [Fact]
-    public void WhileTheLiftsOwnTakeIsOnItsWayItWaits()
+    public void WhileALossOfItsOreIsOnItsWayItWaits()
     {
-        var world = new DistressWorld();
-        world.Join(3, At);
-        world.Silent = true;
-        world.OpenSilo();
+        var world = new OutpostWorld();
+        var cell = new Cell { Outpost = true, Silo = true, SideBySide = true, TwoHands = true, TakesOre = true };
+        cell.Tick(100);
+        cell.Join(1, At, "abc");
+        cell.Join(2, Beside, "abc");
+        List<BookRequest> losses = [];
+        for (var turn = 101u; turn < 10_000 && cell.SiloSave()!.Done.Length < Silo.Steps.Count; turn++)
+        {
+            cell.Update(1, PlayerState.Of(turn, At, false, true, (byte)WorkWay.Fast));
+            cell.Update(2, PlayerState.Of(turn, Beside, false, true, (byte)WorkWay.Fast));
+            cell.Work(turn);
+            losses.AddRange(cell.OreLosses(turn));
+            cell.Tick(turn);
+            cell.FinishMoves(turn);
+        }
 
-        Assert.Equal(Waits, world.Fetch(3));
-        world.Silent = false;
-        world.Run(15);
+        world.Tell(cell, cell.Turn + 1);
+        Assert.Equal((900, 1_000), (cell.SiloOre, world.Ore(InTheSilo)));
+        Assert.Equal((null, Waits), cell.TryFetchOre(1, OutpostWorld.By(), cell.Turn));
 
-        Assert.Null(world.Fetch(3));
-        world.Run(3);
-        BothHave(world, 3, 25, 0);
+        var loss = Assert.Single(losses);
+        Assert.Equal(100, cell.SettleOre(loss.Key, world.Book.Book(OutpostWorld.ToTransfer(loss))));
+        var (booking, _) = cell.TryFetchOre(1, OutpostWorld.By(), cell.Turn);
+        Assert.True(cell.SettleFetch(booking!.Key, world.Book.Book(OutpostWorld.ToTransfer(booking)), cell.Turn));
+
+        Assert.Equal((750, 150), (cell.OreOf(1), cell.SiloOre));
+        Assert.Equal((750, 150), (world.Ore(LedgerAccount.Player(1)), world.Ore(InTheSilo)));
+        world.Holds(lost: 100);
     }
 
     // What is on its way out of the silo has its room in the bag already; and one with a thing on its way in waits.
@@ -366,7 +421,7 @@ public class CellSiloRestTests
         cell.Work(world.Turn + 2);
         Assert.True(cell.OreFetched);
         Assert.Equal(0, cell.SiloSave()!.Ore);
-        Assert.Equal([475, 500], cell.SiloSave()!.HeldOre);
+        Assert.Empty(cell.SiloSave()!.HeldOre);
         cell.Work(world.Turn + 3);
         Assert.False(cell.OreFetched);
     }

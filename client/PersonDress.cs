@@ -62,6 +62,9 @@ internal static class PersonDress
         Ask();
     }
 
+    /// <summary>What has been said that they have on, as <see cref="Wear"/> takes it: for whoever says something else for a while.</summary>
+    internal static IReadOnlyList<string> Said => [.. given.Select(suit => suit.Word)];
+
     // If nothing is said both have the same suit, each a cut, colours and marks of their own.
     private static Suit WornBy(int number) => number >= 1 && number <= given.Count ? given[number - 1] : Worn;
 

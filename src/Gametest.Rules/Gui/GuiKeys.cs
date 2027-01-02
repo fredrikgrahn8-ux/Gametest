@@ -203,7 +203,7 @@ public enum WheelDo
     /// <summary>Chooses in the open bag and beside it.</summary>
     Choose,
 
-    /// <summary>Nothing at all: something is asked, and it stands until it is answered.</summary>
+    /// <summary>Nothing at all: something is asked, and it stands until it is answered, or a part of a stack hangs at the pointer.</summary>
     Keep,
 
     /// <summary>Chooses the way of the work.</summary>
@@ -216,7 +216,10 @@ public enum EscDoes
     /// <summary>The way out's own (<see cref="LeavingFacts.Escape"/>): it takes the card away or stops what counts, and with nothing else to close it shows the card.</summary>
     WayOut,
 
-    /// <summary>Lets go of what the mouse holds in the bag, where it lay, and ends a drag that turns the view.</summary>
+    /// <summary>Shuts the window that asks how many, which lies on top of all in the bag.</summary>
+    ShutsSplit,
+
+    /// <summary>Lets go of what the mouse holds in the bag, where it lay, and of what hangs at the pointer, and ends a drag that turns the view.</summary>
     LetsGo,
 
     /// <summary>Says no to what is asked.</summary>
@@ -241,21 +244,23 @@ public static class GuiKeys
     /// <summary>What the wheel does with what the quiet screen shows.</summary>
     /// <param name="items">The items.</param>
     public static WheelDo Wheel(IReadOnlyList<GuiItem> items) =>
-        items.Any(i => i.Does == GuiDo.ThrowAway) ? WheelDo.Keep : items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
+        items.Any(i => i.Does is GuiDo.ThrowAway or GuiDo.HowMany or GuiDo.Hangs) ? WheelDo.Keep : items.Any(i => i.Kind == GuiKind.Bag) ? WheelDo.Choose : items.Any(i => i.HasWays) ? WheelDo.Way : WheelDo.Zoom;
 
     /// <summary>
     /// What Esc does: it closes what is on top, and with nothing to close it lets go of who is marked. The card of the way out goes first
     /// while it is up or counts, since that is where it is urgent; Esc shows it only when there is nothing else to close.
     /// </summary>
     /// <param name="leavingIsUpOrCounts">Whether the way out has the key (<see cref="LeavingFacts.TakesEscape"/>).</param>
-    /// <param name="holds">Whether the mouse holds a square of the bag, or turns the view.</param>
+    /// <param name="holds">Whether the mouse holds a square of the bag, or a part of one hangs at the pointer, or it turns the view.</param>
     /// <param name="asks">Whether something is asked.</param>
     /// <param name="beside">Whether something is open beside the bag.</param>
     /// <param name="rows">Whether the rows of the locker or the bank are open.</param>
     /// <param name="bag">Whether the bag is open.</param>
     /// <param name="marked">Whether anything is marked, or asked to be.</param>
-    public static EscDoes Esc(bool leavingIsUpOrCounts, bool holds, bool asks, bool beside, bool rows, bool bag, bool marked) =>
+    /// <param name="splits">Whether it is asked how many of a stack.</param>
+    public static EscDoes Esc(bool leavingIsUpOrCounts, bool holds, bool asks, bool beside, bool rows, bool bag, bool marked, bool splits = false) =>
         leavingIsUpOrCounts ? EscDoes.WayOut
+        : splits ? EscDoes.ShutsSplit
         : holds ? EscDoes.LetsGo
         : asks ? EscDoes.Declines
         : beside ? EscDoes.ShutsBeside
@@ -290,7 +295,6 @@ public sealed class WordNow
         WordKind.Hit => 2_000,
         WordKind.Refused or WordKind.NotFired or WordKind.BagAtWork => 3_000,
         WordKind.NotByItself => 6_000,
-        WordKind.OreTaken => 8_000,
         WordKind.Deal or WordKind.Look => 5_000,
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,

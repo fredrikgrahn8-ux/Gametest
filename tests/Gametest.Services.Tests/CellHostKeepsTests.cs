@@ -7,6 +7,7 @@ using Gametest.Rules;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Rules.Tests.Ledger;
 using Gametest.Services.Economy;
 using Gametest.Services.Saving;
 
@@ -358,7 +359,7 @@ public class CellHostKeepsTests
     public async Task WhatWasPutInTheSiloLiesThereTheNextEvening(bool byAnotherServer)
     {
         var (_, tool) = await OneCellServer.FetchAsync(ledger);
-        foreach (var booking in new[] { ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500) })
+        foreach (var booking in new[] { ThingBookings.FillSilo(), OldBookings.TakeOre(1, 475), OldBookings.TakeOre(2, 500) })
         {
             await BookAsync(booking);
         }
@@ -392,6 +393,50 @@ public class CellHostKeepsTests
         next.Send(new BesidePress((byte)BesideDo.Out, (byte)BesideKind.Silo, Thing: tool), player: 2);
         await next.UntilAsync(() => next.Told<BackpackNow>(2)[^1].Carried.Any(t => t.Id == tool) && next.Told<BesideNow>(2)[^1].Things.Length == 0);
         Assert.Equal(LedgerAccount.Player(2), Assert.Single(await ledger.ThingsAsync(CancellationToken.None), t => t.Asset == LedgerAssets.Crate(tool)).Owner);
+    }
+
+    // Two lift the vessel aboard and take nothing, and all is closed. It was saved open, with all of its ore in it and nobody's name on any;
+    // the next evening it lies there, and one who had no part in it takes what it has room for.
+    [Fact]
+    public async Task AFullOpenSiloLiesThereTheNextEvening()
+    {
+        await using (var first = new OneCellServer(saves, ledger, cell: WithTheLiftLeft()))
+        {
+            await first.UntilAsync(() => first.Log.Contains("no silo is kept: it is as at the start"));
+            int[] both = [1, 2];
+            Assert.All(both, p => first.Join(AtSilo, player: p));
+            await first.UntilAsync(() => both.All(p => first.Told<Welcome>(p).Any()));
+
+            // The fast lift is twenty seconds of both.
+            for (var turn = 1u; turn < 400 && !first.Saves.Any(s => s.Silo is { Done.Length: 4 }); turn++)
+            {
+                Assert.All(both, p => first.Send(PlayerState.Of(turn, AtSilo, false, true, (byte)WorkWay.Fast), player: p));
+                await Task.Delay(100);
+            }
+
+            await first.UntilAsync(() => both.All(p => first.Told<JobNow>(p) is [.., { StepsDone: 4, Ore: Silo.Ore, Carried: 0 }]));
+            var saved = first.Saves.First(s => s.Silo is { Done.Length: 4 }).Silo!;
+            Assert.Equal((Silo.Ore, 0, 0), (saved.Ore, saved.Holders.Length, saved.HeldOre.Length));
+            Assert.All(both, p => Assert.All(first.Told<BackpackNow>(p), b => Assert.Equal(0, b.Ore)));
+            Assert.Equal(Silo.Ore, await OreAsync(LedgerAccount.Thing(Silo.ThingId)));
+        }
+
+        await using var next = new OneCellServer(saves, ledger, fence: 20, cell: WithTheLiftLeft());
+        await next.UntilAsync(() => next.Log.Contains("loads the silo of cell server 1: 4 of 4 steps done, 1000 ore"));
+        next.Join(AtSilo, player: 3);
+        await next.UntilAsync(() => next.Told<JobNow>(3) is [.., { StepsDone: 4, Ore: Silo.Ore }]);
+
+        // It is refused until the server has heard of the ledger what it holds, and asks again.
+        for (var answers = 0; next.Told<Emptied>(3) is [] or [.., { What: (byte)EmptiedWhat.OneAtATime }]; answers++)
+        {
+            next.Send(new BesidePress((byte)BesideDo.Out, (byte)BesideKind.Silo), player: 3);
+            await next.UntilAsync(() => next.Told<Emptied>(3).Count > answers);
+        }
+
+        Assert.Equal(new Emptied((byte)EmptiedWhat.Took, 750, OreLeft: 250, Stays: (byte)EmptiedStays.Room), next.Told<Emptied>(3)[^1]);
+        await next.UntilAsync(() => next.Saves.Any(s => s.Silo is { Ore: 250 }));
+        Assert.Equal((750L, 250L), (await OreAsync(LedgerAccount.Player(3)), await OreAsync(LedgerAccount.Thing(Silo.ThingId))));
+        Assert.Equal(Silo.Ore, (await ledger.HoldingsAsync(CancellationToken.None)).Where(h => h.Asset == LedgerAssets.Ore && h.Amount > 0).Sum(h => h.Amount));
     }
 
     // Nothing is kept of it, or it moved here and has no row: it begins as the preset says, and that is nobody's work to save.
@@ -454,6 +499,9 @@ public class CellHostKeepsTests
         await next.UntilAsync(() => next.Saves.Any(s => s.Players.Length > 0));
         Assert.Contains(Hand, next.Saves.First(s => s.Players.Length > 0).Players[0].Player.Places);
     }
+
+    private async Task<long> OreAsync(string account) =>
+        (await ledger.HoldingsAsync(CancellationToken.None)).Where(h => h.Account == account && h.Asset == LedgerAssets.Ore).Sum(h => h.Amount);
 
     private async Task BookAsync(BookRequest booking) =>
         Assert.Equal((byte)BookOutcome.Booked, Codec.DecodeInternal<BookReply>((await new EconomyModule(ledger).AnswerLedgerAsync(Subjects.EconomyBook, Codec.EncodeInternal(booking), CancellationToken.None))!).Outcome);

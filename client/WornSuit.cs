@@ -52,6 +52,9 @@ internal sealed class WornSuit : IPersonDress
     /// <summary>What is worn in each slot.</summary>
     public Dictionary<GearSlot, Suit> Slots { get; } = [];
 
+    /// <summary>The forms that hang on the body, at all three distances.</summary>
+    public IReadOnlyList<MeshInstance3D> Parts => parts;
+
     /// <summary>How it has fared, and the weather.</summary>
     public SuitState State
     {

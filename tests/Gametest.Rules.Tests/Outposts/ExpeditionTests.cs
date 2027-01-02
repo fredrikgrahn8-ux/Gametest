@@ -290,13 +290,19 @@ public class ExpeditionTests
         {
             way = (byte)chosen;
             (works[1], works[2]) = (true, true);
-            while (Cell(1).OreOf(1) == 0)
+            while (Cell(1).SiloSave()!.Done.Length < Silo.Steps.Count)
             {
                 Assert.True(Minutes < 60, "the silo was never opened");
                 Turn();
             }
 
             (works[1], works[2]) = (false, false);
+            foreach (var player in new[] { 1, 2 })
+            {
+                var booking = Cell(player).TryFetchOre(player, OutpostWorld.By(serverOf[player]), turn, 500).Booking!;
+                Assert.True(Cell(player).SettleFetch(booking.Key, World.Book.Book(OutpostWorld.ToTransfer(booking)), turn));
+            }
+
             Run(30);
         }
 
@@ -348,9 +354,9 @@ public class ExpeditionTests
                     }
                 }
 
-                foreach (var take in cell.OreTakes(turn))
+                foreach (var loss in cell.OreLosses(turn))
                 {
-                    cell.SettleTake(take.Key, World.Book.Book(OutpostWorld.ToTransfer(take)));
+                    cell.SettleOre(loss.Key, World.Book.Book(OutpostWorld.ToTransfer(loss)));
                 }
 
                 cell.FinishMoves(turn);

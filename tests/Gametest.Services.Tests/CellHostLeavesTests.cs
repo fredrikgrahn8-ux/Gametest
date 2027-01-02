@@ -388,6 +388,7 @@ public class CellHostLeavesTests
 
         await server.UntilAsync(() => server.Log.Contains("took back 1: cell server 2 fell"));
         await server.UntilAsync(() => server.All<OwnedReport>(Subjects.WorldOwned).Last().Players.Length == 1);
+        await server.UntilAsync(() => server.All<Route>(Subjects.GatewayRoute).Any());
         Assert.Single(server.All<Route>(Subjects.GatewayRoute));
 
         bool HasLeftTheReport() => server.All<OwnedReport>(Subjects.WorldOwned).Last().Players.Length == 0;

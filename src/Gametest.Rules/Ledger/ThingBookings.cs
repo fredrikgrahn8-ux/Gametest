@@ -73,38 +73,23 @@ public static class ThingBookings
     }
 
     /// <summary>
-    /// Takes ore aboard: ore from the silo to the player who lifted. The silo is lifted once, so the key names the silo and
-    /// the player and nothing else: a cell server that takes over from one that fell at the lift books it again, and it is
-    /// booked once. What the lift left is fetched under a key of its own (<see cref="FetchOre"/>).
-    /// </summary>
-    /// <param name="player">The player who lifted, 1 or more.</param>
-    /// <param name="ore">The ore taken, 1 or more.</param>
-    /// <returns>The booking <c>take-ore-&lt;silo&gt;-&lt;player&gt;</c>.</returns>
-    public static BookRequest TakeOre(int player, int ore)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
-        return new(Key($"take-ore-{Silo.ThingId}-{player}"), LedgerAccount.Thing(Silo.ThingId), LedgerAccount.Player(player), ore, "lifted aboard", LedgerAssets.Ore);
-    }
-
-    /// <summary>
-    /// Fetches ore that the lift left: from the open silo to whoever stands at it. Only while just what the cell server knows of
-    /// lies there: of two that fetch at the same moment one gets it, and the other hears that it has changed. A player may fetch
-    /// more than once, so the key names the server, its fence and the turn too.
+    /// Fetches ore: from the open silo to whoever stands at it. Only while just what the cell server knows of lies there: of two that
+    /// fetch at the same moment one gets it, and the other hears that it has changed. A player may fetch more than once, also twice in
+    /// a turn number that comes twice, so the key names the server, its fence, the turn and what lay there too.
     /// </summary>
     /// <param name="player">Who fetches, 1 or more.</param>
     /// <param name="ore">The ore fetched, 1 to <paramref name="inside"/>.</param>
     /// <param name="inside">The ore that lies in the silo.</param>
     /// <param name="by">The cell server and its fencing number.</param>
     /// <param name="turn">The turn of the press.</param>
-    /// <returns>The booking <c>fetch-ore-&lt;silo&gt;-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
+    /// <returns>The booking <c>fetch-ore-&lt;silo&gt;-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;-&lt;inside&gt;</c>.</returns>
     public static BookRequest FetchOre(int player, int ore, int inside, BookedBy by, uint turn)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(ore, inside);
         var silo = LedgerAccount.Thing(Silo.ThingId);
-        return new(Key($"fetch-ore-{Silo.ThingId}-{player}-{by.Server}-{by.Fence}-{turn}"), silo, LedgerAccount.Player(player), ore, "fetched from the silo", LedgerAssets.Ore)
+        return new(Key($"fetch-ore-{Silo.ThingId}-{player}-{by.Server}-{by.Fence}-{turn}-{inside}"), silo, LedgerAccount.Player(player), ore, "fetched from the silo", LedgerAssets.Ore)
         {
             Expects = [new BookExpect(silo, LedgerAssets.Ore, inside)],
         };

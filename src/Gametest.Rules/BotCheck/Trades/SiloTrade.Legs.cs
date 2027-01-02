@@ -19,6 +19,10 @@ public sealed partial class SiloTrade
     private static readonly State AtLocker = At(OutpostPlace.Locker);
     private static readonly State Counter = At(OutpostPlace.Counter);
 
+    // The steps done as a bit each, the first the lowest: all four, and all but the last.
+    private static readonly int AllSteps = (1 << Silo.Steps.Count) - 1;
+    private static readonly int AllButTheLift = AllSteps >> 1;
+
     private readonly State atSilo = alone || part == Part.Taker
         ? new(Silo.XCm - 250, Silo.ZCm, 9_000)
         : new(Silo.XCm + 250, Silo.ZCm, -9_000);
@@ -31,6 +35,16 @@ public sealed partial class SiloTrade
 
     // The ore it had with it when it came to the silo.
     private int oreBefore;
+
+    // The ore in the silo while the lift was under way, of which each of the two takes half, whoever comes first; below 1 while
+    // none was told of. Since when it stands open, and whether it has opened the box.
+    private int oreAtLift;
+    private DateTimeOffset? openSince;
+    private bool hasOpened;
+
+    // Whether it has asked for its half, and the newest answer about ore before that: another one is the answer to its press.
+    private bool hasAsked;
+    private Answer? answerBefore;
 
     // What was delivered on the order when it last looked, since when, and whether it has begun to deliver itself.
     private int delivered;
@@ -104,20 +118,12 @@ public sealed partial class SiloTrade
     {
         var job = window.Job;
         var done = job?.DoneSteps ?? 0;
-        if (done == (1 << Silo.Steps.Count) - 1)
+        if (done == AllSteps)
         {
-            OreLifted = Math.Max(0, (job!.Carried ?? 0) - oreBefore);
-            if (OreLifted == 0)
-            {
-                GoHomeFor(EndReason.WorkStopped, "the silo was emptied, and nothing of it came here", now);
-            }
-            else
-            {
-                BeginHome(now);
-            }
-
-            return HomeWards(window);
+            return AtTheOpenSilo(window, job!, now);
         }
+
+        oreAtLift = done == AllButTheLift ? job!.Ore : 0;
 
         // Alone it answers the casing first, and changes tool for the lock.
         var tool = !isTaker || (alone && (done & 1) == 0) ? ThingKind.Torch : ThingKind.Tool;
@@ -139,6 +145,56 @@ public sealed partial class SiloTrade
         var isAsked = job is { DisturbancePhase: (byte)DisturbancePhase.Counting } && Answers(tool, (DisturbanceKind)job.Disturbance);
         return Go(atSilo, habit.Out, isAsked ? Press(window, new UseAbility(held, 1), now) : [], works: feet.There);
     }
+
+    // It opens the box and takes its half out of it, once: what it carries tells when it has come. With no answer the half
+    // is on its way, or the press was not heard, and it cannot tell which: to ask again could bring another half, so only a refusal of
+    // the press makes it ask again.
+    private Deed AtTheOpenSilo(BotWindow window, JobNow job, DateTimeOffset now)
+    {
+        openSince ??= now;
+        OreLifted = Math.Max(0, (job.Carried ?? 0) - oreBefore);
+        if (OreLifted > 0)
+        {
+            BeginHome(now);
+            return HomeWards(window);
+        }
+
+        if (job.Ore == 0 || now - openSince >= WaitsForAThing)
+        {
+            GoHomeFor(
+                EndReason.WorkStopped,
+                job.Ore == 0
+                    ? "the silo was emptied, and nothing of it came here"
+                    : Text($"the silo stood open, and nothing of it came here in {WaitsForAThing.TotalSeconds} s"),
+                now);
+            return HomeWards(window);
+        }
+
+        oreAtLift = oreAtLift < 1 ? job.Ore : oreAtLift;
+        if (!hasOpened)
+        {
+            var opens = Press(window, AtTheBox(BesideDo.Open), now);
+            hasOpened = opens.Count > 0;
+            return Go(atSilo, habit.Out, opens);
+        }
+
+        // Half of what it was never told of is 0, which would ask for all.
+        var isRefused = window.OreAnswer is { Refuses: true } answer && !ReferenceEquals(answer, answerBefore);
+        if (oreAtLift < 1 || (hasAsked && !isRefused))
+        {
+            return Go(atSilo, habit.Out);
+        }
+
+        var asks = Press(window, AtTheBox(BesideDo.Out, Silo.HalfOf(oreAtLift)), now);
+        if (asks.Count > 0)
+        {
+            (hasAsked, answerBefore) = (true, window.OreAnswer);
+        }
+
+        return Go(atSilo, habit.Out, asks);
+    }
+
+    private static BesidePress AtTheBox(BesideDo what, int ore = 0) => new((byte)what, (byte)BesideKind.Silo, 0, 0, ore);
 
     private Deed TakeInHand(BotWindow window, ThingKind tool, DateTimeOffset now)
     {

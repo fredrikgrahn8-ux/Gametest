@@ -1,4 +1,5 @@
 using Gametest.Rules;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -29,6 +30,7 @@ public partial class Match
             GD.Print("match: calls for help");
         }
 
+        distress.LookAtBag(GuiMatch.WhyNoMoreOre(thingsCarried, crossing.ComesOver, oreCarried));
         ShowDistress(DistressText.Line(distress, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), now));
     }
 

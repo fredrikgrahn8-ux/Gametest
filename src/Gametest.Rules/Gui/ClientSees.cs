@@ -158,11 +158,26 @@ public sealed record ClientSees
     /// <summary>What lies in which of the things' own squares there, counted from 0 (<see cref="BagSlots"/>, of <see cref="GuiMatch.ThingsBeside"/>). Left out it is as they put it, in the server's order.</summary>
     public IReadOnlyList<BagSlot> BesideSlots { get; init; } = [];
 
+    /// <summary>Whether something of the player's own is on its way between the bag and what stands beside it (<see cref="CrossingLine.IsBusy"/>).</summary>
+    public bool IsCrossing { get; init; }
+
+    /// <summary>The things of it that are to come into the bag (<see cref="CrossingLine.ComesOver"/>).</summary>
+    public IReadOnlyList<CrateRecipe> ComesOver { get; init; } = [];
+
+    /// <summary>The ids of those that are to go out of the bag (<see cref="CrossingLine.GoesOut"/>).</summary>
+    public IReadOnlyList<int> GoesOut { get; init; } = [];
+
     /// <summary>The square that is held (<see cref="BagHand.Held"/>), or null.</summary>
     public int? HeldSpot { get; init; }
 
     /// <summary>The square that is asked about, whether it is to be thrown away (<see cref="BagHand.Asked"/>), or null.</summary>
     public int? AskedSpot { get; init; }
+
+    /// <summary>What is asked of a square, how many of it are to go over (<see cref="StackHand.Asks"/>), or null.</summary>
+    public StackAsk? Asks { get; init; }
+
+    /// <summary>What hangs at the pointer, of which square and how much (<see cref="StackHand.Hangs"/>), or null.</summary>
+    public (int Spot, int Count)? Hangs { get; init; }
 
     /// <summary>The square chosen in the bag or beside it, by <see cref="Spots"/>; one where nothing lies is as the first where something does.</summary>
     public int ChosenSlot { get; init; }

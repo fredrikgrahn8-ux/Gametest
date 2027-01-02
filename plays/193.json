@@ -1,0 +1,486 @@
+{
+  "title": {
+    "sv": "Dela en stapel med Ctrl och klick",
+    "en": "Splitting a stack with Ctrl and a click"
+  },
+  "intro": "Nu kan du ta en del av en stapel: håll [Ctrl] och klicka, säg hur många, och lägg dem där du vill. Inget flyttas förrän du lagt ner dem. Det är 5 meningar i en enda start, ungefär sex minuter. En person räcker: du styr båda fönstren.",
+  "unlocks": "Därefter kan den här delen mergas (#$PR), efter #192. Sedan kommer bytet mellan två spelare.",
+  "english": "*A part of a stack: Ctrl and a click asks how many, and they hang at the pointer until they are laid down.* One start. One person plays both windows.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "splitting a stack (#$PR)",
+  "sentenceFiles": [
+    "sentences/inventory-slots.feature"
+  ],
+  "also": {
+    "sv": "Hur var det att dela en stapel? Frivilligt.",
+    "en": "Splitting a stack (a whether one sees what the window asks, and that OK only puts it at the pointer / b whether the number at the pointer does what your hand expects / c whether it is easy to get just the number you want / d whether it bothers you that the window covers the squares; 1 to 5 each, or some words)"
+  },
+  "newLooks": [
+    {
+      "what": "the window that asks how many, with its slider and number",
+      "askedAgainAt": "E9"
+    },
+    {
+      "what": "the number that hangs at the pointer until it is laid down",
+      "askedAgainAt": "E9"
+    }
+  ],
+  "untried": [
+    {
+      "id": "ctrl",
+      "what": {
+        "sv": "att skriva siffror medan [Ctrl] är nedtryckt",
+        "en": "typing digits with [Ctrl] held"
+      }
+    },
+    {
+      "id": "v",
+      "what": {
+        "sv": "att [V] inget gör medan fönstret står",
+        "en": "that [V] does nothing while the window is up"
+      }
+    }
+  ],
+  "holdsOn": [
+    {
+      "key": "E",
+      "rule": "src/Gametest.Rules/WorkHold.cs"
+    }
+  ],
+  "before": {
+    "minutes": 2,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. [F1] byter vilket du styr. *Flytta alltid med pilen till det fönster du ska styra*: musen gäller det fönster pilen är över, och det första klicket i ett nytt fönster byter bara fönster. *Klicka* betyder tryck och släpp direkt, utan att röra musen. *Dra* betyder håll knappen nere och flytta musen. Gå med [W] [A] [S] [D]. Kortet är rutan nere till höger om din person. Använd musen och inte en handkontroll. Tryck inte på [Shift] flera gånger i rad: fem tryck får Windows att fråga om tröga tangenter. Siffrorna kan skrivas på raden över bokstäverna eller på sifferdelen till höger.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan. Raderna i de mörka rutorna körs på Windows-datorn: läser du på telefonen skriver du dem för hand. Vill du hellre kopiera: öppna webbläsaren på datorn igen, kopiera raden och stäng den sedan.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* PowerShell-fönster från startmenyn, och kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "ifStuck": "Kom {Log out} när du inte ville det: tryck [Esc] igen. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Frågar Windows om tröga tangenter: svara nej. Händer inget när du klickar på krysset: klicka en gång i fönstret och tryck [Alt]+[F4]. Försvinner silons ruta men ryggsäcken står kvar: tryck [B] och sedan [E].",
+  "starts": [
+    {
+      "title": {
+        "sv": "silon med bara lyftet kvar",
+        "en": "the silo with only the lift left"
+      },
+      "minutes": 6,
+      "preset": "silo-freed",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-31",
+          "by": "AI, with a script that pressed the keys and moved the mouse"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Lyftet, 2 min",
+          "first": "tar upp båda verktygen och går fram",
+          "second": "lyfter med",
+          "you": "[E], [W], och håll [E] i båda"
+        },
+        {
+          "what": "En del ur silon, 1 min",
+          "first": "står stilla",
+          "second": "tar 25 ur silon",
+          "you": "[Ctrl] + klick, siffror, {OK}"
+        },
+        {
+          "what": "Reglaget och tillbaka, 2 min",
+          "first": "står stilla",
+          "second": "drar reglaget, lägger tillbaka 10, ångrar sig",
+          "you": "[Ctrl] + klick, [Enter], [Esc]"
+        },
+        {
+          "what": "Tangenterna, 30 s",
+          "first": "står stilla",
+          "second": "trycker andra tangenter",
+          "you": "[W], [B], [V], 1"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Står det {Wait for CI to pass}: säg till mig i chatten.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills du ser silon i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "first",
+          "do": "klicka *en gång* på marken i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska stå överst i @Höger, och inget annat ska hända. Står den kvar i @Vänster: klicka en gång till.",
+          "click": true,
+          "relies": [
+            "window-click"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång.",
+          "until": "Det som stod på kortet, {Pick up the cutting torch} eller {Pick up the breaching tool}, är borta från marken."
+        },
+        {
+          "in": "first",
+          "do": "tryck [E] en gång till.",
+          "until": "Båda verktygen är borta från marken. Står det {Pick up} kvar: tryck [E] igen."
+        },
+        {
+          "in": "first",
+          "do": "håll [W] en knapp sekund, rakt mot silon, och släpp.",
+          "until": "Det ska stå {Lift aboard together} på kortet, och {hold} framför [E]. Står det {step closer}: gå lite till.",
+          "up": [
+            "W"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "rulla mushjulet *uppåt* ett hack.",
+          "until": "På kortet ska det stå {fast}. Står det något annat: rulla ett hack till, tills det gör det."
+        },
+        {
+          "in": "first",
+          "do": "håll [E].",
+          "until": "Det ska stå {waits for your comrade}. Gör det inte det: släpp, gå lite närmare silon och håll [E] igen.",
+          "holds": [
+            "E"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "lämna över. Håll kvar [E], tryck kort på [F1], släpp sedan [E]. Flytta pilen in i @Höger. Nu styr du @Höger.",
+          "until": "I @Vänster ska det stå {goes on for you}. Gör det inte det: tryck [F1] och gör om från steget där du håller [E].",
+          "holds": [
+            "E"
+          ],
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "rulla mushjulet *uppåt* ett hack, till {fast}.",
+          "until": "På kortet ska det stå {fast}. Ändras inget: kontrollera att pilen är i @Höger, och rulla igen."
+        },
+        {
+          "in": "second",
+          "do": "håll [E] tills lyftet är klart, ungefär tjugo sekunder, och släpp.",
+          "until": "I båda fönstren ska kortet säga {Open the silo} och {1000 ore}. Ingen ryggsäck har någon malm: inget {You took} kommer. Släppte du [E] för tidigt: håll den igen, lyftet börjar där det stod.",
+          "up": [
+            "E"
+          ],
+          "looksWrong": "silons ruta öppnas inte av sig själv på skärmen. Silon står öppen tills någon trycker [E] vid den."
+        },
+        {
+          "in": "second",
+          "do": "tryck [E] en gång.",
+          "until": "Silon och din ryggsäck öppnas. Till vänster står {Backpack}, och den är tom. Till höger står {The silo}, och i den ligger en ruta {Ore} med 1000. Öppnades bara ryggsäcken står du för långt bort: tryck [B], gå närmare och tryck [E].",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "second",
+          "do": "håll [Ctrl] nere och klicka en gång på malmen i silon. *Håll kvar [Ctrl]*, skriv siffrorna 2 och 5, och släpp sedan [Ctrl].",
+          "until": "Ett litet fönster med rubriken {How many?} ligger över rutorna. Det täcker malmen och är meningen så. I fönstret finns ett reglage (ett vitt streck), ett tal, {OK} och {Cancel}. Talet är 25, och raden under rubriken säger {of 1000 ore} och {with this 1.0 kg}. Står talet kvar på 500: släpp [Ctrl] och skriv 2 och 5 igen, och säg till mig i chatten att siffrorna inte gick med [Ctrl] nere.",
+          "shows": [
+            1
+          ],
+          "up": [
+            "Ctrl"
+          ],
+          "relies": [
+            "ctrl"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "klicka på {OK}.",
+          "until": "Fönstret försvinner och {25 ore} följer med pilen. Silon säger fortfarande 1000: ingenting har flyttats än.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "in": "second",
+          "do": "klicka på en tom ruta i din *ryggsäck*, till vänster.",
+          "until": "Överst står {You took 25 ore} och {975 ore left}. Din ryggsäck har en ruta malm med 25, och silon säger 975.",
+          "shows": [
+            1
+          ]
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "second",
+          "do": "håll [Ctrl] nere, klicka en gång på malmen i silon, och släpp [Ctrl].",
+          "until": "Fönstret {How many?} kommer igen. Talet är 488.",
+          "shows": [
+            2
+          ],
+          "up": [
+            "Ctrl"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "för pilen till reglaget i fönstret. Tryck ner vänster musknapp, dra åt *höger* till reglagets slut, inte längre, och släpp.",
+          "until": "Talet blir 725, så mycket du orkar bära med de 25 du har, och raden säger {with this 30.0 kg}. Reglaget är fullt.",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck ner på reglaget igen, dra åt *vänster* till reglagets slut, inte längre, och släpp.",
+          "until": "Talet blir 1, och raden säger {with this 1.0 kg}. Reglaget är tomt. Talet och reglaget säger alltid samma sak.",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "in": "second",
+          "do": "klicka på {Cancel}.",
+          "until": "Fönstret försvinner. Silon säger 975 och din ryggsäck 25, som förut.",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "second",
+          "do": "håll [Ctrl] nere, klicka en gång på din ruta malm i *ryggsäcken*, och släpp [Ctrl].",
+          "until": "Fönstret säger {of 25 ore}, och talet är 13.",
+          "shows": [
+            3
+          ],
+          "up": [
+            "Ctrl"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "skriv siffrorna 1 och 0, och tryck [Enter].",
+          "until": "Fönstret försvinner och {10 ore} följer med pilen. Enter betyder bara OK här: ingenting har flyttats än.",
+          "shows": [
+            3
+          ]
+        },
+        {
+          "in": "second",
+          "do": "klicka på en ruta i *silon*.",
+          "until": "Silon säger 985, och din ryggsäck har en ruta med 15.",
+          "shows": [
+            3
+          ]
+        },
+        {
+          "ask": 3
+        },
+        {
+          "in": "second",
+          "do": "håll [Ctrl] nere, klicka en gång på malmen i silon, släpp [Ctrl], och klicka på {OK}.",
+          "until": "{493 ore} följer med pilen.",
+          "shows": [
+            4
+          ],
+          "up": [
+            "Ctrl"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [Esc] en gång.",
+          "until": "Det som hängde vid pilen är borta. Silon säger 985 och din ryggsäck 15, som förut. Silon och ryggsäcken är fortfarande öppna.",
+          "shows": [
+            4
+          ]
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "second",
+          "do": "håll [Ctrl] nere, klicka en gång på malmen i silon, och släpp [Ctrl].",
+          "until": "Fönstret {How many?} kommer igen.",
+          "shows": [
+            5
+          ],
+          "up": [
+            "Ctrl"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck en gång var på [W], [B] och [V]. Tryck sedan på siffran 1.",
+          "until": "Ingenting händer i världen: du går inte, ryggsäcken stängs inte, och kameran byter inte sida. Fönstret står kvar. Bara siffran 1 märks: talet i fönstret blir 1.",
+          "shows": [
+            5
+          ],
+          "relies": [
+            "v"
+          ],
+          "up": [
+            "W"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [Esc] en gång.",
+          "until": "Fönstret försvinner. Silon säger 985, och du står på samma plats som förut.",
+          "shows": [
+            5
+          ]
+        },
+        {
+          "ask": 5
+        },
+        {
+          "in": "second",
+          "do": "tryck [B].",
+          "until": "Silon och ryggsäcken stängs."
+        },
+        {
+          "use": "cross"
+        },
+        {
+          "in": "page",
+          "do": "skriv fyra korta svar i rutan {Hur var det att dela en stapel?} längst ner. Skriv 1 till 5 för varje, där 5 är bäst, eller några ord. *a*: förstår man vad fönstret frågar och att {OK} bara lägger det vid pilen? *b*: beter sig talet vid pilen som din hand väntar sig? *c*: är det lätt att få just det antal du vill? *d*: stör det att fönstret täcker rutorna?",
+          "until": "Skriv till exempel: a 4, b 3, c 5, d nej."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Jag tar en del av en stapel",
+        "en": "I take a part of a stack"
+      },
+      "given": {
+        "sv": "1000 malm i den öppna silon, och en tom ryggsäck",
+        "en": "1000 ore in the open silo, and an empty backpack"
+      },
+      "when": {
+        "sv": "jag håller [Ctrl] och klickar på malmen, skriver 25, trycker på {OK} och klickar i min ryggsäck",
+        "en": "I hold [Ctrl] and click the ore, type 25, press {OK} and click in my backpack"
+      },
+      "then": {
+        "sv": "det står {You took 25 ore} och {975 ore left}",
+        "en": "it says {You took 25 ore} and {975 ore left}"
+      }
+    },
+    {
+      "title": {
+        "sv": "Reglaget och talet säger samma sak",
+        "en": "The slider and the number say the same"
+      },
+      "given": {
+        "sv": "fönstret som frågar hur många, öppet på malmen i silon",
+        "en": "the window that asks how many, open on the ore in the silo"
+      },
+      "when": {
+        "sv": "jag drar reglaget till ena änden och sedan till den andra, och trycker på {Cancel}",
+        "en": "I drag the slider to one end and then to the other, and press {Cancel}"
+      },
+      "then": {
+        "sv": "talet går från 725 till 1, vikten följer med, och silon har lika mycket som förut",
+        "en": "the number goes from 725 to 1, the weight follows, and the silo holds as much as before"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag lägger tillbaka en del",
+        "en": "I put a part back"
+      },
+      "given": {
+        "sv": "25 malm i min ryggsäck, och silon öppen med 975",
+        "en": "25 ore in my backpack, and the silo open with 975"
+      },
+      "when": {
+        "sv": "jag håller [Ctrl] och klickar på min malm, skriver 10, trycker [Enter] och klickar i silon",
+        "en": "I hold [Ctrl] and click my ore, type 10, press [Enter] and click in the silo"
+      },
+      "then": {
+        "sv": "silon har 985 och jag har 15",
+        "en": "the silo holds 985 and I have 15"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag ångrar mig",
+        "en": "I change my mind"
+      },
+      "given": {
+        "sv": "en del av malmen som hänger vid pilen",
+        "en": "a part of the ore hanging at my pointer"
+      },
+      "when": {
+        "sv": "jag trycker [Esc]",
+        "en": "I press [Esc]"
+      },
+      "then": {
+        "sv": "inget hänger där, och silon har lika mycket som förut",
+        "en": "nothing hangs there, and the silo holds as much as before"
+      }
+    },
+    {
+      "title": {
+        "sv": "Tangenterna är fönstrets",
+        "en": "The keys are the window's"
+      },
+      "given": {
+        "sv": "fönstret som frågar hur många är öppet",
+        "en": "the window that asks how many is open"
+      },
+      "when": {
+        "sv": "jag trycker [W], [B], [V] och 1",
+        "en": "I press [W], [B], [V] and 1"
+      },
+      "then": {
+        "sv": "jag går inte, ryggsäcken stängs inte, kameran byter inte sida, och talet blir 1",
+        "en": "I do not walk, the backpack does not shut, the camera does not change side, and the number becomes 1"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret, ger dig meningarna till filen och säger till när det går att merga. #192 mergas först."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, så tittar jag på det."
+    }
+  ]
+}
