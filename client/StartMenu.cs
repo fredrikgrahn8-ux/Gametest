@@ -8,7 +8,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The start menu: the client's build, the cluster found by LAN discovery and its build, the button to the test
-/// match, the two renderer-measurement buttons, the carbine's test bench and "Walk the ground". Also the entry point
+/// match, the two renderer-measurement buttons, the measure of twelve people, the carbine's test bench and "Walk the ground". Also the entry point
 /// that reads the command line and goes straight to the match, the renderer measurement, the test bench or "Walk the
 /// ground" when told to.
 /// </summary>
@@ -26,6 +26,7 @@ public partial class StartMenu : Control
     private string? refusal;
     private bool backFromBench;
     private bool backFromWalk;
+    private bool backFromPeople;
 
     private Label cluster = null!;
     private Label mismatch = null!;
@@ -66,6 +67,14 @@ public partial class StartMenu : Control
         Swap(from, menu);
     }
 
+    /// <summary>Goes back to the menu from the measure of twelve people; the command line's <c>--people-test</c> is not followed again.</summary>
+    internal static void ReturnFromPeople(PeopleTest from)
+    {
+        var menu = GD.Load<PackedScene>("res://StartMenu.tscn").Instantiate<StartMenu>();
+        menu.backFromPeople = true;
+        Swap(from, menu, oldFirst: true);
+    }
+
     /// <summary>
     /// Goes in again from a match that has no connection any more: a new one with the same address, window and key. The old one has
     /// closed its connection and its way to the other window. The first window's watch of the second goes on.
@@ -104,6 +113,7 @@ public partial class StartMenu : Control
         measureMobile.Pressed += () => OnMeasurePressed("mobile");
         GetNode<Button>("%Bench").Pressed += () => Swap(this, new Bench());
         GetNode<Button>("%Walk").Pressed += () => Swap(this, NewWalk(null, null));
+        GetNode<Button>("%MeasurePeople").Pressed += () => Swap(this, new PeopleTest());
         start.Disabled = true;
         manual.Visible = false;
         mismatch.Visible = false;
@@ -141,6 +151,12 @@ public partial class StartMenu : Control
         if (StockCheck.Asked(OS.GetCmdlineUserArgs()))
         {
             Swap(this, new StockCheck());
+            return;
+        }
+
+        if (PeopleTest.Asked(OS.GetCmdlineUserArgs()) && refusal is null && !backFromPeople)
+        {
+            Swap(this, new PeopleTest());
             return;
         }
 
