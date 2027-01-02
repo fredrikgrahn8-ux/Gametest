@@ -281,7 +281,7 @@ public sealed class GameSays
     /// <param name="nowMs">The time.</param>
     public void AskedSafely(long nowMs) => askedAtMs = job is { Safely: false, SafelyWhy: not 0 } ? nowMs : null;
 
-    /// <summary>The server tells of the job: that a safe run was refused or stopped, and that the ore is the player's.</summary>
+    /// <summary>The server tells of the job: that a safe run was refused or stopped. The lift gives nobody anything, and is no news.</summary>
     /// <param name="told">What it tells.</param>
     /// <param name="nowMs">The time.</param>
     public void Told(JobNow told, long nowMs)
@@ -293,13 +293,6 @@ public sealed class GameSays
         {
             askedAtMs = null;
             SayWhyNot(nowMs);
-        }
-
-        // Once, when the lift is done: what is fetched after it has a word of its own. Who comes to a silo that is open is told
-        // what they hold, when it is known by then. A window that joins again hears of no ore first, and is told nothing.
-        if (GuiMatch.IsLifted(told) && !GuiMatch.IsLifted(before) && told.Carried is { } carried && carried > (before?.Carried ?? 0))
-        {
-            Say(before is not null && told.Ore > 0 ? new Word(WordKind.OreTaken, carried - (before.Carried ?? 0)) { Left = told.Ore } : new Word(WordKind.OreTaken, carried), nowMs);
         }
     }
 

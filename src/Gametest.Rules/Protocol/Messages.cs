@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 50;
+    public const int Version = 51;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -621,9 +621,8 @@ public sealed record PlaceThing(
 /// from an older sender: the first <paramref name="StepsDone"/> steps); <paramref name="OthersOn"/> the steps another
 /// hand keeps, a bit per step, 0 from an older sender; <paramref name="DisturbanceElsewhere"/> whether a disturbance
 /// counts on a step other than the player's, false from an older sender.
-/// <paramref name="Carried"/> the ore the player holds: 0 until the ore tank is aboard (or when the hands took nothing),
-/// the player's share once taken, null from an older sender or a cell that does not take ore;
-/// <paramref name="OneAnchor"/> whether the lift lies on one anchor point, false from an older sender.
+/// <paramref name="Carried"/> the ore the player holds, wherever it took it; null from an older sender or a cell where no ore
+/// is taken. Key 17 was whether the lift lay on one anchor point, and is never used again.
 /// <paramref name="Job"/> a <c>Gametest.Logic.Work.JobKind</c> as a byte, 0 (breaching) from an older sender; with 1
 /// (the lock's repair) <paramref name="StepsDone"/> and the steps are the repair's three, <paramref name="LockNow"/>
 /// and <paramref name="LockMax"/> the silo lock's durability (null and 0 from an older sender or from a cell without the
@@ -649,7 +648,6 @@ public sealed record JobNow(
     [property: Key(14)] byte OthersOn = 0,
     [property: Key(15)] bool DisturbanceElsewhere = false,
     [property: Key(16)] int? Carried = null,
-    [property: Key(17)] bool OneAnchor = false,
     [property: Key(18)] byte Job = 0,
     [property: Key(19)] int? LockNow = null,
     [property: Key(20)] int LockMax = 0,

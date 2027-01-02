@@ -11,6 +11,9 @@ public sealed class BagHand
 {
     private int? held;
 
+    // What was held on the keyboard when the button went down on it.
+    private StackKeys heldWith;
+
     // The button that the mouse button went down on, and when what the buttons are for last changed.
     private int? pressed;
 
@@ -31,7 +34,7 @@ public sealed class BagHand
     /// <param name="action">The key's action.</param>
     public bool Hears(string action) => Asked is null || !WaitForTheAnswer.Contains(action);
 
-    /// <summary>A picture is made. Only a button that the pointer was seen on can be pressed: what is read in one go after a picture that stood still, or while the pointer was hidden, was aimed at nothing.</summary>
+    /// <summary>A picture is made. Only a button that the pointer was seen on can be pressed, but for Take all under one that stands still (<see cref="Down"/>): what is read in one go after a picture that stood still, or while the pointer was hidden, was aimed at nothing.</summary>
     /// <param name="at">The place under the pointer in it, or null for none, and for a pointer that is not seen.</param>
     public void Shows(int? at) => shown = at;
 
@@ -45,16 +48,27 @@ public sealed class BagHand
     /// <param name="under">The square under the pointer, or null for outside them.</param>
     public int? Chooses(int? under) => held ?? Asked ?? under;
 
-    /// <summary>The button goes down on a window. While something is asked nothing is lifted. A press beside the windows is the world's, and is not told here.</summary>
+    /// <summary>What the pointer is seen to point at: not Take all while a square is held, for letting it go there does nothing.</summary>
+    /// <param name="under">The place under the pointer, or null for none.</param>
+    public int? PointsAt(int? under) => held is not null && under == Spots.TakeAll ? null : under;
+
+    /// <summary>The button goes down on a window. While something is asked nothing is lifted, and Confirm counts only under a pointer that has moved since the question came. A press beside the windows is the world's, and is not told here.</summary>
     /// <param name="slot">The place under the pointer, or null for none of them.</param>
     /// <param name="nowMs">The time.</param>
-    public void Down(int? slot, long nowMs)
+    /// <param name="hasMoved">Whether the pointer has been moved since what is under it last changed (<see cref="PointerRests.HasMoved"/>).</param>
+    /// <param name="with">What is held on the keyboard then: that counts, whatever is let go before the button.</param>
+    public void Down(int? slot, long nowMs, bool hasMoved, StackKeys with = StackKeys.None)
     {
         var isButton = slot is { } at && Spots.IsButton(at);
-        pressed = isButton && slot == shown && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
+        var isBehindTheQuestion = Asked is not null && slot == Spots.TakeAll;
+
+        // To throw away is for good: Confirm wants a click that is meant for it, and not one that it came up under. Take all under a pointer that stands
+        // still was never shown as pointed at, and counts as the squares do.
+        var isMeant = slot == Spots.Confirm ? hasMoved && slot == shown : slot == shown || (slot == Spots.TakeAll && !hasMoved);
+        pressed = isButton && !isBehindTheQuestion && isMeant && nowMs - changedAtMs >= EKey.AfterChoiceMs ? slot : null;
         if (Asked is null)
         {
-            (held, was) = (isButton ? null : slot, null);
+            (held, heldWith, was) = (isButton ? null : slot, with, null);
         }
     }
 
@@ -70,7 +84,7 @@ public sealed class BagHand
 
     /// <summary>
     /// What the buttons are for is new, or another: a press from before it is no click any more, and neither is one within
-    /// <see cref="EKey.AfterChoiceMs"/> of it, since nobody has read it then; and the pointer has to be seen on it anew (<see cref="Shows"/>).
+    /// <see cref="EKey.AfterChoiceMs"/> of it, since nobody has read it then; and the pointer has to be seen on it anew (<see cref="Shows"/>), and for Confirm to be moved.
     /// </summary>
     /// <param name="nowMs">The time.</param>
     public void Changed(long nowMs) => (pressed, shown, changedAtMs) = (null, null, nowMs);
@@ -84,6 +98,11 @@ public sealed class BagHand
         pressed = null;
         return button == upOn ? button : null;
     }
+
+    /// <summary>The button goes up. This is asked after <see cref="Clicked"/> and before <see cref="Up"/>.</summary>
+    /// <param name="upOn">The place under the pointer, or null for none.</param>
+    /// <returns>The square that it both went down on and came up on, with what was held at the press; null for a drag, for a button, when what lay there has been let go, and while something is asked.</returns>
+    public (int Spot, StackKeys With)? ClickedSquare(int? upOn) => Asked is null && held is { } at && at == upOn ? (at, heldWith) : null;
 
     /// <summary>
     /// What the client knows now: what is held is let go when it is gone from its square, and nothing is asked any more when what
@@ -105,7 +124,10 @@ public sealed class BagHand
         }
     }
 
-    private static bool IsSomeOf(BagSlot was, BagSlot now) => was.Kind is null ? now.Kind is null : was.Ids.Any(now.Ids.Contains);
+    /// <summary>Whether some of what lay in a square lies there still: ore, or one of the same things.</summary>
+    /// <param name="was">What lay there.</param>
+    /// <param name="now">What lies there now.</param>
+    internal static bool IsSomeOf(BagSlot was, BagSlot now) => was.Kind is null ? now.Kind is null : was.Ids.Any(now.Ids.Contains);
 
     private static bool IsAllOf(BagSlot was, BagSlot now) => was.Ore == now.Ore && was.Ids.SequenceEqual(now.Ids);
 

@@ -415,9 +415,9 @@ internal sealed partial class GuiLayout
 
     // What is clicked and has no key: its word in a key's outline, as wide as the word needs, with corners round it while the pointer is
     // on it. It is never orange, which is a key's to press now.
-    private void Button(GuiPart part, string name, string word, Vector2 at, bool isOn)
+    private void Button(GuiPart part, string name, string word, Vector2 at, bool isOn, GuiTone tone = GuiTone.White)
     {
-        Key(part, name, word, at, GuiText.Key, GuiTone.White);
+        Key(part, name, word, at, GuiText.Key, tone);
         if (isOn)
         {
             marks.AddRange(Corners(part, new Rect2(at, new Vector2(KeyWidth(word, GuiText.Key), KeyHeight(GuiText.Key))).Grow(sizes.SmallGap), Vector2.One * sizes.PartGap, name + " corner "));

@@ -17,7 +17,7 @@ public static partial class GuiNow
         : silo!.BegunByOther ? GuiDo.TakeOver
         : GuiDo.Work;
 
-    // What the lift left, and whether there is room for it. A server that does not say what one holds gives none away.
+    // What ore lies in the open silo, and whether there is room for it. A server that does not say what one holds gives none away.
     private static bool HasRest(SiloHere silo) => IsLifted(silo) && silo is { Ore: > 0, Holds: not null };
 
     private static string? RestInside(SiloHere silo) => HasRest(silo) ? GuiWords.OreInside(silo.Ore) : null;
@@ -59,12 +59,9 @@ public static partial class GuiNow
             return Card(string.Empty, GuiWords.SiloOpen, [silo.Inside > 0 ? GuiWords.LiesInside(silo.Ore, silo.Inside) : GuiWords.OreInside(silo.Ore), GuiWords.StepCloser], GuiWords.StepCloserWhy);
         }
 
-        IReadOnlyList<string> facts = silo.Holds switch
-        {
-            > 0 => [GuiWords.YouHold(silo.Holds.Value)],
-            0 => [GuiWords.ComradeHolds],
-            _ => silo.Ore < 0 ? [] : [GuiWords.OreInside(silo.Ore)],
-        };
+        // Nothing lies there, or it is not told what anybody holds, and then nothing is offered.
+        var inside = silo.Ore < 0 ? null : silo.Ore == 0 ? GuiWords.SiloIsEmpty : GuiWords.OreInside(silo.Ore);
+        var facts = Said(inside, silo.Holds is > 0 and var holds ? GuiWords.YouHold(holds) : null);
         return Card(string.Empty, GuiWords.SiloOpen, facts, null);
     }
 

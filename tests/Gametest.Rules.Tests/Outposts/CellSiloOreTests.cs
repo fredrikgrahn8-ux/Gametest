@@ -15,8 +15,8 @@ public class CellSiloOreTests
 
     private readonly OutpostWorld world = new();
 
-    // Two at the silo from turn 101 until the lift is done, each step the way it says; the ledger is asked every 20th turn.
-    // The takes' answers, in order.
+    // Two at the silo from turn 101 until the lift is done, each step the way it says; the ledger is asked every 20th turn. Then the
+    // first takes half of what lies there and the other the rest. The ledger's answers to that, in order.
     private List<BookOutcome> LiftedBy(WorkWay way, bool lostBefore = true, bool asks = true)
     {
         if (lostBefore)
@@ -29,8 +29,7 @@ public class CellSiloOreTests
         State[] places = [new(Silo.XCm, 0, 0), new(Silo.XCm, -500, 0)];
         cell.Join(1, places[0], "abc");
         cell.Join(2, places[1], "abc");
-        List<BookOutcome> takes = [];
-        for (var turn = 101u; turn < 10_000 && takes.Count == 0; turn++)
+        for (var turn = 101u; turn < 10_000 && cell.SiloSave()!.Done.Length < Silo.Steps.Count; turn++)
         {
             for (var i = 0; i < 2; i++)
             {
@@ -43,18 +42,20 @@ public class CellSiloOreTests
                 cell.SettleOre(loss.Key, world.Book.Book(OutpostWorld.ToTransfer(loss)));
             }
 
-            foreach (var take in cell.OreTakes(turn))
-            {
-                takes.Add(world.Book.Book(OutpostWorld.ToTransfer(take)));
-                cell.SettleTake(take.Key, takes[^1]);
-            }
-
             cell.Tick(turn);
             cell.FinishMoves(turn);
             if (asks && turn % 20 == 0)
             {
                 world.Tell(cell, turn);
             }
+        }
+
+        List<BookOutcome> takes = [];
+        foreach (var (player, half) in new[] { (1, Silo.HalfOf(cell.SiloOre)), (2, 0) })
+        {
+            var booking = Asks(cell, player, half);
+            takes.Add(world.Book.Book(OutpostWorld.ToTransfer(booking)));
+            Assert.True(cell.SettleFetch(booking.Key, takes[^1], cell.Turn));
         }
 
         return takes;
@@ -68,7 +69,7 @@ public class CellSiloOreTests
         Assert.Equal([BookOutcome.Booked, BookOutcome.Booked], LiftedBy(way));
 
         Assert.Equal((450L, 450L, 0L), (world.Ore("player:1"), world.Ore("player:2"), world.Ore(LedgerAccount.Thing(Silo.ThingId))));
-        Assert.True(world.Book.Sum(LedgerAssets.Ore).Holds);
+        world.Holds(lost: 100);
     }
 
     [Theory]
@@ -78,6 +79,7 @@ public class CellSiloOreTests
     {
         Assert.Equal([BookOutcome.Booked, BookOutcome.Booked], LiftedBy(way, lostBefore: false));
         Assert.Equal((each, each), (world.Ore("player:1"), world.Ore("player:2")));
+        world.Holds(lost: way == WorkWay.Fast ? 100 : 0);
     }
 
     // An answer asked for before the loss was settled says what there was before it.
@@ -113,14 +115,12 @@ public class CellSiloOreTests
 
     private static readonly string InTheSilo = LedgerAccount.Thing(Silo.ThingId);
 
-    // Two at the silo, the first with both tools in the backpack, until the turn the lift is done: 475 and 500 are to be
-    // booked, 25 are left. The takes of that turn, which are not sent yet.
-    private static (Cell Cell, IReadOnlyList<BookRequest> Takes) Opened()
+    // Two at the silo, the first with both tools in the backpack, until the turn the lift is done: all 1000 lie there, and nobody has any.
+    private static Cell Opened()
     {
         var cell = TwoAtTheSilo(100);
         CellTakeOreTests.Give(cell, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
-        IReadOnlyList<BookRequest> takes = [];
-        for (var turn = 101u; turn < 10_000 && takes.Count == 0; turn++)
+        for (var turn = 101u; turn < 10_000 && cell.SiloSave()!.Done.Length < Silo.Steps.Count; turn++)
         {
             for (var i = 0; i < 2; i++)
             {
@@ -131,12 +131,28 @@ public class CellSiloOreTests
             cell.Tick(turn);
             cell.FinishMoves(turn);
             Assert.Empty(cell.OreLosses(turn));
-            takes = cell.OreTakes(turn);
         }
 
-        Assert.Equal([ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500)], takes);
-        Assert.Equal(25, cell.SiloOre);
-        return (cell, takes);
+        Assert.Equal((4, 0, 0, Silo.Ore), (cell.SiloSave()!.Done.Length, cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
+        return cell;
+    }
+
+    // One asks for ore: the booking, which is not sent yet.
+    private static BookRequest Asks(Cell cell, int player, int asked = 0)
+    {
+        var (booking, told) = cell.TryFetchOre(player, OutpostWorld.By(), cell.Turn, asked);
+        Assert.Null(told);
+        return booking!;
+    }
+
+    // As far as the lift was once: the first has taken all it has room for, 475, and the other 500, both booked, and 25 are left.
+    private Cell OpenedAndTaken()
+    {
+        var cell = Opened();
+        Books(cell, Asks(cell, 1), BookOutcome.Booked);
+        Books(cell, Asks(cell, 2, 500), BookOutcome.Booked);
+        BothHave(cell, 475, 500, 25);
+        return cell;
     }
 
     private static readonly State[] Places = [new(Silo.XCm, 0, 0), new(Silo.XCm, -500, 0)];
@@ -153,11 +169,11 @@ public class CellSiloOreTests
     private void Books(Cell cell, BookRequest take, BookOutcome expected)
     {
         Assert.Equal(expected, world.Book.Book(OutpostWorld.ToTransfer(take)));
-        cell.SettleTake(take.Key, expected);
+        Assert.True(cell.SettleFetch(take.Key, expected, cell.Turn));
     }
 
     // The next turn's question to the ledger, answered at once.
-    private void Asks(Cell cell)
+    private void Hears(Cell cell)
     {
         cell.Tick(cell.Turn + 1);
         world.Tell(cell, cell.Turn);
@@ -175,22 +191,15 @@ public class CellSiloOreTests
     [Fact]
     public void AnOpenSiloFollowsTheLedgerDownToNothing()
     {
-        var (fell, takes) = Opened();
-        Books(fell, takes[0], BookOutcome.Booked);
-        Books(fell, takes[1], BookOutcome.Booked);
+        var fell = OpenedAndTaken();
         var saved = fell.SiloSave()!;
         Assert.Equal(BookOutcome.Booked, world.Book.Book(new Transfer("fetched", InTheSilo, LedgerAccount.Player(1), 25, "fetched", LedgerAssets.Ore)));
 
         var cell = TwoAtTheSilo(5_000);
         Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(saved));
-        Asks(cell);
-        Assert.Equal(25, cell.SiloOre);
-        foreach (var take in cell.OreTakes(cell.Turn))
-        {
-            Books(cell, take, BookOutcome.Duplicate);
-        }
+        Assert.Equal((0, 0, 25), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
 
-        Asks(cell);
+        Hears(cell);
 
         BothHave(cell, 500, 500, 0);
     }
@@ -209,8 +218,7 @@ public class CellSiloOreTests
     {
         var cell = new Cell { Outpost = true, Silo = true, SideBySide = true, TwoHands = true };
         cell.Tick(100);
-        var (opened, _) = Opened();
-        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(opened.SiloSave()! with { Holders = [], HeldOre = [], OneAnchor = [] }));
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(OpenedAndTaken().SiloSave()!));
 
         cell.TakeThings(new ThingsReply([], []), 101);
 
@@ -221,21 +229,24 @@ public class CellSiloOreTests
     public void AnAnswerAskedBeforeTheTakeWasSettledChangesNothing()
     {
         var before = world.Answer();
-        var (cell, takes) = Opened();
+        var cell = Opened();
         var lifted = cell.Turn;
-        cell.TakeThings(before, lifted + 1);
-        Assert.Equal(25, cell.SiloOre);
-
+        var one = Asks(cell, 1);
         cell.Tick(lifted + 2);
-        Books(cell, takes[0], BookOutcome.Booked);
+        Books(cell, one, BookOutcome.Booked);
+        cell.TakeThings(before, lifted + 1);
+        Assert.Equal((475, 525), (cell.OreOf(1), cell.SiloOre));
+
+        // While one is on its way no answer is taken, however new.
+        var two = Asks(cell, 2, 500);
         cell.TakeThings(before, lifted + 3);
-        Assert.Equal(25, cell.SiloOre);
+        Assert.Equal(525, cell.SiloOre);
+        cell.Tick(lifted + 4);
+        Books(cell, two, BookOutcome.Booked);
+        cell.TakeThings(before, lifted + 4);
+        Assert.Equal((500, 25), (cell.OreOf(2), cell.SiloOre));
 
-        Books(cell, takes[1], BookOutcome.Booked);
-        cell.TakeThings(before, lifted + 2);
-        Assert.Equal(25, cell.SiloOre);
-
-        Asks(cell);
+        Hears(cell);
         BothHave(cell, 475, 500, 25);
     }
 
@@ -243,30 +254,36 @@ public class CellSiloOreTests
     [Fact]
     public void ATakeWhoseAnswerIsLostIsTakenOnce()
     {
-        var (cell, takes) = Opened();
-        Books(cell, takes[0], BookOutcome.Booked);
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(takes[1])));
-        Asks(cell);
+        var cell = Opened();
+        Books(cell, Asks(cell, 1), BookOutcome.Booked);
+        var take = Asks(cell, 2, 500);
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(take)));
+        Hears(cell);
+        Assert.Equal((475, 525), (cell.OreOf(1), cell.SiloOre));
+
+        var again = world.Book.Book(OutpostWorld.ToTransfer(take));
+        Assert.Equal(BookOutcome.Duplicate, again);
+        Assert.True(cell.SettleFetch(take.Key, again, cell.Turn, resent: true));
+        Assert.False(cell.SettleFetch(take.Key, again, cell.Turn, resent: true));
         BothHave(cell, 475, 500, 25);
 
-        Books(cell, takes[1], BookOutcome.Duplicate);
-        Assert.Null(cell.SettleTake(takes[1].Key, BookOutcome.Duplicate));
-        Asks(cell);
-
+        Hears(cell);
         BothHave(cell, 475, 500, 25);
-        Assert.Empty(cell.OreTakes(cell.Turn));
     }
 
-    // Less lies there than the cell thought: the one the ledger refused has nothing, and the rest is what the ledger has.
+    // Less lies there than the cell thought: the one the ledger refused has nothing, and what lies there is what the ledger has.
     [Fact]
     public void WhatARefusedTakeWasToGiveStaysInTheSilo()
     {
         Assert.Equal(BookOutcome.Booked, world.Book.Book(new Transfer("gone", InTheSilo, LedgerAccount.Player(3), 100, "gone", LedgerAssets.Ore)));
-        var (cell, takes) = Opened();
-        Books(cell, takes[0], BookOutcome.Booked);
-        Books(cell, takes[1], BookOutcome.Lacking);
-        Asks(cell);
+        var cell = Opened();
+        Books(cell, Asks(cell, 1), BookOutcome.Changed);
+        Assert.Equal(0, cell.OreOf(1));
+        Hears(cell);
+        BothHave(cell, 0, 0, 900);
 
+        Books(cell, Asks(cell, 1, 475), BookOutcome.Booked);
+        Hears(cell);
         BothHave(cell, 475, 0, 425);
     }
 }

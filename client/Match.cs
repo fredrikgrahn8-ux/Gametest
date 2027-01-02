@@ -175,7 +175,7 @@ public partial class Match : Node3D
     private static readonly string[] TapActions =
     [
         "way", "safely", "mark", "channels", "pick_up", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
-        "come_along", "stroll",
+        "come_along", "stroll", "shoulder",
     ];
 
     // Jog or walk, by the key that goes over between them.
@@ -772,6 +772,7 @@ public partial class Match : Node3D
     {
         hasControls = value;
         bagHand.LetGo();
+        stackHand.LetGo();
 
         // Where it has gone meanwhile was not heard here.
         pointerAt = null;
@@ -820,7 +821,7 @@ public partial class Match : Node3D
         LookAtHeard();
         AskOtherToTake(Time.GetTicksMsec());
         WatchChild();
-        keys.Look(land?.IsCovered == true);
+        keys.Look(land?.IsCovered == true || stackHand.Asks is not null);
         if (finished)
         {
             return;
@@ -979,9 +980,9 @@ public partial class Match : Node3D
         }
 
         // A tap can be shorter than a frame: then it was pressed in this one and is up already.
-        var shoulderDown = keys.IsDown("shoulder") || Input.IsActionJustPressed(actionNames["shoulder"]) || padShoulder;
+        var shoulderDown = taps.IsDown("shoulder", keys.IsDown("shoulder")) || padShoulder;
         padShoulder &= Input.IsActionPressed(actionNames["wear"]);
-        shoulder.Look(Plays ? shoulderDown : null, delta);
+        shoulder.Look(Plays && stackHand.Asks is null ? shoulderDown : null, delta);
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
@@ -1486,7 +1487,7 @@ public partial class Match : Node3D
         // A gamepad button, or a stick beyond the dead zone, takes the controls. Only the focused
         // window hears the gamepad (project.godot), and only the window holding the controls gets this far.
         var fromGamepad = GamepadTakes(@event);
-        if (land?.IsCovered != true)
+        if (land?.IsCovered != true && stackHand.Asks is null)
         {
             TakeTaps(@event);
         }
@@ -1515,6 +1516,8 @@ public partial class Match : Node3D
                 break;
             case not null when !Plays:
                 // Nobody sees yet what it would do.
+                break;
+            case not null when TypesNumber(@event):
                 break;
             case not null when Mouse(@event):
                 break;
@@ -1907,6 +1910,11 @@ public partial class Match : Node3D
                 crates.ShowThings(things, OnGround);
                 break;
             case BackpackNow now when welcome is not null:
+                if (crossing.Take(now) is { } from)
+                {
+                    bagSlots.OreGoesFrom(from, now.Ore);
+                }
+
                 ShowBackpack(now);
                 break;
             case BesideNow told when welcome is not null:
@@ -1914,6 +1922,11 @@ public partial class Match : Node3D
                 screenAtMs = 0;
                 break;
             case DistressNow or BackpackNear or Emptied when welcome is not null:
+                if (message is Emptied came)
+                {
+                    crossing.Take(came);
+                }
+
                 says.Take(message, distress, (long)Time.GetTicksMsec());
                 break;
             case LeavingNow told when welcome is not null:
@@ -2522,7 +2535,7 @@ public partial class Match : Node3D
             // The repair is one hand and in order: every member is shown the one step being worked, so DisturbanceElsewhere (always false here) is not read.
             ahead = DisturbanceText.RepairAhead(
                 step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
-            stepsPanel.Text = string.Join('\n', JobText.RepairSteps(step, JobText.DoneOf(job!), job!.OthersOn, working, wayWanted, lockNow, job.LockLowered, job.Carried, job.OneAnchor).Concat(ahead));
+            stepsPanel.Text = string.Join('\n', JobText.RepairSteps(step, JobText.DoneOf(job!), job!.OthersOn, working, wayWanted, lockNow, job.LockLowered, job.Carried).Concat(ahead));
             text = JobText.RepairWork(step, seconds, working, pause, workHeld, serverWay, lockNow, job.OtherHand,
                 job.Safely, Enum.IsDefined((SafelyReason)job.SafelyWhy) ? (SafelyReason)job.SafelyWhy : SafelyReason.None);
         }
@@ -2535,7 +2548,7 @@ public partial class Match : Node3D
             stepsPanel.Text = string.Join('\n', JobText.Steps(step, job is null ? 0 : JobText.DoneOf(job), job?.OthersOn ?? 0, working, wayWanted, ore, job?.LockNow is not null).Concat(ahead));
             text = JobText.Work(step, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
                 job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None,
-                job?.Carried, job?.OneAnchor ?? false);
+                job?.Carried);
         }
 
         stepsPanel.Visible = true;

@@ -337,7 +337,7 @@ public sealed partial class CellHost
 
         LogWork();
 
-        // What a member's ore or cells came to since it was last told, whatever changed them: a lift, a deal, the ledger.
+        // What a member's ore or cells came to since it was last told, whatever changed them: a fetch, a deal, the ledger.
         foreach (var (playerId, message) in cell.HoldingsToTell())
         {
             toPlayers.Add((playerId, true, message));
@@ -445,7 +445,7 @@ public sealed partial class CellHost
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
     /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>), its losses of
-    /// ore (<see cref="Cell.SettleOre"/>), its takes of ore (<see cref="Cell.SettleTake"/>) and its fetches of it
+    /// ore (<see cref="Cell.SettleOre"/>) and its fetches of it
     /// (<see cref="Cell.SettleFetch"/>); each things answer is taken with the turn it was asked in (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose
     /// action was refused, is told. Each load answer of the saving service is given to the cell
     /// (<see cref="Cell.TakeSave"/>) and logged.
@@ -486,17 +486,6 @@ public sealed partial class CellHost
                     if (oreBooked)
                     {
                         log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore lost from the silo booked"));
-                    }
-                }
-
-                // And a take of ore by the hands that lifted it; refused, what they hold is not taken back (Ruling 4).
-                // A Duplicate is the same take booked before, by a server that fell after it.
-                if (cell.SettleTake(reply.Key, outcome) is { } taken)
-                {
-                    thing = outcome != BookOutcome.Duplicate;
-                    if (oreBooked)
-                    {
-                        log.WriteLine(JobText.TakeBookedLine(taken));
                     }
                 }
 
@@ -660,7 +649,7 @@ public sealed partial class CellHost
     }
 
     /// <summary>
-    /// Says in the log what this turn's work did to the silo: steps done, ore taken, hands and safe runs changed,
+    /// Says in the log what this turn's work did to the silo: steps done, hands and safe runs changed,
     /// disturbances, and the lock broken or mended, in that order.
     /// </summary>
     private void LogWork()
@@ -673,12 +662,6 @@ public sealed partial class CellHost
                 : oreLost >= 1
                 ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
-        }
-
-        // The ore the lifting hands took at the lift's finish, after the steps done.
-        foreach (var (playerId, ore, oneAnchor) in cell.Taken)
-        {
-            log.WriteLine(JobText.TakeLine(playerId, ore, oneAnchor));
         }
 
         // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
@@ -791,8 +774,8 @@ public sealed partial class CellHost
     /// The bookings: in the first turn the preset's crates are placed (each cell server sends them, the first is booked,
     /// the rest are Duplicate), and a cell with the silo fills it (<see cref="ThingBookings.FillSilo"/>, likewise); with
     /// the ledger trial, this turn's trial bookings for the members; the lumps the lamps burned (<see cref="Cell.Lumps"/>),
-    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>) and the ore taken from it
-    /// (<see cref="Cell.OreTakes"/>); then what is due is sent, the unanswered ones again with their key. A failed
+    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>);
+    /// then what is due is sent, the unanswered ones again with their key. A failed
     /// send is not a failure: the booking is due again in a second. Every 10 s, once a lump has been settled, the
     /// burn is logged.
     /// </summary>
@@ -827,12 +810,6 @@ public sealed partial class CellHost
         foreach (var fall in cell.Falls(new BookedBy(server, fence), turn))
         {
             bookings.Add(fall, now);
-        }
-
-        // The ore the lifting hands took this turn, after the losses, one booking each.
-        foreach (var take in cell.OreTakes(turn))
-        {
-            bookings.Add(take, now);
         }
 
         await SendBookingsAsync(now, cancellation).ConfigureAwait(false);
@@ -1077,7 +1054,7 @@ public sealed partial class CellHost
         var players = PlayersToKeep(Cell.SavesAt(turn)
             ? cell.Saves()
             : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()], turn);
-        var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0 || cell.OreFetched;
+        var changedThisTurn = cell.Finished.Count > 0 || cell.OreFetched;
         foreach (var expired in loadsPending.Where(p => turn > p.Value).Select(p => p.Key).ToList())
         {
             loadsPending.Remove(expired);

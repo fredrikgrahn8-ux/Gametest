@@ -4,7 +4,7 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules.BotCheck.Trades;
 
 /// <summary>An answer to a press.</summary>
-/// <param name="What">Its name: of a <see cref="ToldWhat"/> or a <see cref="ThingRefusal"/>, or of the message.</param>
+/// <param name="What">Its name: of a <see cref="ToldWhat"/>, an <see cref="EmptiedWhat"/> or a <see cref="ThingRefusal"/>, or of the message.</param>
 /// <param name="Refuses">Whether nothing came of the press.</param>
 /// <param name="At">When it came.</param>
 public sealed record Answer(string What, bool Refuses, DateTimeOffset At);
@@ -43,8 +43,11 @@ public sealed class BotWindow
     /// <summary>Every answer to a press at the outpost, and when it came.</summary>
     public IReadOnlyList<(Told What, DateTimeOffset At)> Told => told;
 
-    /// <summary>The newest answer to a press of its own, for a thing or at the outpost; null before the first.</summary>
+    /// <summary>The newest answer to a press of its own, for a thing, for ore or at the outpost; null before the first.</summary>
     public Answer? Answer { get; private set; }
+
+    /// <summary>The newest answer to a press for ore of what stands beside the bag, another each time one comes; null before the first.</summary>
+    internal Answer? OreAnswer { get; private set; }
 
     /// <summary>When a thing last came to it, went from it or was moved by it; null before the first.</summary>
     internal DateTimeOffset? ThingsMovedAt { get; private set; }
@@ -84,6 +87,11 @@ public sealed class BotWindow
                 break;
             case AbilityUsed:
                 (Answer, refusesAThing) = (new(nameof(AbilityUsed), false, at), false);
+                break;
+            case Emptied emptied:
+                var what = (EmptiedWhat)emptied.What;
+                OreAnswer = new(what.ToString(), what != EmptiedWhat.Took, at);
+                (Answer, refusesAThing) = (OreAnswer, false);
                 break;
             case LockerNow locker:
                 Locker = locker;

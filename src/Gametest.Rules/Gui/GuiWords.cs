@@ -66,6 +66,9 @@ public static partial class GuiWords
     /// <summary>How one chooses and puts in order there, and what it is to pack.</summary>
     public const string BagWhy = "Mouse: point, or drag to move. You can only use what you carry.";
 
+    /// <summary>The same with something open beside it.</summary>
+    public const string BagBesideWhy = "Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.";
+
     /// <summary>An ability that can be used now.</summary>
     public const string Ready = "ready";
 
@@ -191,13 +194,6 @@ public static partial class GuiWords
 
     /// <summary>"900 ore inside".</summary>
     public static string OreInside(int ore) => Text($"{ore} ore inside");
-
-    private static string? TooMuchOre(BackpackFit why) => why switch
-    {
-        BackpackFit.TooHeavy => "too heavy",
-        BackpackFit.NoSlot => "no slot",
-        _ => null,
-    };
 
     /// <summary>"no cutting torch".</summary>
     public static string No(ThingKind tool) => "no " + CrateLook.Name(tool);
@@ -430,7 +426,7 @@ public static partial class GuiWords
         return slot.Recipe is null ? "Ore" : Thing(CellThings.KindOf(slot.Recipe));
     }
 
-    /// <summary>How many lie there: "5", or the ore, "50"; null for one thing.</summary>
+    /// <summary>How many lie there: "5", or the ore, "250"; null for one thing.</summary>
     public static string? HowMany(BagSlotHere slot)
     {
         ArgumentNullException.ThrowIfNull(slot);

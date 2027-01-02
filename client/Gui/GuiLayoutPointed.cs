@@ -55,4 +55,25 @@ internal sealed partial class GuiLayout
 
         return [];
     }
+
+    /// <summary>
+    /// What hangs at the pointer, on a ground of its own beside the arrow and its dot, over whatever stands there: at its right, or where the window ends there at its left, and
+    /// always inside the window.
+    /// </summary>
+    /// <param name="says">The words, in one line.</param>
+    /// <param name="at">Where the tip of the pointer is.</param>
+    /// <param name="window">The view's size.</param>
+    public static IReadOnlyList<GuiMark> OfHanging(string says, Vector2 at, Vector2 window)
+    {
+        var layout = new GuiLayout(window, default, false);
+        var sizes = layout.sizes;
+        var inside = new Rect2(Vector2.Zero, window).Grow(-sizes.SmallGap);
+        var size = new Vector2(layout.Width(says, GuiText.Small), sizes.LineOf(GuiText.Small)) + (2 * sizes.SmallGap * Vector2.One);
+        var right = at.X + sizes.Arrow.X + sizes.Dot + sizes.SmallGap;
+        var corner = new Vector2(right + size.X <= inside.End.X ? right : at.X - sizes.SmallGap - size.X, Math.Clamp(at.Y + (sizes.Arrow.Y / 2), inside.Position.Y, inside.End.Y - size.Y)).Round();
+        layout.marks.Add(new VeilMark(GuiPart.Pointed, "hangs ground", new Rect2(corner, size)));
+        layout.Words(GuiPart.Pointed, "hangs", says, corner.X + sizes.SmallGap, corner.Y + (size.Y / 2), GuiText.Small, GuiTone.White, 0);
+        layout.ToTheTop(0);
+        return layout.marks;
+    }
 }

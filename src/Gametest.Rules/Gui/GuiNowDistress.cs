@@ -44,5 +44,5 @@ public static partial class GuiNow
 
     private static Draft OfBackpack(BackpackHere lies) => lies.Fits
         ? Card(DoKey, GuiWords.TakeOutOfBackpack, [GuiWords.Holds(lies), GuiWords.Whose(lies)], GuiWords.TakeOutOfBackpackWhy, GuiDo.Empty)
-        : Card(string.Empty, GuiWords.WhoseTitle(lies), [GuiWords.Holds(lies), GuiWords.WhyItStays(lies.Stays)], GuiWords.BackpackLiesWhy);
+        : Card(string.Empty, GuiWords.WhoseTitle(lies), Said(GuiWords.Holds(lies), GuiWords.WhyItStays(lies.Stays)), GuiWords.BackpackLiesWhy);
 }

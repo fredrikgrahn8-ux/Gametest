@@ -32,11 +32,20 @@ public sealed record GuiState
     /// <summary>What stands open beside the bag, or null when it is shut.</summary>
     public BesideHere? Beside { get; init; }
 
+    /// <summary>The things on their way into the bag out of what stands beside it, which the server counts as in it.</summary>
+    public IReadOnlyList<CrateRecipe> ComesOver { get; init; } = [];
+
     /// <summary>The square of the bag or beside it that is held, or null.</summary>
     public int? HeldSlot { get; init; }
 
     /// <summary>What the question is about, whether it is to be thrown away for good, or null when nothing is asked.</summary>
     public BagSlotHere? ThrowsAway { get; init; }
+
+    /// <summary>What is asked of a square, how many of it are to go over, or null; its square is the chosen one then.</summary>
+    public StackAsk? Asks { get; init; }
+
+    /// <summary>The square that what hangs at the pointer is of, and how much of it hangs; or null. That square is the chosen one then.</summary>
+    public (int Spot, int Count)? Hangs { get; init; }
 
     /// <summary>The thing on its way to another place, or null.</summary>
     public Coming? Coming { get; init; }
@@ -197,6 +206,9 @@ public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int 
     /// <summary>Whether the cell that the lamp draws from is among them, which cannot be thrown away.</summary>
     public bool FeedsLamp { get; init; }
 
+    /// <summary>How many of the things in it may go along with the player beside those that do (<see cref="Locker.MostAlong"/>); null when that is not asked, as for the bag's own.</summary>
+    public int? GoAlong { get; init; }
+
     /// <summary>The slots with what is known of the things in them.</summary>
     /// <param name="slots">What lies where.</param>
     /// <param name="inBag">The things that lie there.</param>
@@ -211,7 +223,31 @@ public sealed record BagSlotHere(int Index, CrateRecipe? Recipe, int Count, int 
 /// <summary>What stands open beside the bag.</summary>
 /// <param name="Kind">What it is.</param>
 /// <param name="Slots">What lies in which of its squares, by <see cref="Spots"/>: all the ore in the first, and the things after it.</param>
-public sealed record BesideHere(BesideKind Kind, IReadOnlyList<BagSlotHere> Slots);
+public sealed record BesideHere(BesideKind Kind, IReadOnlyList<BagSlotHere> Slots)
+{
+    /// <summary>Whether a press on <see cref="Spots.TakeAll"/> would move something now, and nothing of the player's own is on its way (<see cref="GuiMatch.ToTakeAll"/>).</summary>
+    public bool TakesAll { get; init; }
+
+    /// <summary>Why what lies there stays, when nothing of it may go; none while the button is there, or something of the player's own is on its way.</summary>
+    public RestStays Stays { get; init; }
+}
+
+/// <summary>Why not all of what lies somewhere goes into the bag.</summary>
+[Flags]
+public enum RestStays : byte
+{
+    /// <summary>All of it goes, or it is not said why it does not.</summary>
+    None = 0,
+
+    /// <summary>It weighs more than the bag holds.</summary>
+    TooHeavy = 1,
+
+    /// <summary>Every slot is taken.</summary>
+    NoSlot = 2,
+
+    /// <summary>Enough of the player's own goes along already.</summary>
+    Along = 4,
+}
 
 /// <summary>A carried thing on its way to another place, most often a tool to the hand.</summary>
 /// <param name="Tool">The thing.</param>
@@ -443,9 +479,6 @@ public enum WordKind
     /// <summary>The work does not go on by itself; the number is the <see cref="SafelyReason"/>.</summary>
     NotByItself,
 
-    /// <summary>The player has taken ore; the number is how much.</summary>
-    OreTaken,
-
     /// <summary>What came of a press at the outpost, in <see cref="Word.Told"/>.</summary>
     Deal,
 
@@ -513,8 +546,8 @@ public sealed record Word(WordKind Kind, int Number = 0, JobStep? Step = null)
     /// <summary>Whether it is read by one who lies there: the word of a silent server is another then.</summary>
     public bool OverOneWhoLies { get; init; }
 
-    /// <summary>The ore that was left in the silo when the lift was done, for <see cref="WordKind.OreTaken"/>; 0 when none was.</summary>
-    public int Left { get; init; }
+    /// <summary>What stopped the rest when it was said, for <see cref="WordKind.Emptied"/> (<see cref="DistressFacts.NoMore"/>); null to ask the bag as it is.</summary>
+    public BackpackFit? NoMore { get; init; }
 }
 
 /// <summary>What is said of the comrade who is asked to come along (<see cref="ComradeTalk"/>).</summary>

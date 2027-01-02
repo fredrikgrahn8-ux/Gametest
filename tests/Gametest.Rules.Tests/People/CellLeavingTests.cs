@@ -499,11 +499,11 @@ public class CellLeavingTests
 
     // The ore one holds is carried, and one's own.
     [Fact]
-    public void TheOreOneLiftedIsCarriedWhileTheBodyStands()
+    public void TheOreOneTookIsCarriedWhileTheBodyStands()
     {
         var scene = LeavingScene.Two();
         scene.Run(5);
-        Lifted(scene, answered: true);
+        Fetches(scene, answered: true);
         scene.Close(1);
         scene.Run(50);
 
@@ -603,17 +603,17 @@ public class CellLeavingTests
     {
         var scene = LeavingScene.Two();
         scene.Run(5);
+        var key = Fetches(scene, answered: false);
         Leaves(scene, byWindow);
         var goes = scene.Turn + Stands;
-        scene.RunTo(goes - 2);
-        var key = Lifted(scene, answered: false);
         scene.RunTo(goes);
         Assert.Empty(scene.Cell.Leaving(goes));
         scene.Run(10);
         Assert.Empty(scene.Cell.Leaving(scene.Turn));
 
-        Assert.Equal(300, scene.Cell.SettleTake(key, BookOutcome.Booked));
+        Assert.True(scene.Cell.SettleFetch(key, BookOutcome.Booked, scene.Turn));
 
+        Assert.Equal(300, scene.Cell.OreOf(1));
         Assert.Equal([1], scene.Cell.Leaving(scene.Turn));
     }
 
@@ -622,25 +622,26 @@ public class CellLeavingTests
     {
         var scene = LeavingScene.Two();
         scene.Run(5);
+        Fetches(scene, answered: false);
         scene.Close(1);
         var goes = scene.Turn + Stands;
-        scene.RunTo(goes - 2);
-        Lifted(scene, answered: false);
 
         scene.GoesAt(goes + Cell.ThingsWaitTurns);
     }
 
-    // Player 1 has lifted 300 ore aboard, and the booking of it is on its way or answered. Returns its key.
-    private static string Lifted(LeavingScene scene, bool answered)
+    // The silo stands open with 300 ore in it, and player 1 takes them: the booking of it is on its way or answered. Returns its key.
+    private static string Fetches(LeavingScene scene, bool answered)
     {
-        Assert.Equal(SiloTake.Taken, scene.Cell.TryTakeSiloSave(new SavedSilo([0, 1, 2, 3], 0, 70, 100, 0, false, 0, [1], [300], [false])));
-        var key = Assert.Single(scene.Cell.OreTakes(scene.Turn)).Key;
+        Assert.Equal(SiloTake.Taken, scene.Cell.TryTakeSiloSave(new SavedSilo([0, 1, 2, 3], 300, 70, 100, 0, false, 0, [], [], [])));
+        Assert.Empty(scene.Cell.OreLosses(scene.Turn));
+        var booking = scene.Cell.TryFetchOre(1, LeavingScene.By, scene.Turn).Booking!;
+        Assert.Equal(300, booking.Amount);
         if (answered)
         {
-            scene.Cell.SettleTake(key, BookOutcome.Booked);
+            Assert.True(scene.Cell.SettleFetch(booking.Key, BookOutcome.Booked, scene.Turn));
         }
 
-        return key;
+        return booking.Key;
     }
 
     // To close the window counts as the call for help. The clock waits while one lies there; one wakes in town, and goes.

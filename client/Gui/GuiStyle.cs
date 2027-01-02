@@ -123,6 +123,9 @@ internal static class GuiStyle
     /// <summary>The most that the start's screen moves on in a frame, however long the frame was.</summary>
     public const double StartFrameSeconds = 0.1;
 
+    /// <summary>The most digits of a number that is typed: all the ore of a silo.</summary>
+    public const int MostDigits = 4;
+
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
 
@@ -415,6 +418,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>The width of the locker's and the bank's rows, which stand in the bag's place.</summary>
     public float RowsWidth => Px(690);
+
+    /// <summary>How wide the slider and its number are together, in the window that asks how many.</summary>
+    public float SplitWidth => Px(520);
 
     /// <summary>The narrowest that a square of the backpack is: where eight have no room there are four in a row.</summary>
     public float SlotAtLeast => Px(120);

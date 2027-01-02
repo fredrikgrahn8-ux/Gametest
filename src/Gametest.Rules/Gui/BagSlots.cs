@@ -14,18 +14,20 @@ public sealed record BagSlot(int Index, ThingKind? Kind, IReadOnlyList<int> Ids,
 /// takes just as many; which ones is the player's, and nobody else is told: it is neither sent nor saved, and is kept while the
 /// match runs, so one who logs out and comes back finds the backpack packed anew. A thing keeps its slot for as long as it is in
 /// the backpack. A new one goes on a begun pile of its kind, else in the first free slot. A pile grows and shrinks at the last of
-/// its slots, wherever that one has been put. Not thread-safe.
+/// its slots, wherever that one has been put; but ore that goes from a slot that is named empties that one (<see cref="OreGoesFrom"/>). Not thread-safe.
 /// </summary>
 public sealed class BagSlots
 {
     // The things that lie one in a slot, by id.
     private readonly Dictionary<int, int> alone = [];
 
-    // The slots of each kind that lies several in one, and of the ore, in the order they were begun: all but the last are full.
+    // The slots of each kind that lies several in one, in the order they were begun: all but the last are full.
     private readonly Dictionary<ThingKind, List<int>> piles = [];
-    private readonly List<int> ore = [];
 
-    private IEnumerable<int> Taken => [.. alone.Values, .. piles.Values.SelectMany(p => p), .. ore];
+    // The slots of the ore, in the order they were begun, and how much lies in each: any of them can be begun.
+    private readonly List<(int Slot, int Ore)> ore = [];
+
+    private IEnumerable<int> Taken => [.. alone.Values, .. piles.Values.SelectMany(p => p), .. ore.Select(o => o.Slot)];
 
     /// <summary>What lies where now.</summary>
     /// <param name="inBag">The things in the backpack, in the order they are carried; none that is in hand or worn.</param>
@@ -50,7 +52,7 @@ public sealed class BagSlots
             Cut(slots, Begun(inPiles.GetValueOrDefault(kind)?.Count ?? 0, Backpack.InOneSlot(kind)));
         }
 
-        Cut(this.ore, Begun(ore, Backpack.OreInOneSlot));
+        FitOre(ore);
         ComeHome();
         foreach (var thing in inBag)
         {
@@ -65,14 +67,34 @@ public sealed class BagSlots
             }
         }
 
-        Grow(this.ore, Begun(ore, Backpack.OreInOneSlot));
+        for (var comes = ore - this.ore.Sum(o => o.Ore); comes > 0; comes -= Backpack.OreInOneSlot)
+        {
+            this.ore.Add((FirstFree(), Math.Min(comes, Backpack.OreInOneSlot)));
+        }
+
         return
         [
             .. alone.Select(a => new BagSlot(a.Value, oneByOne[a.Key], [a.Key], 0))
                 .Concat(inPiles.SelectMany(k => k.Value.Chunk(Backpack.InOneSlot(k.Key)).Select((ids, i) => new BagSlot(piles[k.Key][i], k.Key, ids, 0))))
-                .Concat(this.ore.Select((slot, i) => new BagSlot(slot, null, [], Math.Min(Backpack.OreInOneSlot, ore - (i * Backpack.OreInOneSlot)))))
+                .Concat(this.ore.Select(o => new BagSlot(o.Slot, null, [], o.Ore)))
                 .OrderBy(s => s.Index),
         ];
+    }
+
+    /// <summary>
+    /// Ore has gone from one slot, which the player pointed out: it is that one that has less, or is empty, and the others stay as they are. This is told
+    /// before the next <see cref="Look"/>; ore that goes without it comes off the last.
+    /// </summary>
+    /// <param name="slot">The slot; nothing is done when no ore lies there.</param>
+    /// <param name="left">All the ore in the bag now. What has gone beyond what lay in the slot comes off the last.</param>
+    public void OreGoesFrom(int slot, int left)
+    {
+        var at = ore.FindIndex(o => o.Slot == slot);
+        var gone = ore.Sum(o => o.Ore) - left;
+        if (at >= 0 && gone > 0)
+        {
+            Holds(at, Math.Max(0, ore[at].Ore - gone));
+        }
     }
 
     /// <summary>Puts what lies in one slot in another; when something lies there the two change places.</summary>
@@ -110,12 +132,60 @@ public sealed class BagSlots
             alone[id] = to(alone[id]);
         }
 
-        foreach (var slots in piles.Values.Append(ore))
+        for (var i = 0; i < ore.Count; i++)
+        {
+            ore[i] = (to(ore[i].Slot), ore[i].Ore);
+        }
+
+        foreach (var slots in piles.Values)
         {
             for (var i = 0; i < slots.Count; i++)
             {
                 slots[i] = to(slots[i]);
             }
+        }
+    }
+
+    // Ore that has gone comes off the last, and what has come fills up those that are begun. If they are then more than the law counts for so much
+    // ore, which they can be when more than one is begun, those with the least are emptied into the others.
+    private void FitOre(int all)
+    {
+        var comes = all - ore.Sum(o => o.Ore);
+        while (comes < 0)
+        {
+            var goes = Math.Min(-comes, ore[^1].Ore);
+            comes += goes;
+            Holds(ore.Count - 1, ore[^1].Ore - goes);
+        }
+
+        FillUp(comes);
+        while (ore.Count > Begun(all, Backpack.OreInOneSlot))
+        {
+            var least = ore.MinBy(o => o.Ore);
+            ore.Remove(least);
+            FillUp(least.Ore);
+        }
+    }
+
+    private void FillUp(int comes)
+    {
+        for (var i = 0; i < ore.Count && comes > 0; i++)
+        {
+            var takes = Math.Min(comes, Backpack.OreInOneSlot - ore[i].Ore);
+            comes -= takes;
+            ore[i] = (ore[i].Slot, ore[i].Ore + takes);
+        }
+    }
+
+    private void Holds(int at, int amount)
+    {
+        if (amount > 0)
+        {
+            ore[at] = (ore[at].Slot, amount);
+        }
+        else
+        {
+            ore.RemoveAt(at);
         }
     }
 

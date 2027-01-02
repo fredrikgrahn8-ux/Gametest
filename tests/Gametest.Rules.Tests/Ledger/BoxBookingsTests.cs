@@ -31,7 +31,7 @@ public class BoxBookingsTests
         var book = new LedgerBook();
         foreach (var booking in new[]
         {
-            ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500), Has(Torch), Has(Cassette), Has(EmptyPack),
+            ThingBookings.FillSilo(), OldBookings.TakeOre(1, 500), Has(Torch), Has(Cassette), Has(EmptyPack),
             ThingBookings.Charge(Cassette, 10_000), ThingBookings.Burn(Cassette, 2_750, 1, 1, 5),
             ThingBookings.Charge(EmptyPack, 1_000), ThingBookings.Burn(EmptyPack, 1_000, 1, 1, 5),
         })
@@ -148,7 +148,7 @@ public class BoxBookingsTests
         var book = AtTheSilo();
         var stowed = BoxBookings.OreIn(1, 50, 500, By, 60);
         AssertSame(
-            new("stow-ore-1000000-1-2-7-60", "player:1", "thing:1000000", 50, "put back in the silo", LedgerAssets.Ore) { Expects = [new BookExpect(TheSilo, LedgerAssets.Ore, 500)] },
+            new("stow-ore-1000000-1-2-7-60-500", "player:1", "thing:1000000", 50, "put back in the silo", LedgerAssets.Ore) { Expects = [new BookExpect(TheSilo, LedgerAssets.Ore, 500)] },
             stowed);
 
         // Another has just taken ten: what I reckoned on is not so, and my fifty stay with me.

@@ -87,20 +87,6 @@ public class JobStepTests
     }
 
     [Fact]
-    public void OnlyTheFastWayOfAnAnchoredStepHasOneAnchor()
-    {
-        var anchored = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastOneAnchor: true);
-        Assert.True(anchored.OneAnchor(WorkWay.Fast));
-        Assert.False(anchored.OneAnchor(WorkWay.Quiet));
-        Assert.False(anchored.OneAnchor(WorkWay.Safe));
-        var plain = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1));
-        Assert.False(plain.OneAnchor(WorkWay.Fast));
-        Assert.False(plain.OneAnchor(WorkWay.Quiet));
-        Assert.False(plain.OneAnchor(WorkWay.Safe));
-        Assert.Throws<ArgumentOutOfRangeException>(() => anchored.OneAnchor((WorkWay)9));
-    }
-
-    [Fact]
     public void OnlyTheFastWayBreaksOrLowersTheMaximum()
     {
         var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastBreaks: true, FastMaxLoss: 10);
@@ -131,7 +117,6 @@ public class JobStepTests
         Named("Hands", Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 0)));
         Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.Breaks((WorkWay)9)));
         Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.MaxLost((WorkWay)9)));
-        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.OneAnchor((WorkWay)9)));
         Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.OreLost((WorkWay)9)));
         Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.In((WorkWay)9)));
         Named("Safe", Assert.Throws<ArgumentException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("y", 1))));

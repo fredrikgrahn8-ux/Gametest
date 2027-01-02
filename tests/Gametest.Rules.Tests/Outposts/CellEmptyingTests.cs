@@ -3,6 +3,7 @@ using Gametest.Logic.Ledger;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 
 namespace Gametest.Rules.Tests.Outposts;
 
@@ -259,7 +260,7 @@ public class CellEmptyingTests
             Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.OutpostBookings.TakeFromLocker(Locker.StockOf(1)[row - 1].Id, 1, 2))));
         }
 
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(Gametest.Rules.Ledger.ThingBookings.TakeOre(1, 400))));
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(1, 400))));
         var last = world.Close(1);
         world.Open(1, last with { Place = Beside });
         world.Run(25);
@@ -405,6 +406,6 @@ public class CellEmptyingTests
         Assert.Equal(250, Backpack.RoomForOre([], 500));
         Assert.Equal(0, Backpack.RoomForOre([], 800));
         Assert.Equal(500, Backpack.RoomForOre([new Packed(ThingKind.Crate, 10_000)], 0));
-        Assert.Equal(100, Backpack.RoomForOre([.. Enumerable.Repeat(new Packed(ThingKind.Crate, 100), 12)], 100));
+        Assert.Equal(400, Backpack.RoomForOre([.. Enumerable.Repeat(new Packed(ThingKind.Crate, 100), 14)], 100));
     }
 }

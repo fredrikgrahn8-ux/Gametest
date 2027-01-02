@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Things;
 
 namespace Gametest.Rules.Gui;
 
@@ -9,16 +10,19 @@ public static partial class GuiNow
         : state is { Word.Kind: WordKind.Down, Trial: { } fell } ? [OfLying(fell)]
         : state.Out == GuiOut.LoggedOut ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.LoggedOut, [], null, null))]
         : SaidOver(state) is { } word && SaidOf(state, word) is { } said
-        ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts)])]
+        ? [StillSays(new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null)), [.. GuiWords.FactsOnceKnown(word, said.Facts, WhyNoMore(state, word))])]
         : [];
 
-    // What is left at the lift takes room, and where there is nothing but ore in the bag nobody is asked to make it.
+    // The server counts what is on its way as in the bag, and what it says of ore is said by the same count: else the reason would be another
+    // when the thing has landed.
+    private static BackpackFit NoMoreOreAsTold(GuiState state) => Backpack.WhyNoMoreOre([.. Loose(state).Concat(state.ComesOver).Select(Packed.Of)], state.Ore);
+
+    // The reason that it was said with stands for as long as the word does, whatever has been put back since.
+    private static BackpackFit WhyNoMore(GuiState state, Word word) => word.NoMore ?? NoMoreOreAsTold(state);
+
     // In a fight a hit is told by the suit's own line, and has no place of its own.
-    private static (string Title, IReadOnlyList<string> Facts, string? Why)? SaidOf(GuiState state, Word word) => word.Kind == WordKind.Hit && state.InFight
-        ? null
-        : word is not { Kind: WordKind.OreTaken, Left: > 0 }
-        ? GuiWords.Said(word)
-        : GuiWords.Said(word, NoMoreOre(state)) is { } said ? said with { Why = Loose(state).Length > 0 ? said.Why : null } : null;
+    private static (string Title, IReadOnlyList<string> Facts, string? Why)? SaidOf(GuiState state, Word word) =>
+        word.Kind == WordKind.Hit && state.InFight ? null : GuiWords.Said(word, WhyNoMore(state, word));
 
     // One who lies there cannot leave, and what it carried stays where it fell: neither is said over it.
     private static Word? SaidOver(GuiState state) => state is { Word: { Kind: WordKind.Silent } silent } && (state.Distress is not null || state.Trial is not null || state.Suit?.Body == BodyState.Downed)

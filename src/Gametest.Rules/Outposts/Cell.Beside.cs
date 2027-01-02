@@ -76,12 +76,12 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// A member moves ore between its bag and the open silo. Out is a fetch (<see cref="TryFetchOre"/>). In goes what was asked
+    /// A member moves ore between its bag and the open silo. Out is a fetch (<see cref="TryFetchOre"/>) of as much as the press asks for. In goes what was asked
     /// for, at most a slot's, what the member has and what the silo has room for (<see cref="Gametest.Logic.Work.Silo.Ore"/>, which
     /// the ledger does not ask about). Returns the booking to send, on its way until <see cref="SettleFetch"/>, or what to tell
     /// instead, in this order: the silo is out of reach; something of the member's, or of the silo's ore, is on its way, or the
     /// ledger has yet to say what one who joined holds; the member has no ore, told as out of reach is; the silo is full by a count that must be old, as all ore came out of it. Nothing for
-    /// a press for no ore, a player that is not a member, one that is down, and a silo that is not open.
+    /// a press that puts in no ore, a player that is not a member, one that is down, and a silo that is not open.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="press">The press.</param>
@@ -93,7 +93,7 @@ public sealed partial class Cell
         ArgumentNullException.ThrowIfNull(press);
         if (press is { Do: (byte)BesideDo.Out, Kind: (byte)BesideKind.Silo })
         {
-            return TryFetchOre(playerId, by, turn);
+            return TryFetchOre(playerId, by, turn, press.Ore);
         }
 
         Stays(playerId);

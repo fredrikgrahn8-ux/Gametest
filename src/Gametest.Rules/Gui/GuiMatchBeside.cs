@@ -52,8 +52,9 @@ public static partial class GuiMatch
     /// </summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
-    /// <returns>The presses; none for a square where nothing lies, and when nothing is open beside the bag.</returns>
-    public static IReadOnlyList<BesidePress> ToCross(ClientSees sees, int spot)
+    /// <param name="count">How much of it: that much ore, or the first so many of a pile; 0 for all.</param>
+    /// <returns>The presses; none for a square where nothing lies, also when a number was asked for, and when nothing is open beside the bag.</returns>
+    public static IReadOnlyList<BesidePress> ToCross(ClientSees sees, int spot, int count = 0)
     {
         ArgumentNullException.ThrowIfNull(sees);
         if (OpenBeside(sees) is not { } open || LiesAt(sees, spot) is not { } lies)
@@ -61,11 +62,47 @@ public static partial class GuiMatch
             return [];
         }
 
-        // Out goes always as much ore as there is room for.
+        // Out of the silo a press for no number is for all the ore there is, which is what 0 asks for: how much of it fits the server settles.
         var way = (byte)(Spots.IsInBag(spot) ? BesideDo.In : BesideDo.Out);
         return lies.Kind is null
-            ? [new(way, open.Kind, open.Holder, Ore: Spots.IsInBag(spot) ? lies.Ore : 0)]
-            : [.. lies.Ids.Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
+            ? count > 0 && lies.Ore < 1 ? [] : [new(way, open.Kind, open.Holder, Ore: count > 0 ? Math.Min(count, lies.Ore) : Spots.IsInBag(spot) ? lies.Ore : 0)]
+            : [.. lies.Ids.Take(count > 0 ? count : lies.Ids.Count).Select(id => new BesidePress(way, open.Kind, open.Holder, id))];
+    }
+
+    /// <summary>Whether a press for ore still moves anything: ore lies on the side it comes from, and the other has room for some.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="press">The press.</param>
+    public static bool StillMoves(ClientSees sees, BesidePress press)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        ArgumentNullException.ThrowIfNull(press);
+        return OpenBeside(sees) is { } open && (press.Do == (byte)BesideDo.Out
+            ? open.Ore > 0 && RoomForOre(sees) > 0
+            : sees.Ore > 0 && open.Ore < Silo.Ore);
+    }
+
+    /// <summary>How much more ore the bag has room for.</summary>
+    /// <param name="sees">What the client knows.</param>
+    internal static int RoomForOre(ClientSees sees) => Backpack.RoomForOre([.. InBag(sees).Select(c => Packed.Of(c.Recipe))], sees.Ore);
+
+    /// <summary>
+    /// What is sent when all that fits is taken out of what stands beside the bag: the things first, as out of a backpack that lies there, and
+    /// then ore up to the brim. The ore's press goes before theirs, with a number that leaves them their room: a player with a thing on its way
+    /// is refused ore. Where no ore fits there is no press for it, since 0 asks for all of it.
+    /// </summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <returns>The presses; none when nothing is open there or would move, and while something of the player's own is on its way.</returns>
+    public static IReadOnlyList<BesidePress> ToTakeAll(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        if (sees.IsCrossing || OpenBeside(sees) is not { } open)
+        {
+            return [];
+        }
+
+        var fits = WhatFitsOf(sees, open);
+        BesidePress Out(int thing, int ore) => new((byte)BesideDo.Out, open.Kind, open.Holder, thing, ore);
+        return [.. fits.Ore > 0 ? [Out(0, fits.Ore)] : Array.Empty<BesidePress>(), .. fits.Things.Select(id => Out(id, 0))];
     }
 
     /// <summary>
@@ -104,7 +141,7 @@ public static partial class GuiMatch
     /// <summary>What lies in a square of the bag or beside it, or null.</summary>
     /// <param name="sees">What the client knows.</param>
     /// <param name="spot">The square, by <see cref="Spots"/>.</param>
-    internal static BagSlot? LiesAt(ClientSees sees, int spot) => SlotsOf(sees).Concat(BoxOf(sees)).FirstOrDefault(s => s.Index == spot);
+    public static BagSlot? LiesAt(ClientSees sees, int spot) => SlotsOf(sees ?? throw new ArgumentNullException(nameof(sees))).Concat(BoxOf(sees)).FirstOrDefault(s => s.Index == spot);
 
     /// <summary>
     /// Whether something has come to lie in the square under a pointer that rests there, and is not the chosen thing: a comrade has given it,
@@ -130,8 +167,31 @@ public static partial class GuiMatch
     private static BesideNow? OpenBeside(ClientSees sees) =>
         sees.BagOpen && IsTold(sees.Beside, sees.BesideAtMs, sees.NowMs) ? sees.Beside : null;
 
-    private static BesideHere? BesideOf(ClientSees sees) =>
-        OpenBeside(sees) is { } open ? new((BesideKind)open.Kind, BagSlotHere.Of(BoxOf(sees), ThingsBeside(open))) : null;
+    private static BesideHere? BesideOf(ClientSees sees)
+    {
+        if (OpenBeside(sees) is not { } open)
+        {
+            return null;
+        }
+
+        var takesAll = ToTakeAll(sees).Count > 0;
+        // As the server counts: what is on its way out of the bag goes along no more.
+        var more = Math.Max(0, Locker.MostAlong - sees.Carried.Count(c => CountsAlong(sees, c.Id) && !sees.GoesOut.Contains(c.Id)));
+        var box = BoxOf(sees);
+        return new((BesideKind)open.Kind, [.. BagSlotHere.Of(box, ThingsBeside(open)).Zip(box, (here, lies) => here with { GoAlong = lies.Kind is null ? null : GoAlong(lies.Ids) })])
+        {
+            // What is asked or hangs is of what lies here, and the button beside it would take that too.
+            TakesAll = takesAll && sees.Asks is null && sees.Hangs is null,
+            Stays = takesAll || sees.IsCrossing ? RestStays.None : WhatFitsOf(sees, open).Stays,
+        };
+
+        // Those that do not count, and of those that do as many as there is left of the two.
+        int GoAlong(IReadOnlyList<int> ids) => ids.Count - Math.Max(0, ids.Count(id => CountsAlong(sees, id)) - more);
+    }
+
+    // By id, and without what has no square there, which nobody could be told of.
+    private static Fitting WhatFitsOf(ClientSees sees, BesideNow open) =>
+        WhatFits(sees, [.. open.Things.Where(t => RecipeOf(t.Recipe) is not null).OrderBy(t => t.Id)], open.Ore);
 
     // All the ore has the first square, whether there is any or not, and the things those after it.
     private static List<BagSlot> BoxOf(ClientSees sees)

@@ -44,7 +44,7 @@ public partial class GuiCheck : Node
     private const int PointerAtMost = 256;
     private const int PointerEdgeAtMost = 4;
 
-    // The end of the names of the moments where it is held over the line that throws away, or where the pointer is on Confirm.
+    // The end of the names of the moments where it is held over the line that throws away, or where the pointer is on Confirm, OK or Take all.
     private const string AndOver = ", under the pointer";
 
     private const string Close = "close over the ";
@@ -111,6 +111,8 @@ public partial class GuiCheck : Node
     private static readonly BesideHere FullSilo = WithTheSilo.Beside! with
     {
         Slots = [new(Spots.BoxFirst, null, Silo.Ore, 0), .. Enumerable.Range(1, Silo.Squares - 1).Select(i => i % 2 == 0 ? new BagSlotHere(Spots.BoxFirst - i, CellThings.Pack, 10, 500) { AllWh = 5_000 } : new BagSlotHere(Spots.BoxFirst - i, GearThings.TestTool, 1, 0))],
+        TakesAll = false,
+        Stays = RestStays.TooHeavy | RestStays.Along,
     };
 
     // What can meet on the screen beside the twelve, and the longest words there are; each on the still of a moment.
@@ -126,23 +128,29 @@ public partial class GuiCheck : Node
         ("the bag, heard from its side", 10, GuiStates.All[10].State with { Notice = From(GuiSide.Left) }),
         ("the alarm, with a buoy", 7, AfterTheAlarm with { Notice = From(GuiSide.Right) }),
         ("the alarm alone", 7, AfterTheAlarm),
-        ("a full bag, and the same", 10, BagWith(12, 5, 100) with { ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("a full bag, and the same", 10, BagWith(12, 5, 260) with { ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("nothing but ore in the bag, all that it holds", 10, new() { BagOpen = true, Ore = 750, ChosenSlot = 0 }),
         ("eighteen in the bag", 10, BagWith(17, 0, 0) with { ChosenSlot = 17 }),
         ("only a cassette in the bag", 10, BagWith(0, 0, 0) with { ChosenSlot = 0 }),
         ("ore is chosen in the bag", 10, BagWith(1, 1, 475) with { ChosenSlot = 4 }),
         ("held over another square", 10, BagWith(1, 1, 475) with { ChosenSlot = 0, HeldSlot = 0 }),
         ("the silo open, heard from its side", 10, WithTheSilo with { Notice = From(GuiSide.Left) }),
-        ("the silo and the bag are full", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 12, Notice = From(GuiSide.Left) }),
-        ("held, and both are full", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
+        ("the silo and the bag are full", 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("held, and both are full", 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
+        ("the silo open, and why the rest stays", 10, WithTheSilo with { Ore = 325, Beside = WithTheSilo.Beside! with { TakesAll = false, Stays = RestStays.TooHeavy } }),
+        ("the silo open, and both reasons", 10, WithTheSilo with { Ore = 325, Beside = WithTheSilo.Beside! with { TakesAll = false, Stays = RestStays.NoSlot | RestStays.Along } }),
+        ("the silo open, Take all" + AndOver, 10, WithTheSilo),
         ("the silo open, a comrade's lock counts", 10, WithTheSilo with { Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
         ("the silo open, a comrade's lock counts, and heard", 10, WithTheSilo with { Notice = From(GuiSide.Left), Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
         ("held, a comrade's lock counts", 10, WithTheSilo with { HeldSlot = 1, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
-        ("asked in a full bag", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
-        ("asked, a pile in a full bag and no silo", 10, BagWith(12, 5, 100) with { ChosenSlot = 13, ThrowsAway = new(13, CellThings.Pack, 5, 500) { AllWh = 2_500 }, Notice = From(GuiSide.Left) }),
+        ("asked in a full bag", 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
+        ("asked, a pile in a full bag and no silo", 10, BagWith(12, 5, 260) with { ChosenSlot = 13, ThrowsAway = new(13, CellThings.Pack, 5, 500) { AllWh = 2_500 }, Notice = From(GuiSide.Left) }),
         ("asked, a comrade's lock counts", 10, WithTheSilo with { ThrowsAway = new(1, CellThings.Cassette, 1, 7_000), Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
-        ("asked" + AndOver, 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
+        ("asked" + AndOver, 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
+        ("how many, in a full bag" + AndOver, 10, BagWith(12, 5, 260) with { Beside = FullSilo with { Stays = RestStays.None }, ChosenSlot = 14, Asks = new(14, 250, "250") }),
+        ("how many, a comrade's lock counts", 10, WithTheSilo with { ChosenSlot = 2, Asks = new(2, 100, "88"), Beside = WithTheSilo.Beside! with { TakesAll = false }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
         ("throw away" + AndOver, 10, WithTheSilo with { HeldSlot = 1 }),
-        ("throw away with no silo" + AndOver, 10, BagWith(12, 5, 100) with { ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
+        ("throw away with no silo" + AndOver, 10, BagWith(12, 5, 260) with { ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
     ];
 
     private readonly GuiView view = new() { Still = true };
@@ -267,6 +275,8 @@ public partial class GuiCheck : Node
         await WhatIsBesideTheQuestionIsStillRead();
         PointerHasItsShape();
         await TheNameIsBesideThePointer();
+        await WhatHangsIsInTheWindow();
+        await TheWindowStandsStillWhileOneTypes();
         await CornersAreRoundWhatIsMarked();
         await TheCardLeavesTwoCorners();
         await NamesAreClearOfTheFrame();
@@ -365,7 +375,7 @@ public partial class GuiCheck : Node
         {
             viewport.Size = ReadSize(size);
             await Picture();
-            var bag = BagWith(12, 5, 100) with { ChosenSlot = Held, HeldSlot = Held };
+            var bag = BagWith(12, 5, 260) with { ChosenSlot = Held, HeldSlot = Held };
             var heard = bag with { Notice = From(GuiSide.Left) };
             view.Show(GuiNow.Of(bag, GuiNow.LearnedOf(heard), false));
             var (on, round, tops, told, moves) = (new List<string>(), new List<string>(), new HashSet<float>(), 0, 0);
@@ -402,7 +412,7 @@ public partial class GuiCheck : Node
             viewport.Size = ReadSize(size);
             await Picture();
             view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
-            var all = Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw).ToList();
+            var all = Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw).Append(Spots.TakeAll).ToList();
             var missed = all.Where(s => MiddleOf(s) is var at && (view.SlotAt(at) != s || !view.IsOnWindow(at) || !new Rect2(Vector2.Zero, viewport.Size).HasPoint(at))).ToList();
             var isThere = view.Places!.Throw is not null;
             view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
@@ -463,7 +473,7 @@ public partial class GuiCheck : Node
     // With things in all the squares and with few, over the bag alone and over the silo too.
     private static (GuiState State, BagSlotHere Thing)[] Questions()
     {
-        var (full, tool, cassette) = (BagWith(12, 5, 100) with { ChosenSlot = 1 }, new BagSlotHere(1, GearThings.TestTool, 1, 0), new BagSlotHere(1, CellThings.Cassette, 1, 7_000));
+        var (full, tool, cassette) = (BagWith(12, 5, 260) with { ChosenSlot = 1 }, new BagSlotHere(1, GearThings.TestTool, 1, 0), new BagSlotHere(1, CellThings.Cassette, 1, 7_000));
         return [(WithTheSilo, cassette), (WithTheSilo with { Beside = null }, cassette), (full with { Beside = FullSilo }, tool), (full, tool)];
     }
 
@@ -693,6 +703,91 @@ public partial class GuiCheck : Node
     // The middle of a square, or of the line that throws away.
     private Vector2 MiddleOf(int spot) => EdgesOf(spot).GetCenter();
 
+    // What hangs at the pointer is whole and beside the arrow and its dot wherever the pointer is, on what is read there too: it goes with the hand.
+    private async Task WhatHangsIsInTheWindow()
+    {
+        const int Across = 32, Down = 18, MeasuredEvery = 97;
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            Vector2 window = viewport.Size;
+            var sizes = new GuiSizes(window);
+            var (lost, least) = (new List<string>(), (Contrast: double.PositiveInfinity, Words: string.Empty, Behind: GuiBehind.Moment));
+            view.Show(GuiNow.Of(BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 12 }, Learned.Nothing, false));
+            foreach (var says in new[] { GuiWords.AtThePointer(new(0, null, 1, 0), Silo.Ore), GuiWords.AtThePointer(new(0, GearThings.TestTool, 1, 0), 10) })
+            {
+                foreach (var i in Enumerable.Range(0, Across * Down))
+                {
+                    var at = ((window - Vector2.One) * new Vector2((i % Across) / (Across - 1f), (i / Across) / (Down - 1f))).Round();
+                    view.ShowHangs(says, at);
+                    var (ground, words) = (view.Marks.OfType<VeilMark>().Single(m => m.Part == GuiPart.Pointed), view.Marks.OfType<WordsMark>().Single(m => m.Part == GuiPart.Pointed));
+                    var arrow = new Rect2(at, sizes.Arrow + new Vector2(sizes.Dot, sizes.Dot / 2));
+                    if (words.Words != says || !new Rect2(Vector2.Zero, window).Encloses(ground.Box) || !ground.Box.Encloses(words.Box) || ground.Box.Intersects(arrow) || !(ground.OnTop && words.OnTop))
+                    {
+                        lost.Add(Text($"\"{says}\" at {at}"));
+                    }
+
+                    if (i % MeasuredEvery == 0)
+                    {
+                        var (contrast, said, behind) = await LeastContrast(viewport.Size, 0, [words], Text($"hangs {says} {i}"));
+                        least = contrast < least.Contrast ? (contrast, said, behind) : least;
+                    }
+                }
+            }
+
+            view.ShowHangs(null, Vector2.Zero);
+            var gone = !view.Marks.Concat(view.Going).Any(m => m.Part == GuiPart.Pointed);
+            view.Show([]);
+            Ask(
+                [(lost.Count == 0, $"whole, in the window, on its ground and beside the arrow: {string.Join(", ", lost.Take(4))}"), (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")), (gone, "gone at once")],
+                Text($"gui: {size}, what hangs at the pointer: contrast {least.Contrast:0.00} ({least.Behind}: {least.Words}): "));
+        }
+    }
+
+    // Whatever is typed the slider and the buttons are where they were, so that nothing goes from under the hand; and a pointer on each of them is on that one, and on no square behind.
+    private async Task TheWindowStandsStillWhileOneTypes()
+    {
+        foreach (var size in new[] { limits.Windows[0], limits.Windows[^1], SideBySide, FourInARow })
+        {
+            viewport.Size = ReadSize(size);
+            await Picture();
+            view.Show(GuiNow.Of(WithTheSilo with { ChosenSlot = Spots.BoxFirst }, Learned.Nothing, false));
+            var (told, stood, missed) = (0, new HashSet<BagSplit>(), new List<int>());
+            void Tell()
+            {
+                told++;
+            }
+
+            view.SquaresMove += Tell;
+            foreach (var typed in new[] { "13", "1", "25", "888", "1000", "0", string.Empty })
+            {
+                view.Show(GuiNow.Of(WithTheSilo with { ChosenSlot = Spots.BoxFirst, Asks = new(Spots.BoxFirst, Silo.Ore, typed) }, Learned.Nothing, false));
+                stood.Add(view.Places!.Splits!);
+                missed.AddRange(new[] { Spots.Ok, Spots.Cancel, Spots.Slider }.Where(s => view.SlotAt(MiddleOf(s)) != s || !view.IsOnWindow(MiddleOf(s))));
+                missed.AddRange(Enumerable.Range(0, Backpack.Slots).Where(s => view.SlotAt(MiddleOf(s)) is { } on && !Spots.IsButton(on)));
+            }
+
+            view.SquaresMove -= Tell;
+            var box = stood.First().Box;
+
+            // The longest that is said of what it is asked of: ore and a full pile, out of the bag and into it when it is the heaviest.
+            var (gap, wide) = (new GuiSizes(viewport.Size).ThingGap, new List<string>());
+            foreach (var (spot, count) in new[] { (Spots.BoxFirst, Silo.Ore), (Spots.BoxFirst - 2, 10), (13, 5), (14, 250) })
+            {
+                view.Show(GuiNow.Of(BagWith(12, 5, 260) with { Beside = FullSilo with { Stays = RestStays.None }, ChosenSlot = spot, Asks = new(spot, count, Text($"{count}")) }, Learned.Nothing, false));
+                var over = view.Places!.Splits!.Box;
+                var words = view.Marks.OfType<WordsMark>().Where(m => m.Name.StartsWith("asks fact", StringComparison.Ordinal)).ToArray();
+                wide.AddRange(words.Length == 2 ? words.Where(m => m.Box.Position.X < over.Left + gap || m.Box.End.X > over.Left + over.Width - gap).Select(m => m.Words) : [Text($"{words.Length} facts of {spot}")]);
+            }
+
+            view.Show([]);
+            Ask(
+                [(stood.Count == 1 && told == 1, Text($"the same place for every number: {stood.Count} places, told {told} times")), (missed.Count == 0, $"all three reached and nothing behind them: {string.Join(", ", missed.Distinct())}"), (wide.Count == 0, $"what it is asked of is whole within it: {string.Join(", ", wide)}")],
+                Text($"gui: {size}, the window that asks how many, {box.Width:0} x {box.High:0}: "));
+        }
+    }
+
     private async Task MeasureAll(Vector2I size, string name, int moment, GuiState state)
     {
         // A moment with Alt held is the same for everybody.
@@ -714,8 +809,12 @@ public partial class GuiCheck : Node
         var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt, backdrop.MarkedAt);
-        view.PointsAt = state.ThrowsAway is not null ? (name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Confirm : null)
-            : state.HeldSlot is null ? null : name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside;
+        view.PointsAt = state.Asks is not null ? (name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Ok : null)
+            : state.ThrowsAway is not null ? (name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Confirm : null)
+            : state.HeldSlot is null ? (name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.TakeAll : null) : name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside;
+
+        // What hangs is on its way to an empty square of the other side.
+        view.ShowHangs(GuiNow.AtThePointer(state), state.Hangs is { } hangs ? MiddleOf(Spots.IsInBag(hangs.Spot) ? HeldBeside : HeldOver) : default);
 
         view.LeaveOut([.. limits.CoveredLeavesOut.Select(PartOf)]);
         var covered = await Covered(moment);

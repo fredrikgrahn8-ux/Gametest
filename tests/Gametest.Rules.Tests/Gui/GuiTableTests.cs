@@ -31,7 +31,7 @@ public class GuiTableTests
         Ore = Backpack.RoomForOre([Packed.Of(GearThings.TestTool), Packed.Of(GearThings.TestSuit)], 0),
     };
 
-    // What the lift gives beside both tools: 30.0 kg in twelve slots.
+    // What the lift gives beside both tools: 30.0 kg in four slots.
     private static readonly GuiState BesideBothTools = new() { BagOpen = true, Carried = [Tool, Torch], Ore = 475, ChosenSlot = 1 };
 
     private static readonly Carried ToolInHand = Tool with { Place = GearPlace.Tool };
@@ -53,6 +53,25 @@ public class GuiTableTests
         var first = Enumerable.Range(0, Math.Max(now.Length, then.Length)).First(i => now.ElementAtOrDefault(i) != then.ElementAtOrDefault(i));
         Assert.Fail($"Line {first + 1} of shown.txt is\n{then.ElementAtOrDefault(first)}\nand the screen says\n{now.ElementAtOrDefault(first)}\nAll of it is in {path}");
     }
+
+    // The scenes are made by hand, and Take all and why the rest stays by the match: in them it is as the match would have it, but where something is on its way.
+    [Fact]
+    public void TakeAllIsInTheScenesWhereSomethingWouldMove()
+    {
+        var open = Cases().Where(c => c.State is { BagOpen: true, Beside: not null } && !c.Name.EndsWith("is on its way", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(open);
+        Assert.All(open, c => Assert.True(c.State.Beside!.TakesAll == (Moves(c.State) && !IsInHand(c.State)), c.Name));
+        Assert.All(open, c => Assert.True(c.State.Beside!.Stays != RestStays.None == (!Moves(c.State) && c.State.Beside.Slots.Count > 0), c.Name));
+        Assert.Contains(open, c => IsInHand(c.State));
+
+        static bool Moves(GuiState state) => state.Beside!.Slots.Any(s => GoesOver(state, s.Index));
+
+        // While a number is asked for or a part hangs the button is away.
+        static bool IsInHand(GuiState state) => state.Asks is not null || state.Hangs is not null;
+    }
+
+    private static bool GoesOver(GuiState state, int spot) =>
+        GuiNow.EDoes(GuiNow.Of(state with { ChosenSlot = spot, HeldSlot = null, ThrowsAway = null, Asks = null, Hangs = null }, Learned.Nothing, false)) == GuiDo.Cross;
 
     internal static IEnumerable<(string Name, GuiState State)> Cases()
     {
@@ -187,7 +206,7 @@ public class GuiTableTests
         yield return ("the bag, a cell pack chosen", new() { BagOpen = true, Carried = [Pack], ChosenSlot = 0 });
         yield return ("the bag, seven cell packs, the full pile chosen", new() { BagOpen = true, Carried = [.. Enumerable.Repeat(Pack, 7)], ChosenSlot = 0 });
         yield return ("the bag, both tools and the ore that fits, the torch chosen", BesideBothTools);
-        yield return ("the bag, both tools and the ore that fits, the ore chosen", BesideBothTools with { ChosenSlot = 11 });
+        yield return ("the bag, both tools and the ore that fits, the ore chosen", BesideBothTools with { ChosenSlot = 3 });
         yield return ("the bag, more in it than there are slots", new() { BagOpen = true, Carried = [Torch, .. Sixteen], Ore = 60, ChosenSlot = 0 });
         yield return ("the bag, a suit chosen", new() { BagOpen = true, Carried = [Suit], ChosenSlot = 0 });
         yield return ("the bag, a suit chosen and one worn", new() { BagOpen = true, Carried = [Suit with { Place = GearPlace.ChestPlate }, Suit], ChosenSlot = 0 });
@@ -235,22 +254,28 @@ public class GuiTableTests
         }
 
         var open = GuiStates.BesideTheBag[0].State;
-        var full = open with { Ore = 325 };
+        var full = open with { Ore = 325, Beside = open.Beside! with { TakesAll = false, Stays = RestStays.TooHeavy } };
         yield return ("the box: ore that is too heavy", full);
-        yield return ("the box: ore that fits in part", full with { Ore = 315 });
+        yield return ("the box: ore that fits in part", open with { Ore = 315 });
         yield return ("the box: a thing in it chosen", open with { ChosenSlot = Spots.BoxFirst - 1 });
         yield return ("the box: a thing in it that is too heavy", full with { ChosenSlot = Spots.BoxFirst - 1 });
-        yield return ("the box: a thing in it, and no free slot in the bag", open with { Carried = Sixteen, Ore = 0, ChosenSlot = Spots.BoxFirst - 1 });
+        yield return ("the box: a thing in it, and no free slot in the bag", open with { Carried = Sixteen, Ore = 0, ChosenSlot = Spots.BoxFirst - 1, Beside = open.Beside! with { TakesAll = false, Stays = RestStays.NoSlot } });
+        yield return ("the box: a thing in it chosen, and two of your own go along", open with { ChosenSlot = Spots.BoxFirst - 1, Beside = open.Beside! with { Slots = [.. open.Beside.Slots.Select(s => s with { GoAlong = s.Recipe is null ? null : 0 })] } });
         yield return ("the box: the pile of packs in it chosen", open with { ChosenSlot = Spots.BoxFirst - 2 });
         yield return ("the box: ore in the bag chosen", open with { ChosenSlot = 2 });
         yield return ("the box: a pile of packs in the bag chosen", open with { Carried = [.. Enumerable.Repeat(Pack, 5)], Ore = 0, ChosenSlot = 0 });
-        yield return ("the box: no free slot in it for the tool", open with { Carried = [Tool], Ore = 0, ChosenSlot = 0, Beside = new(BesideKind.Silo, [.. Enumerable.Range(1, 15).Select(i => new BagSlotHere(Spots.BoxFirst - i, GearThings.CuttingTorch, 1, 0))]) });
+        yield return ("the box: no free slot in it for the tool", open with { Carried = [Tool], Ore = 0, ChosenSlot = 0, Beside = new(BesideKind.Silo, [.. Enumerable.Range(1, 15).Select(i => new BagSlotHere(Spots.BoxFirst - i, GearThings.CuttingTorch, 1, 0))]) { TakesAll = true } });
         yield return ("the box: a tool on its way to the hand", open with { Carried = [Tool], ChosenSlot = 0, Coming = new(ThingKind.Tool, 2) });
+        yield return ("the box: too heavy, and only two go along", full with { Beside = full.Beside! with { Stays = RestStays.TooHeavy | RestStays.Along } });
+        yield return ("the box: what was asked for is on its way", open with { Beside = open.Beside! with { TakesAll = false } });
         yield return ("the box: a thing in it held", open with { HeldSlot = Spots.BoxFirst });
+        yield return ("a part: how many of a pile in the bag", open with { Carried = [.. Enumerable.Repeat(Pack, 5)], Ore = 0, ChosenSlot = 0, Asks = new(0, 5, "3"), Beside = open.Beside! with { TakesAll = false } });
+        yield return ("a part: 0 is no number", open with { ChosenSlot = Spots.BoxFirst, Asks = new(Spots.BoxFirst, 25, "0"), Beside = open.Beside! with { TakesAll = false } });
+        yield return ("a part: two of a pile hang, out of the bag", open with { Carried = [.. Enumerable.Repeat(Pack, 5)], Ore = 0, ChosenSlot = 0, Hangs = (0, 2), Beside = open.Beside! with { TakesAll = false } });
         yield return ("a thing held, the silo shut", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, HeldSlot = 0 });
         yield return ("throw it away: a tool", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) });
         yield return ("throw it away: a pile of cell packs", new() { BagOpen = true, Carried = [.. Enumerable.Repeat(Pack, 5)], ChosenSlot = 0, ThrowsAway = new(0, CellThings.Pack, 5, 500) { AllWh = 2_500 } });
-        yield return ("throw it away: ore", new() { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 50, 0) });
+        yield return ("throw it away: ore", new() { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 75, 0) });
     }
 
     // As the match gives them: who does which step is told there, and in what is above it is not.
@@ -290,7 +315,7 @@ public class GuiTableTests
         yield return ("the lift, you hold and wait", new() { Silo = lift with { Pause = JobPause.SecondHand } });
         yield return ("the lift, your comrade holds and waits", new() { Silo = lift with { Party = new(0b111, 0b1000, true) } });
         yield return ("the lift, both of you", new() { Silo = lift with { Working = true, NeedsTwo = false, SecondsDone = 5, Party = new(0b111, 0b1000, true) } });
-        yield return ("the lift is done, half the ore each", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450, Ore = 0 }, Word = new(WordKind.OreTaken, 450) });
+        yield return ("the lift is done, and you have taken what there was", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450, Ore = 0 } });
         foreach (var goal in new[] { GoalIs.Deliver, GoalIs.TakeOrder, GoalIs.Sell })
         {
             yield return ($"the lift is done, the way home: {goal}", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450, Ore = 0 }, Ore = 450, Goal = new(goal, GuiSide.Behind, 1_480) });
@@ -313,7 +338,7 @@ public class GuiTableTests
         yield return ("a lock worn to half has no alarm left", new() { Silo = At(1, WorkWay.Fast) with { Numbers = new(50, 12) } });
     }
 
-    // What the lift left: 25 in the open silo, beside both tools and the 475 that fit.
+    // What the open silo still holds when both tools and 475 ore are in the bag: 25.
     private static IEnumerable<(string Name, GuiState State)> TheRest()
     {
         var full = new GuiState { Silo = At(4, WorkWay.Fast) with { Holds = 475, Ore = 25 }, Ore = 475, Carried = [Tool, Torch] };
@@ -324,7 +349,7 @@ public class GuiTableTests
         yield return ("some ore is left: room for it, E still down from the lift", room with { E = EHeld.Waits });
         yield return ("some ore is left: room for a part of it", full with { Ore = 465 });
         yield return ("some ore is left: too heavy", full);
-        yield return ("some ore is left: no slot", full with { Ore = 450, Carried = Sixteen[..7] });
+        yield return ("some ore is left: no slot", full with { Ore = 500, Carried = Sixteen[..14] });
         yield return ("some ore is left: no room, and nothing to put down", full with { Ore = 750, Carried = [] });
         yield return ("some ore is left: too far away for it", room with { Thing = null, Silo = full.Silo! with { Pause = JobPause.OutOfReach } });
         yield return ("some ore is left: no room, the way home", full with { Goal = home });
@@ -339,9 +364,6 @@ public class GuiTableTests
         yield return ("some is left: a thing, the way home", full with { Silo = full.Silo! with { Ore = 0, Inside = 1 }, Goal = home });
         yield return ("some is left: a thing, the lock broken", full with { Silo = mend with { Ore = 0, Inside = 1 } });
         yield return ("some is left: a thing, the lock mended", full with { Silo = Mend(3, WorkWay.Safe) with { Lock = LockRepair.Mended(0), Inside = 1 } });
-        yield return ("the word at the lift: too heavy for the rest", full with { Silo = null, Word = new(WordKind.OreTaken, 475) { Left = 25 } });
-        yield return ("the word at the lift: no slot for the rest", full with { Silo = null, Ore = 450, Carried = Sixteen[..7], Word = new(WordKind.OreTaken, 450) { Left = 50 } });
-        yield return ("the word at the lift: room for the rest", new() { Ore = 500, Word = new(WordKind.OreTaken, 500) { Left = 25 } });
     }
 
     private static IEnumerable<(string Name, GuiState State)> TheRepair()
@@ -410,6 +432,16 @@ public class GuiTableTests
         {
             yield return ($"fallen: {scene.Name}", scene.State);
         }
+
+        // The words of the room are said only where the slots stop the ore.
+        foreach (var scene in GuiStates.WhereOneFell.Where(s => s.State.Word?.Emptied is { What: (byte)EmptiedWhat.Took } took && ((EmptiedStays)took.Stays).HasFlag(EmptiedStays.Room)))
+        {
+            yield return ($"fallen: {scene.Name}, every slot taken", scene.State with { Carried = Sixteen });
+        }
+
+        var noRoom = new GuiState { Carried = Sixteen, Word = new(WordKind.Emptied) { Emptied = new((byte)EmptiedWhat.NoRoom, OreLeft: 250, Stays: (byte)EmptiedStays.Room) } };
+        yield return ("there is no room for the ore, every slot taken", noRoom);
+        yield return ("your comrade's backpack, every slot taken", noRoom with { Word = null, Backpack = new(Backpacks.IdOf(2, 1), 450, 2) { Place = 2, Stays = RestStays.NoSlot } });
 
         foreach (var scene in GuiStates.OfLeaving)
         {

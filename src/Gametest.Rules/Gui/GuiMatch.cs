@@ -44,7 +44,7 @@ public static partial class GuiMatch
         if (lies)
         {
             // The server tells of the fall, of the logout and of the box that it shuts in messages of their own.
-            state = state with { Leaving = null, Beside = null, HeldSlot = null, ThrowsAway = null };
+            state = state with { Leaving = null, Beside = null, HeldSlot = null, ThrowsAway = null, Asks = null, Hangs = null };
         }
 
         if (state.Distress is not null || state.Trial is not null)
@@ -81,13 +81,18 @@ public static partial class GuiMatch
         var isEmpty = slots.Count == 0 && BoxOf(sees).Count == 0;
         ThingCarried[] things = [.. InBag(sees)];
         var inBag = BagSlotHere.Of(slots, things, sees.LampThingId);
+        var beside = BesideOf(sees);
+        var (asks, hangs) = beside is null ? default : (IsThere(sees.Asks?.Spot) ? sees.Asks : null, IsThere(sees.Hangs?.Spot) ? sees.Hangs : null);
         return new GuiState
         {
             InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
             Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh))],
             Slots = inBag,
-            ChosenSlot = sees.BagOpen && !isEmpty ? Choose(sees, null) : null,
-            Beside = BesideOf(sees),
+            ChosenSlot = asks?.Spot ?? hangs?.Spot ?? (sees.BagOpen && !isEmpty ? Choose(sees, null) : null),
+            Beside = beside,
+            Asks = asks,
+            Hangs = hangs,
+            ComesOver = sees.ComesOver,
             HeldSlot = sees.BagOpen && sees.HeldSpot is { } held && LiesAt(sees, held) is not null ? held : null,
             ThrowsAway = sees.BagOpen && sees.AskedSpot is { } asked && GoesAway(sees, asked) is { } goes ? BagSlotHere.Of([goes], things)[0] : null,
             Coming = ComingOf(sees),
@@ -102,7 +107,7 @@ public static partial class GuiMatch
             Marked = sees.Marked,
             MarkedIsInReach = IsInReach(sees, sees.Marked),
             Conditions = Conditions.Of(sees.Night, sees.Weather),
-            Word = sees.Word,
+            Word = WordOf(sees),
             KeysElsewhere = sees.KeysElsewhere,
             IsHeard = sees.IsHeard,
             E = sees.E,
@@ -115,6 +120,8 @@ public static partial class GuiMatch
             PaceChanged = sees.NowMs - sees.Pace?.ChangedAtMs < ChangedForMs,
             OtherKeys = OtherKeys,
         };
+
+        bool IsThere(int? spot) => spot is { } at && LiesAt(sees, at) is not null;
     }
 
     /// <summary>The marked thing within reach of a hand, else the nearest, or null; a backpack that somebody left is no thing to pick up (<see cref="BackpackOf"/>).</summary>
@@ -461,7 +468,7 @@ public static partial class GuiMatch
             : new(cells.Any(c => c.ChargeWh >= 1) ? LampIs.Lighting : LampIs.Empty);
     }
 
-    private static IReadOnlyList<BagSlot> SlotsOf(ClientSees sees) => sees.Slots.Count > 0 ? sees.Slots : new BagSlots().Look([.. InBag(sees)], sees.Ore);
+    internal static IReadOnlyList<BagSlot> SlotsOf(ClientSees sees) => sees.Slots.Count > 0 ? sees.Slots : new BagSlots().Look([.. InBag(sees)], sees.Ore);
 
     // Every filled square, the bag's first and then those beside it.
     private static List<int> FilledOf(ClientSees sees) => [.. SlotsOf(sees).Concat(BoxOf(sees)).Select(s => s.Index)];

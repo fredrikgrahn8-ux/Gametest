@@ -181,6 +181,32 @@ public class BagSquaresTests
         Assert.False(BagPlaces.HaveMoved(said, places));
     }
 
+    // Take all ends where the box's squares do, in its heading and on no square. It comes and goes under a pointer without anything moving, and
+    // behind a question it is not reached.
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(1152, 648)]
+    [InlineData(960, 1080)]
+    public void TakeAllIsInTheBoxsHeading(int wide, int high)
+    {
+        var room = RoomIn(wide, high, 0);
+        var button = room.Heading - MathF.Round(19 * room.Heading / 71);
+        var places = OpenIn(room, withSilo: true, throws: true);
+        var with = places.WithTakeAll(3 * button, button);
+        var line = with.TakeAll!;
+        Assert.Equal((places.Box!.Left + places.Box.Width, places.BoxHead), (line.Left + line.Width, line.Top));
+        Assert.True(line.Top + line.High <= places.Box.Top);
+        var (x, y) = Middle(with, Spots.TakeAll);
+        Assert.Equal((Spots.TakeAll, null), (with.SpotAt(x, y), places.SpotAt(x, y)));
+        Assert.True(with.Covers(x, y));
+        Assert.False(BagPlaces.HaveMoved(places, with));
+        Assert.False(BagPlaces.HaveMoved(with, places));
+
+        Assert.Null(with.Asking(room, room.Width / 2, 3.5f * button, room.Gap / 2, new(2 * button, 1.8f * button, button), room.Gap).SpotAt(x, y));
+        Assert.Throws<ArgumentOutOfRangeException>(() => places.Of(Spots.TakeAll));
+        Assert.Null(OpenIn(room, withSilo: false, throws: true).WithTakeAll(3 * button, button).TakeAll);
+    }
+
     // The question stands in the middle of the squares and on no heading; its two buttons are in it, apart, and not where a thing is let go to be thrown away.
     // While it stands nothing else is pointed at, and a pointer that stood still is on neither button.
     [Theory]
@@ -223,6 +249,66 @@ public class BagSquaresTests
         Assert.True(BagPlaces.HaveMoved(before, places));
         Assert.True(BagPlaces.HaveMoved(places, before));
         Assert.False(BagPlaces.HaveMoved(places, places with { }));
+    }
+
+    // The window that asks how many lies inside what the bag covers and over the squares, and its places are in it and apart. While it stands they alone are pointed
+    // at, but for the number, which is only read; and the slider's own two ends are its least and its most.
+    [Theory]
+    [InlineData(1920, 1080, true)]
+    [InlineData(1280, 800, true)]
+    [InlineData(1280, 720, true)]
+    [InlineData(1152, 648, true)]
+    [InlineData(960, 1080, true)]
+    [InlineData(1152, 648, false)]
+    public void TheWindowThatAsksHowManyLiesOverTheSquares(int wide, int high, bool withSilo)
+    {
+        var room = RoomIn(wide, high, 0);
+        var before = OpenIn(room, withSilo, throws: false);
+        var button = room.Heading - MathF.Round(19 * room.Heading / 71);
+        var edge = MathF.Round(room.Gap / 2);
+        var (boxWide, boxHigh) = (MathF.Round(room.Width / 2), MathF.Round((4.1f * button) + edge));
+        var places = before.Splitting(room, boxWide, boxHigh, edge, new(1.4f * button, 2 * button, button), 2 * button, room.Gap);
+        var (box, slider, number, ok, cancel) = places.Splits!;
+
+        Assert.Equal((boxWide, boxHigh), (box.Width, box.High));
+        Assert.InRange(box.Left + (box.Width / 2) - ((room.Left + places.Right - room.Line) / 2), -1, 1);
+        Assert.InRange(box.Top, places.Bag.Top, places.UnderEnds - box.High);
+        foreach (var (x, y) in new[] { (box.Left, box.Top), (box.Left + box.Width - 1, box.Top), (box.Left, box.Top + box.High - 1), (box.Left + box.Width - 1, box.Top + box.High - 1) })
+        {
+            Assert.True(before.Covers(x, y), $"({x}, {y}) is beside the bag");
+        }
+
+        BagLine[] four = [slider, number, ok, cancel];
+        Assert.All(four, p => Assert.True(p.Left >= box.Left + edge && p.Left + p.Width <= box.Left + box.Width - edge && p.Top >= box.Top + edge && p.Top + p.High <= box.Top + box.High - edge, $"{p} is not in {box}"));
+        for (var i = 0; i < four.Length; i++)
+        {
+            for (var j = i + 1; j < four.Length; j++)
+            {
+                var (a, b) = (four[i], four[j]);
+                Assert.True(a.Left + a.Width < b.Left || b.Left + b.Width < a.Left || a.Top + a.High < b.Top || b.Top + b.High < a.Top, $"{a} touches {b}");
+            }
+        }
+
+        Assert.Equal((Spots.Slider, Spots.Ok, Spots.Cancel, null), (places.SpotAt(slider.Left, slider.Top), places.SpotAt(ok.Left, ok.Top), places.SpotAt(cancel.Left, cancel.Top), places.SpotAt(number.Left, number.Top)));
+        foreach (var spot in Enumerable.Range(0, 16).Concat(withSilo ? [Spots.BoxFirst, Spots.BoxFirst - 9] : []))
+        {
+            Assert.True(places.SpotAt(Middle(before, spot).X, Middle(before, spot).Y) is null or Spots.Slider or Spots.Ok or Spots.Cancel);
+        }
+
+        foreach (var (spot, line) in new[] { (Spots.Slider, slider), (Spots.Ok, ok), (Spots.Cancel, cancel) })
+        {
+            Assert.Equal((line.Left, line.Top, line.Left + line.Width, line.Top + line.High), places.Of(spot));
+            Assert.Null(Spots.AnswerOf(spot));
+            Assert.True(Spots.IsButton(spot));
+            Assert.Throws<ArgumentOutOfRangeException>(() => { before.Of(spot); });
+        }
+
+        Assert.Equal((0f, 0f, 1f, 1f), (places.Splits!.ShareAt(slider.Left), places.Splits.ShareAt(-5_000), places.Splits.ShareAt(slider.Left + slider.Width - 1), places.Splits.ShareAt(5_000)));
+        Assert.InRange(places.Splits.ShareAt(slider.Left + (slider.Width / 2)), 0.49f, 0.51f);
+        Assert.True(places.Covers(box.Left, box.Top));
+        Assert.True(BagPlaces.HaveMoved(before, places) && BagPlaces.HaveMoved(places, before));
+        Assert.False(BagPlaces.HaveMoved(places, places with { WordsEnd = 5 }));
+        Assert.Equal((-304, -305, -306), (Spots.Ok, Spots.Cancel, Spots.Slider));
     }
 
     private static BagPlaces OpenIn(BagRoom room, bool withSilo, bool throws) => withSilo ? BagPlaces.WithBox(room, 3, 2, throws) : BagPlaces.Alone(room, 3, throws);

@@ -20,6 +20,9 @@ public class GuiDistressTests
     private static readonly int TheirPack = Backpacks.IdOf(2, 1);
     private static readonly LockerThing[] Mine = [.. Locker.StockOf(Me).Select(t => new LockerThing(t.Id, t.Recipe))];
 
+    // Sixteen crates of 96 g: every square of a bag is taken.
+    private static readonly Carried[] Sixteen = [.. Enumerable.Repeat(new Carried(new CrateRecipe(100, 100, 100, 6, 300, 1), GearPlace.None), 16)];
+
     private static DistressFacts After(params IMessage[] messages)
     {
         var facts = new DistressFacts();
@@ -450,7 +453,7 @@ public class GuiDistressTests
             foreach (var (word, heard) in new[]
             {
                 (new Word(WordKind.Refused, 1), true), (new(WordKind.BagAtWork), true), (new(WordKind.NotByItself, 1), true), (Deal(ToldWhat.NoOre), true),
-                (Deal(ToldWhat.DeliveredForYou), false), (Deal(ToldWhat.OrderIsBack), false), (new(WordKind.OreTaken, 5), false), (new(WordKind.Hit, 5), true),
+                (Deal(ToldWhat.DeliveredForYou), false), (Deal(ToldWhat.OrderIsBack), false), (new(WordKind.Hit, 5), true),
             })
             {
                 var game = new GameSays();
@@ -536,25 +539,103 @@ public class GuiDistressTests
     [Theory]
     [InlineData(EmptiedWhat.Took, 450, 2, 0, 0, EmptiedStays.None, "You took 450 ore and 2 things / nothing is left")]
     [InlineData(EmptiedWhat.Took, 0, 1, 0, 0, EmptiedStays.None, "You took 1 thing / nothing is left")]
-    [InlineData(EmptiedWhat.Took, 250, 0, 200, 2, EmptiedStays.Room, "You took 250 ore / 200 ore, 2 things left / You have no room for the rest.")]
+    [InlineData(EmptiedWhat.Took, 250, 0, 200, 2, EmptiedStays.Room, "You took 250 ore / 200 ore, 2 things left / The rest is too heavy.")]
     [InlineData(EmptiedWhat.Took, 450, 0, 0, 2, EmptiedStays.Along, "You took 450 ore / 2 things left / Only two things go with you.")]
-    [InlineData(EmptiedWhat.Took, 250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / 200 ore, 1 thing left / You have no room, and only two things go with you.")]
+    [InlineData(EmptiedWhat.Took, 250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / 200 ore, 1 thing left / It is too heavy, and only two things go with you.")]
     [InlineData(EmptiedWhat.Took, 25, 0, 0, 1, EmptiedStays.None, "You took 25 ore / 1 thing left")]
     [InlineData(EmptiedWhat.EnoughAlong, 0, 0, 0, 1, EmptiedStays.Along, "Only two things go with you / 1 thing stays here")]
     [InlineData(EmptiedWhat.EnoughAlong, 0, 0, 0, 2, EmptiedStays.Along, "Only two things go with you / 2 things stay here")]
-    [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 0, EmptiedStays.Room, "You have no room for it / 250 ore stays here")]
-    [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 2, EmptiedStays.Room | EmptiedStays.Along, "You have no room for it / 250 ore, 2 things stay here / And only two things go with you.")]
+    [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 0, EmptiedStays.Room, "Too heavy for the backpack / 250 ore stays here")]
+    [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 2, EmptiedStays.Room | EmptiedStays.Along, "Too heavy for the backpack / 250 ore, 2 things stay here / And only two things go with you.")]
     [InlineData(EmptiedWhat.OneAtATime, 0, 0, 0, 0, EmptiedStays.None, "Wait a moment / then press again")]
     [InlineData(EmptiedWhat.SomebodyWasFirst, 0, 0, 0, 0, EmptiedStays.None, "Somebody else was at it first")]
     [InlineData(EmptiedWhat.NotHere, 0, 0, 0, 0, EmptiedStays.None, "Nothing within reach")]
-    public void WhatCameOfAPressIsSaid(EmptiedWhat what, int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
+    public void WhatCameOfAPressIsSaid(EmptiedWhat what, int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says) =>
+        IsSaid([], what, ore, things, oreLeft, thingsLeft, stays, says);
+
+    // With a thing in every square it is the squares that stop the ore, and then the words are of the room.
+    [Theory]
+    [InlineData(EmptiedWhat.Took, 250, 0, 200, 2, EmptiedStays.Room, "You took 250 ore / 200 ore, 2 things left / You have no room for the rest.")]
+    [InlineData(EmptiedWhat.Took, 250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / 200 ore, 1 thing left / You have no room, and only two things go with you.")]
+    [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 0, EmptiedStays.Room, "You have no room for it / 250 ore stays here")]
+    [InlineData(EmptiedWhat.NoRoom, 0, 0, 250, 2, EmptiedStays.Room | EmptiedStays.Along, "You have no room for it / 250 ore, 2 things stay here / And only two things go with you.")]
+    public void WithEverySquareTakenItIsTheRoomThatIsWanting(EmptiedWhat what, int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says) =>
+        IsSaid(Sixteen, what, ore, things, oreLeft, thingsLeft, stays, says);
+
+    private static void IsSaid(Carried[] carried, EmptiedWhat what, int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
     {
         var (game, facts) = (new GameSays(), After(Up));
         game.Take(new Emptied((byte)what, ore, things, oreLeft, thingsLeft, (byte)stays), facts, 100);
-        var word = Word(GuiNow.Of(new() { Word = game.Now(8_000) }, Learned.Nothing, false));
+        var word = Word(GuiNow.Of(new() { Carried = carried, Word = game.Now(8_000) }, Learned.Nothing, false));
         Assert.Equal(says, Said(word) + (word.Why is { } why ? " / " + why : string.Empty));
         Assert.Null(game.Now(8_100));
         Assert.NotNull(facts.Taken);
+    }
+
+    // What is said when a part stays, by what stops it.
+    [Theory]
+    [InlineData(BackpackFit.TooHeavy, "The rest is too heavy.")]
+    [InlineData(BackpackFit.NoSlot, "You have no room for the rest.")]
+    [InlineData(BackpackFit.Fits, "The rest is too heavy.")]
+    public void TheRestStaysForItsWeightOrForWantOfASlot(BackpackFit noMore, string why)
+    {
+        var word = new Word(WordKind.Emptied) { Emptied = new((byte)EmptiedWhat.Took, 750, OreLeft: 250, Stays: (byte)EmptiedStays.Room) };
+        var said = GuiWords.Said(word, noMore)!.Value;
+        Assert.Equal(("You took 750 ore", "250 ore left", why), (said.Title, Assert.Single(said.Facts), said.Why));
+    }
+
+    // On the screen itself, with nothing but ore in the bag; and within its eight seconds when a square has been put back.
+    [Theory]
+    [InlineData(750)]
+    [InlineData(500)]
+    public void TheScreenSaysThatTheRestIsTooHeavyAlsoWhenSomeIsPutBack(int ore)
+    {
+        var state = new GuiState
+        {
+            Ore = ore,
+            Word = new(WordKind.Emptied) { Emptied = new((byte)EmptiedWhat.Took, 750, OreLeft: 250, Stays: (byte)EmptiedStays.Room) },
+        };
+        Assert.Equal("The rest is too heavy.", Word(GuiNow.Of(state, Learned.Nothing, false)).Why);
+        Assert.Equal("You took 750 ore / the rest is too heavy", Said(Word(GuiNow.Of(state, GuiNow.LearnedOf(state), false))));
+    }
+
+    // What stopped it when it was said is what is said for its eight seconds, whatever is put back, put in or taken out meanwhile. When it is said the bag
+    // with the ore has not come yet, and there is no reason to be seen in it.
+    [Fact]
+    public void TheReasonIsTheOneThatItWasSaidWith()
+    {
+        var small = new CrateRecipe(100, 100, 100, 6, 300, 1);
+        ThingCarried[] Things(int count) => [.. Enumerable.Range(40, count).Select(id => new ThingCarried(id, small, GearPlace.None))];
+        foreach (var (things, ore, after, why, known) in new[]
+        {
+            (0, 750, 16, "The rest is too heavy.", "the rest is too heavy"),
+            (14, 500, 13, "You have no room for the rest.", "no room for the rest"),
+        })
+        {
+            var sees = Sees(null, Stands) with { Distress = After(Up), Carried = Things(things) };
+            var game = new GameSays();
+            game.Take(new Emptied((byte)EmptiedWhat.Took, ore, OreLeft: 250, Stays: (byte)EmptiedStays.Room), sees.Distress!, 100);
+            sees = sees with { Word = game.Now(100) };
+            Looks(sees);
+            sees = sees with { Ore = ore };
+            Looks(sees);
+            Assert.Equal(why, Word(Shown(sees)).Why);
+
+            sees = sees with { Carried = Things(after), Ore = 100 };
+            Looks(sees);
+            Assert.Equal(why, Word(Shown(sees)).Why);
+            var state = GuiMatch.StateOf(sees);
+            Assert.Contains(known, Word(GuiNow.Of(state, GuiNow.LearnedOf(state), false)).Facts);
+
+            // The next one has its own.
+            game.Take(new Emptied((byte)EmptiedWhat.NoRoom, OreLeft: 250, Stays: (byte)EmptiedStays.Room), sees.Distress!, 200);
+            sees = sees with { Word = game.Now(200), Carried = Things(things == 0 ? 16 : 0), Ore = things == 0 ? 0 : 750 };
+            Looks(sees);
+            Assert.Equal(things == 0 ? "You have no room for it" : "Too heavy for the backpack", Word(Shown(sees)).Title);
+        }
+
+        // Once a picture, as the match does.
+        static void Looks(ClientSees sees) => sees.Distress!.LookAtBag(GuiMatch.WhyNoMoreOre(sees.Carried, sees.ComesOver, sees.Ore));
     }
 
     private static ClientSees AtTheBackpack(int id, int owner, int ore, params LockerThing[] things)
@@ -659,7 +740,15 @@ public class GuiDistressTests
         Assert.Equal(("", "Your backpack / 1 thing / only two things go with you", GuiDo.None), (card.Key, Said(card), card.Does));
         Assert.Equal("What you leave lies here until someone takes it.", card.Why);
         card = Card(Shown(AtTheBackpack(TheirPack, 2, 450) with { Ore = Backpack.RoomForOre([], 0), HasSilo = false }));
-        Assert.Equal("Player 2's backpack / 450 ore / you have no room", Said(card));
+        Assert.Equal("Player 2's backpack / 450 ore / too heavy", Said(card));
+
+        // With a thing in every square it is the squares, and with two along besides it is still the room that the ore wants.
+        var small = new CrateRecipe(100, 100, 100, 6, 300, 1);
+        ThingCarried[] all = [.. Enumerable.Range(40, Backpack.Slots).Select(id => new ThingCarried(id, small, GearPlace.None))];
+        card = Card(Shown(AtTheBackpack(TheirPack, 2, 450) with { Carried = all, HasSilo = false }));
+        Assert.Equal("Player 2's backpack / 450 ore / no free slot", Said(card));
+        card = Card(Shown(AtTheBackpack(MyPack, Me, 450, Mine[2]) with { Carried = two, Ore = Backpack.RoomForOre([.. two.Select(t => Packed.Of(t.Recipe))], 0), HasSilo = false }));
+        Assert.Equal("Your backpack / 450 ore, 1 thing / too heavy", Said(card));
 
         // Of another's locker things more than two can go along: only one's own are counted.
         Assert.Equal(GuiDo.Empty, Card(Shown(AtTheBackpack(TheirPack, 2, 0, new LockerThing(Locker.StockOf(2)[2].Id, Mine[2].Recipe)) with { Carried = two })).Does);
@@ -689,13 +778,22 @@ public class GuiDistressTests
 
     // Why something stays goes on being told: beside the silo the card has the next step instead.
     [Theory]
-    [InlineData(103, 2, 397, 0, EmptiedStays.Room, "You took 103 ore and 2 things / no room for the rest")]
+    [InlineData(103, 2, 397, 0, EmptiedStays.Room, "You took 103 ore and 2 things / the rest is too heavy")]
     [InlineData(450, 1, 0, 1, EmptiedStays.Along, "You took 450 ore and 1 thing / only two go along")]
     [InlineData(25, 0, 0, 1, EmptiedStays.None, "You took 25 ore / 1 thing left")]
+    [InlineData(250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / the rest is too heavy")]
+    public void WhyTheRestStaysIsSaidToOneWhoKnows(int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says) =>
+        IsSaidToOneWhoKnows([], ore, things, oreLeft, thingsLeft, stays, says);
+
+    [Theory]
+    [InlineData(103, 2, 397, 0, EmptiedStays.Room, "You took 103 ore and 2 things / no room for the rest")]
     [InlineData(250, 1, 200, 1, EmptiedStays.Room | EmptiedStays.Along, "You took 250 ore and 1 thing / no room for the rest")]
-    public void WhyTheRestStaysIsSaidToOneWhoKnows(int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
+    public void WithEverySquareTakenOneWhoKnowsHearsOfTheRoom(int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says) =>
+        IsSaidToOneWhoKnows(Sixteen, ore, things, oreLeft, thingsLeft, stays, says);
+
+    private static void IsSaidToOneWhoKnows(Carried[] carried, int ore, int things, int oreLeft, int thingsLeft, EmptiedStays stays, string says)
     {
-        var state = new GuiState { Word = new(WordKind.Emptied) { Emptied = new((byte)EmptiedWhat.Took, ore, things, oreLeft, thingsLeft, (byte)stays) } };
+        var state = new GuiState { Carried = carried, Word = new(WordKind.Emptied) { Emptied = new((byte)EmptiedWhat.Took, ore, things, oreLeft, thingsLeft, (byte)stays) } };
         Assert.Equal(says, Said(Word(GuiNow.Of(state, GuiNow.LearnedOf(state), false))));
     }
 
