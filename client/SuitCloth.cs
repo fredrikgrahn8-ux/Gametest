@@ -11,6 +11,10 @@ namespace Gametest.Client;
 /// </summary>
 public partial class SuitCloth : SkeletonModifier3D
 {
+    /// <summary>The bones that a stiff collar and the gaiter in it bend by. They are not moved here but where the head is put to the sight (<see cref="WeaponHands"/>).</summary>
+    internal const string Collar = "collar";
+    internal const string Gaiter = "gaiter";
+
     private const float LongestStep = 1f / 30;
 
     // How much of the hips' lean it does not follow, on who stands.
@@ -47,8 +51,8 @@ public partial class SuitCloth : SkeletonModifier3D
     /// <summary>The wind in the world, in metres a second.</summary>
     public Vector3 Wind { get; set; }
 
-    /// <summary>Whether a bone is of what hangs loose, as the tools name it; a suit has no other bones of its own.</summary>
-    internal static bool IsLoose(string bone) => bone.StartsWith("skirt_", StringComparison.Ordinal) || bone == "bag";
+    /// <summary>Whether a bone is the suit's own, as the tools name them: of what hangs loose, or round its neck.</summary>
+    internal static bool IsOwn(string bone) => bone.StartsWith("skirt_", StringComparison.Ordinal) || bone is "bag" or Collar or Gaiter;
 
     /// <summary>
     /// Takes up what hangs loose of the suit whose coat it is, and of the one whose bag it is, by their words, which their bones' names begin with; null where there is none. To be called when a suit has been changed, and it forgets the

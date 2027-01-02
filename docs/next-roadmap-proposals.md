@@ -82,7 +82,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | In a world without the fight, after a click that the server refuses, the old mark stays on the screen for up to a second, and 1 then fires at it without a sound | the mouse, #177 |
 | Seeing and hearing the burst: where cover ends, one's own line stops at the thing while the other one still sparks; a shot at a mark that is not yet answered has a flash and no line; the puff of a spent suit sits over the head; two unseen shooters in one picture are one bang; a first look up to a second late gives a burst with no flash; a hurt body that comes into sight can be heard to lose its suit | combat part 4b (#175) |
 | Words and signs in the fight that come late or are hidden: while one aims, the aim's words hide the sparks of a graze from the right; in a great crowd a far shot at oneself can lose its light to a near one; in a world with the call for help, "You are down" comes late | combat part 4b (#175) |
-| Turning the camera past a certain angle during one's own burst makes the flash jump between its two forms | combat part 5a, not merged yet |
+| Before the server has named whom one fires at, turning the camera past a certain angle during one's own burst still makes the flash jump between its two forms; once named it keeps one form to the burst's end | combat part 5a, not merged yet |
 | Once the long burst has done something, all nine of its lines go all the way, also through what the one aimed at has since stepped behind | combat part 5b, not merged yet; combat part 10 is about cover |
 | The warning of the long burst: the tone does not say at whom it is aimed; an alarm lowers it; an aim that is let go of for being late says "No clear shot"; and while a hand-over between two servers is held, the one aimed at may not be warned before the burst | combat part 5b, not merged yet |
 | Fog should break a lock, and the helmet's "notices you" line ignores night and weather | #72 (batch 16); still left (`docs/steps.md`, F2) |
@@ -97,6 +97,7 @@ Listed so that they are not lost. Each is a question for the owner when the next
 | Closing the second window makes the first say "Something went wrong" | found while building |
 | In a test world without the call for help, one who is down for good does not wake in town. Should they? | found while building |
 | Small flaws in the combat suits' drawing: an arm goes straight for a moment as the weapon comes up, a stock can sit a few millimetres too deep, a wedge behind one ear; a third and fourth player's weapon goes into the suit | #168 |
+| Whoever stops from a jog to the right while aiming, in a combat suit, has the stock in the chest plate for a moment: seen with the medium man and the standard weapon, 8.7 mm at the plate's edge where 5 is allowed. It was 7.3 mm before the barrel was made to keep to the mark. No check asks it | combat part 5a |
 | After a server has stood still for a moment, a shot counts as fired earlier than it was | #174 (combat part 4) |
 | After a server falls in a fight, a few shots some seconds old are shown as new. To mend before combat part 7 | #175 (combat part 4) |
 | One who wakes after calling for help might be held in place; reasoned out, never seen | combat part 3 (#172) |

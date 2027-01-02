@@ -154,7 +154,9 @@ internal sealed class WornSuit : IPersonDress
             }
         }
 
-        Cloth.TakeUp(skeleton, Slots.GetValueOrDefault(GearSlot.ChestPlate)?.Word, Slots.GetValueOrDefault(GearSlot.Backpack)?.Word);
+        var coat = Slots.GetValueOrDefault(GearSlot.ChestPlate)?.Word;
+        body.Throat = (skeleton.FindBone($"{coat}_{SuitCloth.Collar}"), skeleton.FindBone($"{coat}_{SuitCloth.Gaiter}"));
+        Cloth.TakeUp(skeleton, coat, Slots.GetValueOrDefault(GearSlot.Backpack)?.Word);
         lamp?.Free();
         lamp = Slots.TryGetValue(GearSlot.Harness, out var harness) ? Lamp(harness.MeasuresFor(body.Who.Size).Lamp) : null;
         Light();
@@ -167,6 +169,7 @@ internal sealed class WornSuit : IPersonDress
         parts.ForEach(part => part.Free());
         parts.Clear();
         Slots.Clear();
+        body.Throat = (-1, -1);
         lamp?.Free();
         lamp = null;
         Cover();

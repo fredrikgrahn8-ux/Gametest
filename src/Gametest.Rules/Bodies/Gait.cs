@@ -5,7 +5,8 @@ namespace Gametest.Rules.Bodies;
 /// <param name="Strolls">Whether its slow steps are the calm walk's (<see cref="Gait.AsSaid"/>).</param>
 /// <param name="Way">Which way it goes, in degrees to the right of where it faces (<see cref="LegsTurn"/>).</param>
 /// <param name="IsShouldered">Whether the weapon's butt is in the shoulder.</param>
-public readonly record struct Going(double Speed, bool Strolls, double Way = 0, bool IsShouldered = false);
+/// <param name="Aims">Whether the weapon is at the eye: the chest then follows the legs least (<see cref="ChestShare"/>).</param>
+public readonly record struct Going(double Speed, bool Strolls, double Way = 0, bool IsShouldered = false, bool Aims = false);
 
 /// <summary>Which clip plays and how fast.</summary>
 /// <param name="Clip">The one clip that plays.</param>

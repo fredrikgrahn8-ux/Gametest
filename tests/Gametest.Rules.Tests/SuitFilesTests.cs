@@ -123,12 +123,12 @@ public class SuitFilesTests
     [InlineData("man", "medium")]
     [InlineData("woman", "heavy")]
     [InlineData("man", "heavy")]
-    public void ItsOwnBonesAreOfWhatHangsLoose(string who, string suit)
+    public void ItsOwnBonesAreThoseThatTheClientMoves(string who, string suit)
     {
         // Others would hang on nothing: the client takes up these alone.
         var own = Bones($"client/suits/{who}_{suit}.glb").Except(Bones($"client/people/{who}.glb"));
 
-        Assert.All(own, bone => Assert.True(bone == "bag" || bone.StartsWith("skirt_", StringComparison.Ordinal), $"the client does not know the bone '{bone}'"));
+        Assert.All(own, bone => Assert.True(bone is "bag" or "collar" or "gaiter" || bone.StartsWith("skirt_", StringComparison.Ordinal), $"the client does not know the bone '{bone}'"));
     }
 
     [Theory]
@@ -182,6 +182,47 @@ public class SuitFilesTests
     }
 
     private static bool IsClosed(string who, string suit) => SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_{suit}.json"))).Sealed;
+
+    [Theory]
+    [InlineData("woman", "ChestPlate")]
+    [InlineData("woman", "ChestPlate1")]
+    [InlineData("woman", "ChestPlate2")]
+    [InlineData("man", "ChestPlate")]
+    [InlineData("man", "ChestPlate1")]
+    [InlineData("man", "ChestPlate2")]
+    public void TheHuntersCollarHangsOnItsBoneAsTheRuleHasIt(string who, string part)
+    {
+        var path = $"client/suits/{who}_hunter.glb";
+        var bones = Bones(path).ToArray();
+        var (joints, holds) = (Numbers(path, part, "JOINTS_0", (b, i) => (int)b[i]), Numbers(path, part, "WEIGHTS_0", (b, i) => BitConverter.ToSingle(b, i * 4)));
+
+        float Most(string bone) => joints.Zip(holds).Where(h => bones[h.First] == bone).Select(h => h.Second).DefaultIfEmpty(0).Max();
+
+        // The rule sends the collar's bone so much farther than the edge is to go: with other weights the edge would go too far, or not far enough.
+        Assert.Equal(CollarBend.OnBone, Most("collar"), 0.005f);
+        // The gaiter goes as its bone does, all of his and nearly all of hers. Without the bone it would stay behind, and nothing would say so.
+        Assert.InRange(Most("gaiter"), 0.7f, 1.001f);
+    }
+
+    [Theory]
+    [InlineData("woman", "coat", false)]
+    [InlineData("man", "coat", false)]
+    [InlineData("woman", "hunter", true)]
+    [InlineData("man", "hunter", true)]
+    [InlineData("woman", "light", false)]
+    [InlineData("man", "light", false)]
+    [InlineData("woman", "medium", false)]
+    [InlineData("man", "medium", false)]
+    [InlineData("woman", "heavy", false)]
+    [InlineData("man", "heavy", false)]
+    public void ASuitSaysWhetherItsCollarHangsOnABone(string who, string suit, bool hangs)
+    {
+        // The client turns these two with the head where a suit has them; a suit without them turns no collar.
+        var bones = Bones($"client/suits/{who}_{suit}.glb").ToArray();
+
+        Assert.Equal(hangs, bones.Contains("collar"));
+        Assert.Equal(hangs, bones.Contains("gaiter"));
+    }
 
     /// <summary>The numbers of one kind that a mesh has, four for each corner, laid close as the tools do.</summary>
     private static T[] Numbers<T>(string path, string name, string kind, Func<byte[], int, T> read)

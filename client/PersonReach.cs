@@ -43,8 +43,8 @@ public partial class PersonReach : SkeletonModifier3D
     private readonly float[] strength = new float[2];
     private Transform3D toolAt;
 
-    /// <summary>How far the back is bent forward from upright, how far the chest is turned to the left, and how much of the clip's own back is left out; degrees, and 0 to 1.</summary>
-    internal (float Lean, float Left, float Own) Back { get; set; }
+    /// <summary>How far the back is bent forward from upright and how far to the right, how far the chest is turned to the left, and how much of the clip's own back is left out; degrees, and 0 to 1.</summary>
+    internal (float Lean, float Right, float Left, float Own) Back { get; set; }
 
     /// <summary>How far the shoulders are drawn up, in degrees.</summary>
     internal float Shrug { get; set; }
@@ -65,7 +65,10 @@ public partial class PersonReach : SkeletonModifier3D
     internal (PalmAt At, float Weight, float Bent)[] Palms { get; } = new (PalmAt, float, float)[2];
 
     /// <summary>Where the head and the hands were last drawn, in the world: the skeleton itself has its animated pose back by then.</summary>
-    internal (Transform3D Head, Transform3D Right, Transform3D Left, Vector3 Chest) Drawn { get; private set; }
+    internal (Transform3D Head, Transform3D Right, Transform3D Left) Drawn { get; private set; }
+
+    /// <summary>Where the middle of the chest was last drawn, as the skeleton itself has it: where that stands now it is now, and somebody who jogs is eight centimetres on by the next picture.</summary>
+    internal Vector3 Chest { get; private set; }
 
     /// <summary>The body's hands.</summary>
     internal (HandShape Right, HandShape Left) Hands => (hands[0], hands[1]);
@@ -132,7 +135,7 @@ public partial class PersonReach : SkeletonModifier3D
     private void Bend(Skeleton3D skeleton)
     {
         var level = WeaponHands.Global(skeleton, head);
-        var leans = new Quaternion(Vector3.Right, Mathf.DegToRad(Back.Lean));
+        var leans = new Quaternion(Vector3.Back, Mathf.DegToRad(Back.Right)) * new Quaternion(Vector3.Right, Mathf.DegToRad(Back.Lean));
         for (var i = 0; i < spine.Length; i++)
         {
             // The spine's bones are not turned at rest.
@@ -273,7 +276,8 @@ public partial class PersonReach : SkeletonModifier3D
 
         weapon.Sling(skeleton);
         var world = skeleton.GlobalTransform;
-        Drawn = (world * skeleton.GetBoneGlobalPose(head), world * skeleton.GetBoneGlobalPose(hands[0].Hand), world * skeleton.GetBoneGlobalPose(hands[1].Hand), world * PlaceholderBody.ChestOf(skeleton, spine[^1]));
+        Drawn = (world * skeleton.GetBoneGlobalPose(head), world * skeleton.GetBoneGlobalPose(hands[0].Hand), world * skeleton.GetBoneGlobalPose(hands[1].Hand));
+        Chest = PlaceholderBody.ChestOf(skeleton, spine[^1]);
     }
 
     private static Transform3D Placed(in Limb limb) => new(new Basis(HandShape.ToGodot(limb.X), HandShape.ToGodot(limb.Y), HandShape.ToGodot(limb.Z)), HandShape.ToGodot(limb.At));

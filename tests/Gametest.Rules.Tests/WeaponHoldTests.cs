@@ -69,6 +69,36 @@ public class WeaponHoldTests
         Assert.True(head.Z > neck.Z);
     }
 
+    // From well within the neck's reach to well out of it, a tenth of a millimetre at a time. A head that is always as far forward as the neck goes makes 4.5 mm of the first of them that is within reach.
+    [Fact]
+    public void TheHeadDoesNotLeapWhereTheNeckOnlyJustReachesTheLine()
+    {
+        const float step = 0.0001f;
+        var neck = new Vector3(0, 1.5f, 0);
+        Vector3? before = null;
+        for (var apart = 0.05f; apart < 0.15f; apart += step)
+        {
+            var head = WeaponHold.HeadBehindSight(neck, 0.08f, 0.1f, new Vector3(0, 1.5f + apart, 0.3f), Vector3.UnitZ, Vector3.Zero);
+            Assert.InRange(Vector3.Distance(neck, head), 0.08f - Near, 0.1f + Near);
+            Assert.InRange(head.Y, 1.5f, 1.5f + MathF.Min(apart, 0.1f) + Near);
+            // On the line as long as the neck reaches it.
+            Assert.True(apart > 0.1f || MathF.Abs(head.Y - 1.5f - apart) < Near, $"{apart}: {head}");
+            Assert.InRange(before is { } was ? Vector3.Distance(was, head) : 0, 0, (WeaponHold.GivesAtTheEdge + 0.5f) * step);
+            before = head;
+        }
+    }
+
+    // As when one stands and aims: there the neck is drawn out as far as it goes.
+    [Fact]
+    public void WellWithinTheNecksReachTheHeadIsAsFarForwardAsItGoes()
+    {
+        var neck = new Vector3(0, 1.5f, 0);
+        for (var apart = 0.01f; apart < 0.084f; apart += 0.001f)
+        {
+            Assert.InRange(Vector3.Distance(neck, WeaponHold.HeadBehindSight(neck, 0.08f, 0.1f, new Vector3(0, 1.5f + apart, 0.3f), Vector3.UnitZ, Vector3.Zero)), 0.1f - Near, 0.1f + Near);
+        }
+    }
+
     [Fact]
     public void TheEyeIsNeverNearerTheSightThanGiven()
     {

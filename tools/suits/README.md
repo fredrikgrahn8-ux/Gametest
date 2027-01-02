@@ -45,5 +45,5 @@ cheek is meant to be pressed on the stock, so there it asks how deep the cloth i
 all: whether a cheek lies well on a stock is judged by eye. The limits are in `StockLimits`. `--stock-check=medium` asks one suit.
 A stock lies on the right cheek of whoever aims: nothing stiff may be there from 20 to 95 mm under the eye, which is why the faces of the suits are not the same on both sides.
 
-A new suit is a new `suit_<name>.py` with a class `Suit`: `make()`, `bones()`, `weights()`, `measures()`, its colours in `dyes.py`, and a line in `client/Suit.cs`. Its parts are named by their slots, its own bones `skirt_<i>_<0 or 1>` and
-`bag`, and if what is on its head is closed all round its measures say `"sealed": true`.
+A new suit is a new `suit_<name>.py` with a class `Suit`: `make()`, `bones()`, `weights()`, `measures()`, its colours in `dyes.py`, and a line in `client/Suit.cs`. Its parts are named by their slots, its own bones `skirt_<i>_<0 or 1>`,
+`bag`, `collar` and `gaiter`, and if what is on its head is closed all round its measures say `"sealed": true`.

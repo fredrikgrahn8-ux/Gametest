@@ -137,7 +137,7 @@ internal sealed partial class OutpostSeller : Node3D
         var (left, up) = PersonBearing.LooksAbout(stood + 5, 0.3);
         reach.Looks = ((float)left, (float)up - 3);
         reach.Sees = (seen, 0.85f * Mathf.SmoothStep(0, 1, sees));
-        reach.Back = (4 + (weighs > 0 ? 5 : 0), 0, 0.5f);
+        reach.Back = (4 + (weighs > 0 ? 5 : 0), 0, 0, 0.5f);
         if (body.Face is { } face)
         {
             face.Near = sees > 0.5f ? seen : null;

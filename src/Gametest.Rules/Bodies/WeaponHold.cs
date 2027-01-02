@@ -89,10 +89,19 @@ public static class WeaponHold
     }
 
     /// <summary>
+    /// So much farther forward along the sight's line the head goes at the most, for each millimetre that the line comes nearer the neck. How far a neck reaches along a line grows without bounds just where it begins to reach it: 2 mm of the chest
+    /// would be 20 of the head. It is so near the edge only, from 85 hundredths of the neck's length when stretched; nearer the neck, as when one stands and aims, nothing is changed. The chest that comes nearer goes back along the line as well, and with
+    /// about so much the two make up for each other.
+    /// </summary>
+    public const float GivesAtTheEdge = 3.5f;
+
+    /// <summary>
     /// Where the head's joint goes for the eye to be on the sight's line. The neck bends as it must round
     /// <paramref name="neck"/> and is between <paramref name="shortest"/> and <paramref name="longest"/>; where the line
     /// allows it the head is as far forward as that lets it, but the eye never nearer the sight than
-    /// <paramref name="sight"/>. Where the line is out of reach the head is as near it as can be.
+    /// <paramref name="sight"/>. Where the line is only just within reach the head is not quite so far forward: a neck that
+    /// was always drawn out as far as it goes would have it leap for the least that the chest moves
+    /// (<see cref="GivesAtTheEdge"/>). Where the line is out of reach the head is as near it as can be.
     /// </summary>
     /// <param name="neck">The neck's lower end.</param>
     /// <param name="shortest">The neck's length.</param>
@@ -106,7 +115,7 @@ public static class WeaponHold
         var foremost = sight - eye;
         var beside = Vector3.Dot(neck - foremost, aim);
         var apart = Vector3.Distance(neck, foremost + (beside * aim));
-        var along = Math.Min(beside + Reach(longest, apart), 0);
+        var along = Math.Min(beside + Math.Min(Reach(longest, apart), GivesAtTheEdge * Math.Max(longest - apart, 0)), 0);
         var head = foremost + (along * aim);
         var away = Vector3.Distance(neck, head);
         if (away > longest)

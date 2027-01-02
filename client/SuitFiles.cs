@@ -109,7 +109,7 @@ internal sealed class SuitFiles
     private void TakeForms(Skeleton3D from)
     {
         var prefix = $"{Suit.Word}_";
-        var own = Enumerable.Range(0, from.GetBoneCount()).Where(i => SuitCloth.IsLoose(from.GetBoneName(i))).ToHashSet();
+        var own = Enumerable.Range(0, from.GetBoneCount()).Where(i => SuitCloth.IsOwn(from.GetBoneName(i))).ToHashSet();
         string Named(int bone) => own.Contains(bone) ? prefix + from.GetBoneName(bone) : from.GetBoneName(bone);
         bones.AddRange(own.Order().Select(i => (Named(i), Named(from.GetBoneParent(i)), from.GetBoneRest(i))));
         var skins = new Dictionary<Skin, Skin>();

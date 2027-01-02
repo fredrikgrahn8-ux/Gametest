@@ -172,7 +172,7 @@ internal sealed partial class LandAlbum : Node3D
         FightHeft? heft = one.Heft == FightHeft.None ? null : one.Heft;
         shotView.Show(
             [new ShotSeenNow(one.IsUnseen ? 0 : 1, 2, 0, !one.IsUnseen, heft, ++shotsDrawn)], one.AgeMs,
-            new ShotStage(id => id == 1 ? from.MuzzleNow : null, _ => to.ChestNow, (_, muzzle, chest) => heft is null ? ShotWay.Share(Stops(), Cm(from.Position), Cm(to.Position), Cm(muzzle), Cm(chest)) : 1, _ => one.IsSpent), 1);
+            new ShotStage(id => id == 1 ? from.MuzzleNow : null, id => id == 1 ? from.ChestNow : to.ChestNow, (_, muzzle, chest) => heft is null ? ShotWay.Share(Stops(), Cm(from.Position), Cm(to.Position), Cm(muzzle), Cm(chest)) : 1, _ => one.IsSpent) { Barrel = id => id == 1 ? from.BarrelNow : null }, 1);
 
         double? Stops() => SolidWorld.Of(silo: true, outpost: true).StopsAt(Gametest.Logic.Ground.SmallWorld, Cm(from.Position).X, Cm(from.Position).Z, Cm(to.Position).X, Cm(to.Position).Z);
         (int X, int Z) Cm(Vector3 at) => (ground.WorldCm(at.X), ground.WorldCm(at.Z));
@@ -473,13 +473,14 @@ internal sealed partial class LandAlbum : Node3D
         own.Seen = PersonDeeds.OfOwn(known);
         LieDown(own);
         var others = people.Skip(1).Where(p => p.Visible).ToArray();
+        own.Marks = known.Marks ? others.FirstOrDefault() : null;
         var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown
         {
             Speed = p.ShownSpeed, Strolls = known.Strolls, IsDowned = othersLie && p == people[1], LocksOnYou = othersLock, Step = p == people[1] ? othersStep : null, StepGoes = othersStepGoes,
         })]);
         for (var i = 0; i < others.Length; i++)
         {
-            others[i].Seen = seen[i];
+            (others[i].Seen, others[i].Marks) = (seen[i], seen[i].Ready ? own : null);
             LieDown(others[i]);
         }
 
