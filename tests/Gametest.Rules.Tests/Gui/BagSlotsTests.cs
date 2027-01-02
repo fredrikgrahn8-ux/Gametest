@@ -62,24 +62,66 @@ public class BagSlotsTests
     public void OreFillsTheBegunPileAndComesOffTheLast()
     {
         var full = slots.Look([], 475);
-        Assert.Equal([50, 50, 50, 50, 50, 50, 50, 50, 50, 25], full.Select(s => s.Ore));
+        Assert.Equal([250, 225], full.Select(s => s.Ore));
         Assert.All(full, s => Assert.True(s is { Kind: null, Ids.Count: 0 }));
 
         // The begun one lies elsewhere now, and it is still the one that is filled and emptied.
-        Assert.True(slots.Move(9, 12));
-        Assert.Equal((12, 40), slots.Look([], 490) is [.., var last] ? (last.Index, last.Ore) : default);
-        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7, 8], Indexes(slots.Look([], 450)));
-        Assert.Equal((9, 1), slots.Look([], 451) is [.., var again] ? (again.Index, again.Ore) : default);
+        Assert.True(slots.Move(1, 12));
+        Assert.Equal((12, 240), slots.Look([], 490) is [.., var last] ? (last.Index, last.Ore) : default);
+        Assert.Equal([0], Indexes(slots.Look([], 250)));
+        Assert.Equal((1, 1), slots.Look([], 251) is [.., var again] ? (again.Index, again.Ore) : default);
     }
+
+    // What is said to go from a square goes from that one, and the others stand. What more goes comes off the last, and what comes fills the begun ones up first.
+    [Fact]
+    public void OreGoesFromTheSquareThatIsNamed()
+    {
+        _ = slots.Look([Tool(1)], 750);
+        slots.OreGoesFrom(1, 500);
+        Assert.Equal([(2, 250), (3, 250)], Ore(slots.Look([Tool(1)], 500)));
+        slots.OreGoesFrom(2, 480);
+        Assert.Equal([(2, 230), (3, 250)], Ore(slots.Look([Tool(1)], 480)));
+        Assert.Equal([(2, 230), (3, 240)], Ore(slots.Look([Tool(1)], 470)));
+        Assert.Equal([(1, 5), (2, 250), (3, 250)], Ore(slots.Look([Tool(1)], 505)));
+
+        // More has gone than lay there; none lies there; and no less than there was.
+        slots.OreGoesFrom(1, 400);
+        Assert.Equal([(2, 250), (3, 150)], Ore(slots.Look([Tool(1)], 400)));
+        slots.OreGoesFrom(0, 300);
+        slots.OreGoesFrom(9, 300);
+        slots.OreGoesFrom(2, 400);
+        Assert.Equal([(2, 250), (3, 150)], Ore(slots.Look([Tool(1)], 400)));
+    }
+
+    // Never more squares than the law counts by the number: the one with the least in it is emptied into those that are begun, and no other moves. What
+    // comes in the same picture fills them up first, and then nothing needs to be put together.
+    [Fact]
+    public void WhatWouldBeASquareTooManyIsPutTogether()
+    {
+        _ = slots.Look([], 760);
+        slots.OreGoesFrom(0, 610);
+        Assert.Equal([(0, 110), (1, 250), (2, 250)], Ore(slots.Look([], 610)));
+        slots.OreGoesFrom(1, 590);
+        Assert.Equal([(0, 110), (1, 230), (2, 250)], Ore(slots.Look([], 590)));
+        slots.OreGoesFrom(2, 490);
+        Assert.Equal([(1, 250), (2, 240)], Ore(slots.Look([], 490)));
+
+        var other = new BagSlots();
+        _ = other.Look([], 510);
+        other.OreGoesFrom(0, 400);
+        Assert.Equal([(0, 250), (1, 250), (2, 100)], Ore(other.Look([], 600)));
+    }
+
+    private static IEnumerable<(int, int)> Ore(IReadOnlyList<BagSlot> shown) => shown.Where(s => s.Kind is null).Select(s => (s.Index, s.Ore));
 
     [Fact]
     public void TwoChangePlaces()
     {
-        _ = slots.Look([Tool(1), Pack(2)], 60);
+        _ = slots.Look([Tool(1), Pack(2)], 260);
         Assert.True(slots.Move(0, 2));
         Assert.True(slots.Move(1, 3));
-        var shown = slots.Look([Tool(1), Pack(2)], 60);
-        Assert.Equal([(0, (ThingKind?)null, 50), (1, null, 10), (2, ThingKind.Tool, 0), (3, ThingKind.Pack, 0)], shown.Select(s => (s.Index, s.Kind, s.Ore)));
+        var shown = slots.Look([Tool(1), Pack(2)], 260);
+        Assert.Equal([(0, (ThingKind?)null, 250), (1, null, 10), (2, ThingKind.Tool, 0), (3, ThingKind.Pack, 0)], shown.Select(s => (s.Index, s.Kind, s.Ore)));
     }
 
     [Fact]
@@ -99,16 +141,16 @@ public class BagSlotsTests
     [Fact]
     public void MoreThanSixteenAreAllShown()
     {
-        Assert.Equal(Enumerable.Range(0, 18), Indexes(slots.Look(Tools(16), 60)));
+        Assert.Equal(Enumerable.Range(0, 18), Indexes(slots.Look(Tools(16), 260)));
 
         // They come home when there is room, the first of them first.
-        var shown = slots.Look([.. Tools(16).Where(t => t.Id != 5)], 60);
+        var shown = slots.Look([.. Tools(16).Where(t => t.Id != 5)], 260);
         Assert.Equal(Enumerable.Range(0, 17), Indexes(shown));
-        Assert.Equal((50, 10), (shown[4].Ore, shown[16].Ore));
+        Assert.Equal((250, 10), (shown[4].Ore, shown[16].Ore));
 
         // One that lies past the last can be put among the others, and the other then waits in its place.
         Assert.True(slots.Move(16, 0));
-        Assert.Equal((10, 1), slots.Look([.. Tools(16).Where(t => t.Id != 5)], 60) is [var first, .., var last] ? (first.Ore, last.Ids[0]) : default);
+        Assert.Equal((10, 1), slots.Look([.. Tools(16).Where(t => t.Id != 5)], 260) is [var first, .., var last] ? (first.Ore, last.Ids[0]) : default);
     }
 
     [Fact]
@@ -132,7 +174,7 @@ public class BagSlotsTests
         for (var step = 0; step < 2_000; step++)
         {
             var before = Lies(slots.Look(inBag, ore));
-            switch (random.Next(5))
+            switch (random.Next(6))
             {
                 case 0 when inBag.Count < 24:
                     inBag.Add(new(nextId++, recipes[random.Next(recipes.Length)], GearPlace.None));
@@ -141,10 +183,15 @@ public class BagSlotsTests
                     inBag.RemoveAt(random.Next(inBag.Count));
                     break;
                 case 2:
-                    ore += random.Next(120);
+                    ore += random.Next(600);
                     break;
                 case 3:
-                    ore = Math.Max(0, ore - random.Next(160));
+                    ore = Math.Max(0, ore - random.Next(800));
+                    break;
+                case 4 when ore > 0:
+                    var left = Math.Max(0, ore - random.Next(1, 300));
+                    slots.OreGoesFrom(random.Next(20), left);
+                    ore = left;
                     break;
                 default:
                     var (from, to) = (random.Next(20), random.Next(20));
@@ -162,6 +209,7 @@ public class BagSlotsTests
             Assert.Equal(Backpack.SlotsUsed(packed, ore), shown.Count);
             Assert.Equal(inBag.Select(t => t.Id).Order(), shown.SelectMany(s => s.Ids).Order());
             Assert.Equal(ore, shown.Sum(s => s.Ore));
+            Assert.All(shown, s => Assert.InRange(s.Ore, s.Kind is null ? 1 : 0, Backpack.OreInOneSlot));
             Assert.Equal(Indexes(shown).Distinct().Order(), Indexes(shown));
             Assert.All(shown, s => Assert.True(s.Index < Backpack.Slots || shown.Count > Backpack.Slots, $"step {step}: {s.Index} is past the last, and there is room"));
             Assert.All(shown, s => Assert.All(s.Ids, id => Assert.Equal(s.Kind, CellThings.KindOf(inBag.Single(t => t.Id == id).Recipe))));

@@ -183,12 +183,9 @@ public sealed partial class Cell
     public bool TwoHands { get; init; }
 
     /// <summary>
-    /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish: each its share
-    /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id), but no more of it than fits in its backpack
-    /// (<see cref="Backpack.RoomForOre"/>); see <see cref="Taken"/>. What each took is kept for its player
-    /// (<see cref="OreCarried"/>), and what it carries is told in <see cref="JobNow.Carried"/>. What does not fit stays in the open silo
-    /// (<see cref="SiloOre"/>) and is not given to the other. False by default, so a cell that is not
-    /// told leaves all the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
+    /// Whether ore can be taken out of the open silo here (<see cref="TryFetchOre"/>), by anybody who stands at it, and put back,
+    /// and what each member holds is told in <see cref="JobNow.Carried"/>. The lift itself gives nobody anything. False by default,
+    /// so a cell that is not told leaves all the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
     /// </summary>
     public bool TakesOre { get; init; }
 
@@ -319,8 +316,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
-    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), what the lift took (<see cref="TakesOre"/>)
-    /// and what was fetched since (<see cref="TryFetchOre"/>), plus what was put back (<see cref="TryBesideOre"/>), never below 0. A refused booking does not give it back
+    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>) and what was fetched since the lift
+    /// (<see cref="TryFetchOre"/>), plus what was put back (<see cref="TryBesideOre"/>), never below 0. A refused booking does not give it back
     /// (Ruling 8); once the silo is lifted, the ledger's next answer sets the count right.
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
@@ -335,29 +332,6 @@ public sealed partial class Cell
     private (uint Turn, List<(int Step, int Ore)> Losses)? unbookedLosses;
     private readonly Dictionary<string, int> oreLosses = [];
 
-    /// <summary>
-    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand that got some, in
-    /// ascending id, what it took of its share (1 or more) and whether it lies on one anchor point; a hand with no room for
-    /// any is not here. Empty after a call that did not count, as <see cref="Finished"/>.
-    /// </summary>
-    public IReadOnlyList<(int PlayerId, int Ore, bool OneAnchor)> Taken { get; private set; } = [];
-
-    /// <summary>Takes of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
-    public int OreTakenBooked { get; private set; }
-
-    /// <summary>Takes of ore settled with a refusal.</summary>
-    public int OreTakesRefused { get; private set; }
-
-    // What each player took from the silo here, and whether it lies on one anchor point.
-    private readonly Dictionary<int, (int Ore, bool OneAnchor)> carried = [];
-
-    // The takes of the last counting Work call and its turn, until OreTakes takes them; then the takes on their way.
-    private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
-    private readonly Dictionary<string, (int PlayerId, int Ore)> oreTakes = [];
-
-    // The takes in a silo saved by another server, booked again here: the server may have fallen between lift and booking.
-    private readonly List<(int PlayerId, int Ore)> takesToBookAgain = [];
-
     /// <summary>Whether the last <see cref="TryTakeSiloSave"/> that took a silo did a half step here over.</summary>
     public bool SiloTakeDidOver { get; private set; }
 
@@ -365,19 +339,18 @@ public sealed partial class Cell
     private bool siloTaken;
 
     /// <summary>
-    /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
+    /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished, the lock or the ore changed, or a saved silo taken up. A pristine silo carries nothing, so
     /// sending it could only overwrite a better row; and one that is as the preset began it (<see cref="BeginSiloAt"/>) is pristine.
     /// </summary>
     public bool SiloWorthSaving => Silo
         && (!SiloIsAsBegun || repairJob?.StepsDone > 0
-            || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore
-            || carried.Values.Any(c => c.Ore >= 1));
+            || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore);
 
     /// <summary>
     /// The silo as it stands at a checkpoint, for the saving service: the steps finished (by index), the ore left, the
-    /// lock (now, at most, lowered, broken), how many of the repair's steps are finished and each hand's ore taken
-    /// with its anchor, in ascending player id. A half-done step, the hands, the watches, the ways and the safe run are
-    /// not in it (a step left half done is done over). Changes nothing: a job not yet made is not made by asking.
+    /// lock (now, at most, lowered, broken) and how many of the repair's steps are finished. What the lift gave each hand in an
+    /// earlier build (<see cref="SavedSilo.Holders"/>) is always empty: it gives nothing. A half-done step, the hands, the watches,
+    /// the ways and the safe run are not in it (a step left half done is done over). Changes nothing: a job not yet made is not made by asking.
     /// </summary>
     /// <returns>The silo, always one that <see cref="SavedSilo.IsValid"/> accepts; null without <see cref="Silo"/>.</returns>
     public SavedSilo? SiloSave()
@@ -387,7 +360,6 @@ public sealed partial class Cell
             return null;
         }
 
-        var holders = carried.Where(c => c.Value.Ore >= 1).OrderBy(c => c.Key).ToArray();
         return new SavedSilo(
             [.. (siloJob?.DoneIndexes ?? []).Select(i => (byte)i)],
             SiloOre,
@@ -396,15 +368,16 @@ public sealed partial class Cell
             SiloLockLowered,
             lockBroke,
             (byte)(repairJob?.StepsDone ?? 0),
-            [.. holders.Select(c => c.Key)],
-            [.. holders.Select(c => c.Value.Ore)],
-            [.. holders.Select(c => c.Value.OneAnchor)]);
+            [],
+            [],
+            []);
     }
 
     /// <summary>
     /// Takes a saved silo up on a fresh one: marks its steps finished and the repair's first steps finished (no hand
-    /// and no keeper), and sets the ore left, the lock, what the repair lowered it by, whether it broke and each hand's
-    /// ore. Nothing else changes: not the members, the watches, the alarms or the safe run.
+    /// and no keeper), and sets the ore left, the lock, what the repair lowered it by and whether it broke. What an older save says that the lift gave each hand
+    /// is not read: the ledger says what each has, and what lies in the open silo. Nothing else changes: not the members, the watches,
+    /// the alarms or the safe run.
     /// </summary>
     /// <param name="saved">The saved silo.</param>
     /// <returns>False, with nothing changed (<see cref="TryTakeSiloSave"/> tells why), without <see cref="Silo"/>, for a silo that does not fit (<see cref="SavedSilo.IsValid"/>, or a lock with no maximum) and when a step of the silo or of the repair is already finished here; else true.</returns>
@@ -459,18 +432,6 @@ public sealed partial class Cell
             lockBroke = saved.LockBroke;
         }
 
-        carried.Clear();
-        for (var i = 0; i < saved.Holders.Length; i++)
-        {
-            var holder = saved.Holders[i];
-            carried[holder] = (saved.HeldOre[i], saved.OneAnchor[i]);
-            takesToBookAgain.Add((holder, saved.HeldOre[i]));
-            if (members.TryGetValue(holder, out var present))
-            {
-                TakeUpLiftedOre(holder, present);
-            }
-        }
-
         siloTaken = true;
         SiloTakeDidOver = didOver;
         return SiloTake.Taken;
@@ -517,10 +478,10 @@ public sealed partial class Cell
     /// <summary>
     /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, with the steps
     /// it began with done, <see cref="BeginSiloAt"/>, the ore,
-    /// the lock, the ore the hands hold, a saved silo taken, the safe run, the watches and the alarms). The members
+    /// the lock, a saved silo taken, the safe run, the watches and the alarms). The members
     /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched. What each member was
     /// last sent is kept, so the next counting <see cref="Work"/> tells a member still here the fresh silo. The lists of
-    /// the last <see cref="Work"/> (<see cref="Finished"/>, <see cref="Disturbed"/>, <see cref="Taken"/> and the rest)
+    /// the last <see cref="Work"/> (<see cref="Finished"/>, <see cref="Disturbed"/> and the rest)
     /// are left as they are on purpose: the host has logged and booked them before it forgets.
     /// </summary>
     public void ForgetSilo()
@@ -535,8 +496,6 @@ public sealed partial class Cell
         SiloLockLowered = 0;
         SiloOre = Gametest.Logic.Work.Silo.Ore;
         siloHeld++;
-        carried.Clear();
-        takesToBookAgain.Clear();
         siloTaken = false;
         SiloTakeDidOver = false;
         SiloAlarmIsForgotten();
@@ -548,11 +507,6 @@ public sealed partial class Cell
             member.JobState = default;
         }
     }
-
-    /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>), whatever became of it since (<see cref="OreOf"/>); 0 for none.</summary>
-    /// <param name="playerId">The player.</param>
-    /// <returns>The ore, 0 or more.</returns>
-    public int OreCarried(int playerId) => carried.TryGetValue(playerId, out var hold) ? hold.Ore : 0;
 
     /// <summary>
     /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
@@ -597,11 +551,8 @@ public sealed partial class Cell
     /// turn of it is counted, which is what the keeper gives off until the next call. A keeper that does not run it all
     /// safely has its reason cleared. A step finished takes its price in the way it was finished in from
     /// <see cref="SiloOre"/>, at most what is left, once, under the keeper's id, is listed in <see cref="Finished"/>, and
-    /// its watch starts fresh. With <see cref="TakesOre"/>, a step whose finish leaves the silo done hands the ore left
-    /// in it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/>, each as
-    /// much of its share as fits in its backpack, and
-    /// on one anchor point when the step says so in its way (<see cref="JobStep.OneAnchor"/>); <see cref="SiloOre"/>
-    /// falls by what they took, and each that took 1 or more has it kept for it and is listed in <see cref="Taken"/>. Each available
+    /// its watch starts fresh. The step that leaves the silo done gives nobody anything: the silo stands open with its ore
+    /// (<see cref="SiloOre"/>), and whoever stands at it takes it out (<see cref="TryFetchOre"/>). Each available
     /// step not worked this turn takes the way its hand wants, when the hand is a
     /// member.
     /// With <see cref="Disturbs"/>, each available step's watch then looks once at the step's disturbance in the step's
@@ -636,7 +587,6 @@ public sealed partial class Cell
             Disturbed = [];
             HandsChanged = [];
             SafelyChanged = [];
-            Taken = [];
             LockBrokenBy = 0;
             LockMended = null;
             return [];
@@ -652,7 +602,6 @@ public sealed partial class Cell
         List<(int PlayerId, int Step, WorkWay Way, int OreLost)> finished = [];
         List<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> disturbed = [];
         List<HandChange> hands = [];
-        List<(int PlayerId, int Ore, bool OneAnchor)> taken = [];
 
         // Who is heard, wishes, holds and could work this turn.
         Dictionary<int, WorkLook> looks = [];
@@ -771,26 +720,6 @@ public sealed partial class Cell
 
                 finished.Add((keeperId, index + 1, job.Way, lost));
                 step.Watch.NextStep();
-                if (TakesOre && breaching && current.Done)
-                {
-                    // The hands that worked the last step take what the silo holds, the lower id first: each as much of
-                    // its share as fits in its backpack, and the rest stays.
-                    List<int> lifters = [.. able.Take(step.Needs).Order()];
-                    var shares = Gametest.Logic.Work.Silo.Split(SiloOre, lifters.Count);
-                    var oneAnchor = step.Step.OneAnchor(job.Way);
-                    for (var i = 0; i < lifters.Count; i++)
-                    {
-                        var takes = Math.Min(shares[i], RoomForOreOf(lifters[i]));
-                        if (takes >= 1)
-                        {
-                            SiloOre -= takes;
-                            carried[lifters[i]] = (OreCarried(lifters[i]) + takes, oneAnchor);
-                            members[lifters[i]].Ore += takes;
-                            members[lifters[i]].HoldingsAt = turn;
-                            taken.Add((lifters[i], takes, oneAnchor));
-                        }
-                    }
-                }
             }
         }
 
@@ -876,8 +805,6 @@ public sealed partial class Cell
         HandsChanged = hands;
         SafelyChanged = safely;
         unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.Step, f.OreLost))]);
-        Taken = taken;
-        unbookedTakes = (turn, taken);
         return sent;
     }
 
@@ -1025,66 +952,6 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// The bookings of the ore taken: first each take of a silo saved by another server (<see cref="TryTakeSiloSave"/>),
-    /// which that server may have fallen before it booked; then, when the last counting <see cref="Work"/> call was of
-    /// <paramref name="turn"/>, one <see cref="ThingBookings.TakeOre"/> for each of its <see cref="Taken"/>, in order. Each
-    /// is on its way until <see cref="SettleTake"/>. None of the turn's for another turn, and nothing twice.
-    /// </summary>
-    public IReadOnlyList<BookRequest> OreTakes(uint turn)
-    {
-        List<(int PlayerId, int Ore)> takes = [.. takesToBookAgain];
-        takesToBookAgain.Clear();
-        if (unbookedTakes is { } unbooked && unbooked.Turn == turn)
-        {
-            unbookedTakes = null;
-            takes.AddRange(unbooked.Takes.Select(t => (t.PlayerId, t.Ore)));
-        }
-
-        List<BookRequest> booked = [];
-        foreach (var (playerId, ore) in takes)
-        {
-            var booking = ThingBookings.TakeOre(playerId, ore);
-            oreTakes[booking.Key] = (playerId, ore);
-            booked.Add(booking);
-        }
-
-        return booked;
-    }
-
-    /// <summary>
-    /// The ledger's answer to a take of ore: the ore when <paramref name="key"/> is a take on its way, which then
-    /// leaves flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate, which is this take
-    /// booked before (its key names only the silo and the player), adds the ore to <see cref="OreTakenBooked"/>; any other
-    /// adds one to <see cref="OreTakesRefused"/>. What the hands hold is not taken back here (Ruling 4): the ledger's next
-    /// answer to what each holds sets it right (<see cref="TakeThings"/>).
-    /// </summary>
-    public int? SettleTake(string key, BookOutcome outcome)
-    {
-        if (key is null || !oreTakes.Remove(key, out var take))
-        {
-            return null;
-        }
-
-        var ore = take.Ore;
-        siloOreAt = Turn;
-        if (members.TryGetValue(take.PlayerId, out var member))
-        {
-            member.HoldingsAt = Turn;
-        }
-
-        if (outcome is BookOutcome.Booked or BookOutcome.Duplicate)
-        {
-            OreTakenBooked += ore;
-        }
-        else
-        {
-            OreTakesRefused++;
-        }
-
-        return ore;
-    }
-
-    /// <summary>
     /// A member's job as of the last <see cref="Work"/> call; null for a player that is not a member. The steps done and
     /// the ore are the silo's; the turns and the disturbance are of the member's step (<see cref="SiloJob.ShownStep"/>,
     /// the last once the silo is done); the way is the step's for its hand, and for anyone else the way it wants, when
@@ -1095,8 +962,8 @@ public sealed partial class Cell
     /// <see cref="JobNow.DisturbanceElsewhere"/>; without it the four keep their defaults.
     /// <see cref="JobNow.Safely"/> says when the member runs it all safely, and <see cref="JobNow.SafelyWhy"/> why its
     /// last ask was refused or its run stopped, until its next accepted ask or turn worked by hand.
-    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member carries (<see cref="OreOf"/>)
-    /// and <see cref="JobNow.OneAnchor"/> whether it lies on one anchor point; without it the two keep their defaults.
+    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member carries (<see cref="OreOf"/>);
+    /// without it it keeps its default.
     /// With <see cref="Repairs"/>, <see cref="JobNow.Job"/> is the job now (the repair once it has opened), whose steps,
     /// turns, way, disturbance and steps done are the ones told, and <see cref="JobNow.LockNow"/>,
     /// <see cref="JobNow.LockMax"/> and <see cref="JobNow.LockLowered"/> are the lock's; without it the four keep their defaults.
@@ -1144,7 +1011,6 @@ public sealed partial class Cell
             SideBySide ? (byte)othersOn : (byte)0,
             elsewhere,
             TakesOre ? member.Ore : null,
-            TakesOre && carried.TryGetValue(playerId, out var hold) && hold.OneAnchor,
             (byte)JobKindOf(cur),
             Repairs ? SiloLock.Now : null,
             Repairs ? SiloLock.Max : 0,
@@ -1231,7 +1097,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
-    /// its way (<see cref="Lumps"/>), or has a deal, a take or a fetch of ore on its way.
+    /// its way (<see cref="Lumps"/>), or has a deal on its way, or ore that it fetches, puts back or throws away.
     /// </summary>
     public bool HasPendingThings(int playerId) =>
         IsBooking(playerId)
@@ -2537,7 +2403,6 @@ public sealed partial class Cell
 
         member.DownedAt = FallOf(playerId, member.DownedAt ?? 0) is > 0 and var fell ? fell : null;
         TakeUpLeaving(playerId, member, saved);
-        TakeUpLiftedOre(playerId, member);
         var he = FighterIn(save, member, isShown);
         Add(playerId, member, he);
         if (he is not null)

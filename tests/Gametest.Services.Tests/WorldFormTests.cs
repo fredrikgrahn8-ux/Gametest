@@ -42,7 +42,6 @@ public class WorldFormTests
         stock-100014: source:starting-kit > locker:1, 1 crate-100014 at 0 0
         stock-200010001: source:starting-kit > player:1, 1 crate-200010001 at 0 0
         start-ore-1: thing:1000000 > player:1, 300 ore at 0 0
-        take-ore-1000000-1: thing:1000000 > player:1, 450 ore at 0 0
         lose-ore-1000000-2: thing:1000000 > sink:lost, 90 ore at 0 0
         place-crate-3: source:world-placed > ground, 1 crate-3 at 120 -340
         charge-thing-18: source:world-charged > thing:18, 28 cells at 0 0
@@ -111,7 +110,7 @@ public class WorldFormTests
         BookRequest[] once =
         [
             ThingBookings.FillSilo(), .. OutpostBookings.AtStart(), .. OutpostBookings.StockLocker(1), BackpackBookings.First(1), OutpostBookings.StartOre(1, 300),
-            ThingBookings.TakeOre(1, 450), ThingBookings.LoseOre(2, 90), ThingBookings.Place(3, 120, -340), ThingBookings.Charge(18, 28),
+            ThingBookings.LoseOre(2, 90), ThingBookings.Place(3, 120, -340), ThingBookings.Charge(18, 28),
         ];
 
         // The vault's casings are all alike, so of them only the hash is written here.

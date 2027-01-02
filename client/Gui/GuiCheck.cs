@@ -41,7 +41,7 @@ public partial class GuiCheck : Node
     private const int PointerAtMost = 256;
     private const int PointerEdgeAtMost = 4;
 
-    // The end of the names of the moments where it is held over the line that throws away, or where the pointer is on Confirm.
+    // The end of the names of the moments where it is held over the line that throws away, or where the pointer is on Confirm or Take all.
     private const string AndOver = ", under the pointer";
 
     private const string Close = "close over the ";
@@ -108,6 +108,8 @@ public partial class GuiCheck : Node
     private static readonly BesideHere FullSilo = WithTheSilo.Beside! with
     {
         Slots = [new(Spots.BoxFirst, null, Silo.Ore, 0), .. Enumerable.Range(1, Silo.Squares - 1).Select(i => i % 2 == 0 ? new BagSlotHere(Spots.BoxFirst - i, CellThings.Pack, 10, 500) { AllWh = 5_000 } : new BagSlotHere(Spots.BoxFirst - i, GearThings.TestTool, 1, 0))],
+        TakesAll = false,
+        Stays = RestStays.TooHeavy | RestStays.Along,
     };
 
     // What can meet on the screen beside the twelve, and the longest words there are; each on the still of a moment.
@@ -123,23 +125,27 @@ public partial class GuiCheck : Node
         ("the bag, heard from its side", 10, GuiStates.All[10].State with { Notice = From(GuiSide.Left) }),
         ("the alarm, with a buoy", 7, AfterTheAlarm with { Notice = From(GuiSide.Right) }),
         ("the alarm alone", 7, AfterTheAlarm),
-        ("a full bag, and the same", 10, BagWith(12, 5, 100) with { ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("a full bag, and the same", 10, BagWith(12, 5, 260) with { ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("nothing but ore in the bag, all that it holds", 10, new() { BagOpen = true, Ore = 750, ChosenSlot = 0 }),
         ("eighteen in the bag", 10, BagWith(17, 0, 0) with { ChosenSlot = 17 }),
         ("only a cassette in the bag", 10, BagWith(0, 0, 0) with { ChosenSlot = 0 }),
         ("ore is chosen in the bag", 10, BagWith(1, 1, 475) with { ChosenSlot = 4 }),
         ("held over another square", 10, BagWith(1, 1, 475) with { ChosenSlot = 0, HeldSlot = 0 }),
         ("the silo open, heard from its side", 10, WithTheSilo with { Notice = From(GuiSide.Left) }),
-        ("the silo and the bag are full", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 12, Notice = From(GuiSide.Left) }),
-        ("held, and both are full", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
+        ("the silo and the bag are full", 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 12, Notice = From(GuiSide.Left) }),
+        ("held, and both are full", 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
+        ("the silo open, and why the rest stays", 10, WithTheSilo with { Ore = 325, Beside = WithTheSilo.Beside! with { TakesAll = false, Stays = RestStays.TooHeavy } }),
+        ("the silo open, and both reasons", 10, WithTheSilo with { Ore = 325, Beside = WithTheSilo.Beside! with { TakesAll = false, Stays = RestStays.NoSlot | RestStays.Along } }),
+        ("the silo open, Take all" + AndOver, 10, WithTheSilo),
         ("the silo open, a comrade's lock counts", 10, WithTheSilo with { Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
         ("the silo open, a comrade's lock counts, and heard", 10, WithTheSilo with { Notice = From(GuiSide.Left), Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
         ("held, a comrade's lock counts", 10, WithTheSilo with { HeldSlot = 1, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
-        ("asked in a full bag", 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
-        ("asked, a pile in a full bag and no silo", 10, BagWith(12, 5, 100) with { ChosenSlot = 13, ThrowsAway = new(13, CellThings.Pack, 5, 500) { AllWh = 2_500 }, Notice = From(GuiSide.Left) }),
+        ("asked in a full bag", 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
+        ("asked, a pile in a full bag and no silo", 10, BagWith(12, 5, 260) with { ChosenSlot = 13, ThrowsAway = new(13, CellThings.Pack, 5, 500) { AllWh = 2_500 }, Notice = From(GuiSide.Left) }),
         ("asked, a comrade's lock counts", 10, WithTheSilo with { ThrowsAway = new(1, CellThings.Cassette, 1, 7_000), Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } }),
-        ("asked" + AndOver, 10, BagWith(12, 5, 100) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
+        ("asked" + AndOver, 10, BagWith(12, 5, 260) with { Beside = FullSilo, ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) }),
         ("throw away" + AndOver, 10, WithTheSilo with { HeldSlot = 1 }),
-        ("throw away with no silo" + AndOver, 10, BagWith(12, 5, 100) with { ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
+        ("throw away with no silo" + AndOver, 10, BagWith(12, 5, 260) with { ChosenSlot = 12, HeldSlot = 12, Notice = From(GuiSide.Left) }),
     ];
 
     private readonly GuiView view = new() { Still = true };
@@ -345,7 +351,7 @@ public partial class GuiCheck : Node
         {
             viewport.Size = ReadSize(size);
             await Picture();
-            var bag = BagWith(12, 5, 100) with { ChosenSlot = Held, HeldSlot = Held };
+            var bag = BagWith(12, 5, 260) with { ChosenSlot = Held, HeldSlot = Held };
             var heard = bag with { Notice = From(GuiSide.Left) };
             view.Show(GuiNow.Of(bag, GuiNow.LearnedOf(heard), false));
             var (on, round, tops, told, moves) = (new List<string>(), new List<string>(), new HashSet<float>(), 0, 0);
@@ -382,7 +388,7 @@ public partial class GuiCheck : Node
             viewport.Size = ReadSize(size);
             await Picture();
             view.Show(GuiNow.Of(WithTheSilo with { HeldSlot = 1 }, Learned.Nothing, false));
-            var all = Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw).ToList();
+            var all = Enumerable.Range(0, Backpack.Slots).Concat(Enumerable.Range(0, Silo.Squares).Select(i => Spots.BoxFirst - i)).Append(Spots.Throw).Append(Spots.TakeAll).ToList();
             var missed = all.Where(s => MiddleOf(s) is var at && (view.SlotAt(at) != s || !view.IsOnWindow(at) || !new Rect2(Vector2.Zero, viewport.Size).HasPoint(at))).ToList();
             var isThere = view.Places!.Throw is not null;
             view.Show(GuiNow.Of(WithTheSilo, Learned.Nothing, false));
@@ -443,7 +449,7 @@ public partial class GuiCheck : Node
     // With things in all the squares and with few, over the bag alone and over the silo too.
     private static (GuiState State, BagSlotHere Thing)[] Questions()
     {
-        var (full, tool, cassette) = (BagWith(12, 5, 100) with { ChosenSlot = 1 }, new BagSlotHere(1, GearThings.TestTool, 1, 0), new BagSlotHere(1, CellThings.Cassette, 1, 7_000));
+        var (full, tool, cassette) = (BagWith(12, 5, 260) with { ChosenSlot = 1 }, new BagSlotHere(1, GearThings.TestTool, 1, 0), new BagSlotHere(1, CellThings.Cassette, 1, 7_000));
         return [(WithTheSilo, cassette), (WithTheSilo with { Beside = null }, cassette), (full with { Beside = FullSilo }, tool), (full, tool)];
     }
 
@@ -690,7 +696,7 @@ public partial class GuiCheck : Node
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt, backdrop.MarkedAt);
         view.PointsAt = state.ThrowsAway is not null ? (name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Confirm : null)
-            : state.HeldSlot is null ? null : name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside;
+            : state.HeldSlot is null ? (name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.TakeAll : null) : name.EndsWith(AndOver, StringComparison.Ordinal) ? Spots.Throw : state.Beside is null ? HeldOver : HeldBeside;
 
         view.LeaveOut([.. limits.CoveredLeavesOut.Select(PartOf)]);
         var covered = await Covered(moment);

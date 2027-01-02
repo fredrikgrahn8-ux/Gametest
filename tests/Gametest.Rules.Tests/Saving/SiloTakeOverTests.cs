@@ -5,6 +5,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
+using Gametest.Rules.Tests.Ledger;
 using Gametest.Rules.Tests.Outposts;
 using Gametest.Services.Saving;
 
@@ -293,43 +294,44 @@ public class SiloTakeOverTests
         Assert.Equal(1, (await LoadThingAsync(module))!.Server);
     }
 
-    // The server falls after the lift, with none, one or both of its two takes in the ledger: the next books both again, each
-    // counts once, and what the lift left is there still.
+    // The server falls after the lift, of which the save came, with none, one or both of the two bookings that followed in the ledger.
+    // The next has it all in the silo by the save, and by the ledger what lies there: who has not had what it asked for asks again.
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
     public async Task AServerThatFallsBetweenTheLiftAndTheBookingGivesNobodyTwice(int reachedTheLedger)
     {
+        (int Player, int Ore)[] take = [(1, 475), (2, 500)];
         var module = ModuleWithServerOneAtFenceOne();
         var world = new OutpostWorld();
         var a = Build();
-        CellTakeOreTests.Give(a, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
         var turn = 0u;
-        while (a.Taken.Count == 0 && turn < 5_000)
+        while (a.SiloSave()!.Done.Length < Silo.Steps.Count && turn < 5_000)
         {
             turn++;
             Run(a, turn, turn, WorkWay.Safe, WorkWay.Safe);
         }
 
+        Assert.Empty(a.OreLosses(turn));
         await SaveAsync(module, Saves.Request(1, 1, turn, [Hand(1)], Border, Saves.SiloFor(a, Border, 1, turn, true)));
-        foreach (var take in a.OreTakes(turn).Take(reachedTheLedger))
+        foreach (var (player, ore) in take.Take(reachedTheLedger))
         {
-            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(take)));
+            Assert.Equal(BookOutcome.Booked, Fetches(a, 1, player, ore));
         }
 
         ServerOneReplaced(module);
         var b = Build();
         b.Tick(turn);
         Assert.Equal(SiloTake.Taken, b.TryTakeSiloSave((await LoadAsync(module, 1))!.Silo!));
+        Assert.Equal((0, 0, Silo.Ore), (b.OreOf(1), b.OreOf(2), b.SiloOre));
         world.Tell(b, turn + 1);
-        Assert.Equal((475, 500, 25), (b.OreCarried(1), b.OreCarried(2), b.SiloOre));
+        var had = take.Take(reachedTheLedger).Sum(t => t.Ore);
+        Assert.Equal((had, Silo.Ore - had), (b.OreOf(1) + b.OreOf(2), b.SiloOre));
 
-        var again = b.OreTakes(turn);
-        Assert.Equal([ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500)], again);
-        foreach (var take in again)
+        foreach (var (player, ore) in take.Skip(reachedTheLedger))
         {
-            b.SettleTake(take.Key, world.Book.Book(OutpostWorld.ToTransfer(take)));
+            Assert.Equal(BookOutcome.Booked, Fetches(b, 2, player, ore));
         }
 
         b.Tick(turn + 1);
@@ -337,46 +339,91 @@ public class SiloTakeOverTests
 
         Assert.Equal((475, 500, 25), (b.OreOf(1), b.OreOf(2), b.SiloOre));
         Assert.Equal((475L, 500L, 25L), (world.Ore(LedgerAccount.Player(1)), world.Ore(LedgerAccount.Player(2)), world.Ore(LedgerAccount.Thing(Silo.ThingId))));
-        Assert.Equal((975, 0), (b.OreTakenBooked, b.OreTakesRefused));
+        world.Holds();
+
+        BookOutcome Fetches(Cell cell, int server, int player, int ore)
+        {
+            var (booking, _) = cell.TryFetchOre(player, OutpostWorld.By(server), cell.Turn, ore);
+            Assert.Equal(ore, booking!.Amount);
+            var outcome = world.Book.Book(OutpostWorld.ToTransfer(booking));
+            Assert.True(cell.SettleFetch(booking.Key, outcome, cell.Turn));
+            return outcome;
+        }
+    }
+
+    // What a world saved before this rule can hold: two have 475 and 500 of it by the save, and the ledger had booked none, one or both.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AnOlderSaveThatGaveTheOreOutIsReadByWhatTheLedgerHas(int reachedTheLedger)
+    {
+        var world = new OutpostWorld();
+        var silo = LedgerAccount.Thing(Silo.ThingId);
+        (int Player, int Ore)[] took = [(1, 475), (2, 500)];
+        foreach (var (player, ore) in took.Take(reachedTheLedger))
+        {
+            Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(OldBookings.TakeOre(player, ore))));
+        }
+
+        var cell = Build();
+        cell.Tick(100);
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(new([0, 1, 2, 3], 25, 100, 100, 0, false, 0, [1, 2], [475, 500], [true, true])));
+        world.Tell(cell, 101);
+
+        var (one, two) = (reachedTheLedger > 0 ? 475 : 0, reachedTheLedger > 1 ? 500 : 0);
+        Assert.Equal((one, two, 1_000 - one - two), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
+        Assert.Equal((one, two, 1_000 - one - two), (world.Ore(LedgerAccount.Player(1)), world.Ore(LedgerAccount.Player(2)), world.Ore(silo)));
+        Assert.Empty(cell.SiloSave()!.Holders);
         world.Holds();
     }
 
-    // The lift's own save never came: the next server has the silo from before it, and the two lift once more what the
-    // ledger already gave them. It has most often heard the ledger by then: only 25 are to be lifted, by the one with room.
+    // The lift and a fetch are done, and the next server has the silo from before the lift.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void AServerWithTheSiloFromBeforeTheLiftGivesNobodyTwice(bool hearsTheLedgerFirst)
     {
         var world = new OutpostWorld();
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.FetchOre(1, 750, 1_000, new(7, 7), 5))));
         var b = Build();
-        CellTakeOreTests.Give(b, (1, GearThings.TestTool), (1, GearThings.CuttingTorch));
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(1, 475))));
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.TakeOre(2, 500))));
         if (hearsTheLedgerFirst)
         {
             world.Tell(b, b.Turn + 1);
-            Assert.Equal((475, 500, 25), (b.OreOf(1), b.OreOf(2), b.SiloOre));
+            Assert.Equal((750, 250), (b.OreOf(1), b.SiloOre));
         }
 
-        for (var turn = 1u; turn < 5_000 && b.Taken.Count == 0; turn++)
+        for (var turn = 1u; turn < 5_000 && b.SiloSave()!.Done.Length < Silo.Steps.Count; turn++)
         {
             Run(b, turn, turn, WorkWay.Safe, WorkWay.Safe);
         }
 
-        // Asked for each turn by the server: until then the cell does not follow the ledger.
+        // Asked for each turn by the server: until then the cell neither follows the ledger nor lets anybody fetch.
         Assert.Empty(b.OreLosses(b.Turn));
-        foreach (var take in b.OreTakes(b.Turn))
-        {
-            var outcome = world.Book.Book(OutpostWorld.ToTransfer(take));
-            Assert.Equal(BookOutcome.Duplicate, outcome);
-            b.SettleTake(take.Key, outcome);
-        }
+        Assert.Equal((0, hearsTheLedgerFirst ? 250 : 1_000), (b.OreOf(2), b.SiloOre));
 
+        // A press before the ledger is heard goes by the old figure, and the ledger refuses it.
+        Assert.Equal(hearsTheLedgerFirst ? BookOutcome.Booked : BookOutcome.Changed, Fetches(2));
         b.Tick(b.Turn + 1);
         world.Tell(b, b.Turn);
+        if (!hearsTheLedgerFirst)
+        {
+            Assert.Equal((750, 0, 250), (b.OreOf(1), b.OreOf(2), b.SiloOre));
+            Assert.Equal(BookOutcome.Booked, Fetches(2));
+            b.Tick(b.Turn + 1);
+            world.Tell(b, b.Turn);
+        }
 
-        Assert.Equal((475, 500, 25), (b.OreOf(1), b.OreOf(2), b.SiloOre));
+        Assert.Equal((750, 250, 0), (b.OreOf(1), b.OreOf(2), b.SiloOre));
+        Assert.Equal((750, 250, 0), (world.Ore(LedgerAccount.Player(1)), world.Ore(LedgerAccount.Player(2)), world.Ore(LedgerAccount.Thing(Silo.ThingId))));
         world.Holds();
+
+        BookOutcome Fetches(int player)
+        {
+            var (booking, _) = b.TryFetchOre(player, OutpostWorld.By(), b.Turn);
+            var outcome = world.Book.Book(OutpostWorld.ToTransfer(booking!));
+            Assert.True(b.SettleFetch(booking!.Key, outcome, b.Turn));
+            return outcome;
+        }
     }
 }

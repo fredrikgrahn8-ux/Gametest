@@ -123,27 +123,13 @@ public class SiloTests
     public void OnlyTheLiftNeedsTwo() =>
         Assert.Equal([1, 1, 1, 2], Silo.Steps.Select(s => s.Hands));
 
-    [Fact]
-    public void TheFastLiftIsOnOneAnchorPoint()
-    {
-        Assert.False(Silo.Steps[0].FastOneAnchor);
-        Assert.False(Silo.Steps[1].FastOneAnchor);
-        Assert.False(Silo.Steps[2].FastOneAnchor);
-        Assert.True(Silo.Steps[3].FastOneAnchor);
-    }
-
-    [Fact]
-    public void TheSplitGivesTheOddOreToTheFirst()
-    {
-        Assert.Equal([450, 450], Silo.Split(900, 2));
-        Assert.Equal([451, 450], Silo.Split(901, 2));
-        Assert.Equal([1, 0], Silo.Split(1, 2));
-        Assert.Equal([0, 0], Silo.Split(0, 2));
-        Assert.Equal([900], Silo.Split(900, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Silo.Split(-1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Silo.Split(9, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Silo.Split(9, 3));
-    }
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(901, 451)]
+    [InlineData(1_000, 500)]
+    public void TheOddOreIsInTheHalf(int ore, int half) => Assert.Equal(half, Silo.HalfOf(ore));
 
     [Fact]
     public void OnlyTheFastLockBreaks()

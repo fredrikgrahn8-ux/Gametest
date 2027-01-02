@@ -32,6 +32,9 @@ public static class Spots
     /// <summary>The button that says no.</summary>
     public const int Decline = -302;
 
+    /// <summary>The button that takes all that fits out of what stands beside the bag. It answers no question.</summary>
+    public const int TakeAll = -303;
+
     /// <summary>What a click answers the question whether something is thrown away: the only way to a yes to it.</summary>
     /// <param name="clicked">The button that was clicked (<see cref="BagHand.Clicked"/>), or null for none.</param>
     /// <returns>The answer; null for what is none of the question's two buttons.</returns>

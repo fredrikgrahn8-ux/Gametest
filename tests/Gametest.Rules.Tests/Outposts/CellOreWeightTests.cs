@@ -46,41 +46,55 @@ public class CellOreWeightTests
     }
 
     [Fact]
-    public void TheLiftedOreWeighsAtOnceAndTheLedgerSetsItRight()
+    public void TheOreWeighsWhenTheLedgerHasBookedItAndNotBefore()
     {
-        var (cell, lifters) = Lifted();
+        var cell = Lifted();
+        Assert.Equal((0, 0, 0), (cell.CarriedG(1), cell.CarriedG(2), cell.JobOf(1)!.Carried));
 
-        Assert.All(lifters, id => Assert.Equal(500, cell.OreOf(id)));
-        Assert.Equal(500, cell.JobOf(1)!.Carried);
-        Assert.Equal(20_000, cell.CarriedG(1));
-
-        // An answer while the takes are on their way does not take it from the hands.
-        var takes = cell.OreTakes(cell.Turn + 1);
-        world.Tell(cell, cell.Turn + 5);
-        Assert.Equal(500, cell.OreOf(1));
-
-        foreach (var take in takes)
+        foreach (var player in new[] { 1, 2 })
         {
-            Assert.Equal(500, cell.SettleTake(take.Key, world.Book.Book(OutpostWorld.ToTransfer(take))));
+            var (take, _) = cell.TryFetchOre(player, OutpostWorld.By(), cell.Turn, 500);
+
+            // An answer while it is on its way gives it nobody: the bag is as it was.
+            world.Tell(cell, cell.Turn + 5);
+            Assert.Equal((0, 0), (cell.OreOf(player), cell.CarriedG(player)));
+
+            Assert.True(cell.SettleFetch(take!.Key, world.Book.Book(OutpostWorld.ToTransfer(take)), cell.Turn));
+            Assert.Equal((500, 20_000), (cell.OreOf(player), cell.CarriedG(player)));
         }
 
+        Assert.Equal(500, cell.JobOf(1)!.Carried);
         cell.Tick(cell.Turn + 1);
         world.Tell(cell, cell.Turn + 1);
-        Assert.Equal((500, 500), (cell.OreOf(1), cell.OreOf(2)));
+        Assert.Equal((500, 500, 0), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
         world.Holds();
     }
 
+    // It fell with the silo saved as the lift left it, one take booked of which it never heard, and the other never asked for.
     [Fact]
     public void AServerThatFellAtTheLiftLosesNoOre()
     {
-        var (fallen, _) = Lifted();
+        var fallen = Lifted();
         var silo = fallen.SiloSave()!;
         var players = fallen.Saves();
+        var (first, _) = fallen.TryFetchOre(1, OutpostWorld.By(), fallen.Turn, 500);
+        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(first!)));
 
-        // It fell with one of the two takes booked and the other never sent.
-        var first = fallen.OreTakes(fallen.Turn + 1)[0];
-        Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(first)));
+        var taker = TakenOver(silo, players);
+        world.Tell(taker, 5_010);
+        Assert.Equal((500, 0, 500), (taker.OreOf(1), taker.OreOf(2), taker.SiloOre));
 
+        var (second, _) = taker.TryFetchOre(2, OutpostWorld.By(2), 5_011);
+        Assert.Equal(500, second!.Amount);
+        Assert.True(taker.SettleFetch(second.Key, world.Book.Book(OutpostWorld.ToTransfer(second)), 5_011));
+        Assert.Equal((500, 500, 0), (taker.OreOf(1), taker.OreOf(2), taker.SiloOre));
+        Assert.Equal((500, 500, 0), (world.Ore("player:1"), world.Ore("player:2"), world.Ore("thing:1000000")));
+        world.Holds();
+    }
+
+    // Another server, at turn 5000, with the saves of one that fell.
+    private Cell TakenOver(SavedSilo silo, IReadOnlyList<HandOver> players)
+    {
         var taker = world.Cell(5_000);
         taker.TakeSave([.. players.Select(p => new SavedPlayer(p, 0, -1, 0, 4_990))]);
         Assert.Equal(SiloTake.Taken, taker.TryTakeSiloSave(silo));
@@ -90,63 +104,48 @@ public class CellOreWeightTests
             taker.Update(player.PlayerId, new PlayerState(1_000_000, player.State));
         }
 
-        foreach (var take in taker.OreTakes(5_000))
-        {
-            taker.SettleTake(take.Key, world.Book.Book(OutpostWorld.ToTransfer(take)));
-        }
-
-        Assert.Empty(taker.OreTakes(5_001));
-        Assert.Equal(0, taker.OreTakesRefused);
-        world.Tell(taker, 5_010);
-        Assert.Equal((500, 500), (taker.OreOf(1), taker.OreOf(2)));
-        Assert.Equal((500, 500, 0), (world.Ore("player:1"), world.Ore("player:2"), world.Ore("thing:1000000")));
-        world.Holds();
+        return taker;
     }
 
-    // Two at the silo who have done all four steps the safe way, in a cell whose takes are not yet booked.
-    private static (Cell Cell, int[] Lifters) Lifted()
+    // Two at the silo who have done all four steps the safe way: it stands open, with all it held.
+    private static Cell Lifted()
     {
         var cell = new Cell { Outpost = true, Silo = true, TakesOre = true, TwoHands = true };
         cell.Join(1, new State(Silo.XCm - 200, Silo.ZCm, 0), "abc");
         cell.Join(2, new State(Silo.XCm + 200, Silo.ZCm, 0), "abc");
         uint turn = 0;
-        while (cell.Taken.Count == 0)
+        while (cell.SiloSave()!.Done.Length < Silo.Steps.Count)
         {
             turn++;
-            Assert.True(turn < 10_000, "the silo was never emptied");
+            Assert.True(turn < 10_000, "the silo was never opened");
             foreach (var (id, state) in cell.Members)
             {
                 cell.Update(id, PlayerState.Of(turn * 2, state, false, true, (byte)WorkWay.Safe));
             }
 
             cell.Work(turn);
-            if (cell.Taken.Count == 0)
-            {
-                cell.Tick(turn);
-            }
+            Assert.Empty(cell.OreLosses(turn));
+            cell.Tick(turn);
         }
 
-        return (cell, [1, 2]);
+        Assert.Equal((0, 0, Silo.Ore), (cell.OreOf(1), cell.OreOf(2), cell.SiloOre));
+        return cell;
     }
 
+    // Saves from when the lift gave the ore out, by a server that fell before the ledger had heard of it: the silo's save says that the two
+    // hold it, and their own say so too. The ledger has it all in the silo, and there it lies.
     [Fact]
-    public void OreASaveSaysWasLiftedStaysInTheHandsUntilItsTakeIsBookedAgain()
+    public void OreThatAnOlderSaveSaysWasLiftedLiesWhereTheLedgerHasIt()
     {
-        var (fallen, _) = Lifted();
-        var silo = fallen.SiloSave()!;
-        var players = fallen.Saves();
-        var taker = world.Cell(5_000);
-        taker.TakeSave([.. players.Select(p => new SavedPlayer(p, 0, -1, 0, 4_990))]);
-        taker.TryTakeSiloSave(silo);
-        foreach (var player in players)
-        {
-            taker.Expect(player.PlayerId);
-            taker.Update(player.PlayerId, new PlayerState(1_000_000, player.State));
-        }
+        var fallen = Lifted();
+        var silo = fallen.SiloSave()! with { Ore = 0, Holders = [1, 2], HeldOre = [500, 500], OneAnchor = [false, false] };
+        var taker = TakenOver(silo, [.. fallen.Saves().Select(p => p with { Ore = 500 })]);
 
-        // The ledger, which has heard of neither take, answers before this server has sent them again.
         world.Tell(taker, 5_050);
-        Assert.Equal((500, 500), (taker.OreOf(1), taker.OreOf(2)));
+
+        Assert.Equal((0, 0, Silo.Ore), (taker.OreOf(1), taker.OreOf(2), taker.SiloOre));
+        Assert.Equal(750, taker.TryFetchOre(1, OutpostWorld.By(2), 5_051).Booking!.Amount);
+        world.Holds();
     }
 
     [Theory]

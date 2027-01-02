@@ -31,7 +31,6 @@ public class CellRepairTests
         HandChange[] Hands,
         (int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)[] Disturbed,
         SafelyChange[] Safely,
-        (int PlayerId, int Ore, bool OneAnchor)[] Taken,
         JobKind Worked,
         int BrokenBy,
         Durability? Mended,
@@ -40,7 +39,7 @@ public class CellRepairTests
     {
         public string Text => string.Join(
             "|", Turn, string.Join(",", Finished), string.Join(",", Hands), string.Join(",", Disturbed),
-            string.Join(",", Safely), string.Join(",", Taken), Worked, BrokenBy, Mended, One, Two);
+            string.Join(",", Safely), Worked, BrokenBy, Mended, One, Two);
     }
 
     private static Cell Build(bool repairs = true, bool reversed = false, bool things = false, int count = 2, bool twoHands = true)
@@ -79,7 +78,7 @@ public class CellRepairTests
 
         cell.Work(turn);
         var seen = new Seen(
-            turn, [.. cell.Finished], [.. cell.HandsChanged], [.. cell.Disturbed], [.. cell.SafelyChanged], [.. cell.Taken],
+            turn, [.. cell.Finished], [.. cell.HandsChanged], [.. cell.Disturbed], [.. cell.SafelyChanged],
             cell.WorkedJob, cell.LockBrokenBy, cell.LockMended, cell.JobOf(1), cell.JobOf(2));
         cell.Tick(turn);
         cell.FinishMoves(turn);
@@ -145,13 +144,12 @@ public class CellRepairTests
         var (cell, seen) = Silo900();
 
         var last = At(seen, 900);
-        Assert.Equal([(1, 450, true), (2, 450, true)], last.Taken);
         Assert.Equal(JobKind.Breaching, last.Worked);
         var one = last.One!;
         Assert.Equal(1, one.Job);
         Assert.Equal(0, one.StepsDone);
-        Assert.Equal(450, one.Carried);
-        Assert.True(one.OneAnchor);
+        Assert.Equal((0, 900), (one.Carried, one.Ore));
+        Assert.Equal((0, 0), (cell.OreOf(1), cell.OreOf(2)));
 
         var next = Step(cell, 901, [Holds(WorkWay.Safe), LetGo]);
         Assert.Equal(JobKind.Repair, next.Worked);
@@ -257,12 +255,8 @@ public class CellRepairTests
         var (cell, _) = Silo900();
         var seen = Run(cell, 901, 2700, Holds(WorkWay.Safe), LetGo);
 
-        Assert.Empty(At(seen, 2700).Taken);
-        Assert.Empty(cell.Taken);
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Empty(cell.OreTakes(2700));
-        Assert.Equal(450, cell.OreCarried(1));
-        Assert.Equal(450, At(seen, 2700).One!.Carried);
+        Assert.All(seen, s => Assert.Equal((0, 900), (s.One!.Carried, s.One!.Ore)));
+        Assert.Equal((900, 0, 0), (cell.SiloOre, cell.OreOf(1), cell.OreOf(2)));
     }
 
     [Fact]

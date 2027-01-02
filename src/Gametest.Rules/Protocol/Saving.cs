@@ -23,9 +23,9 @@ public sealed record SavedPlayer(
 /// checkpoint. These are the AI's first figures of 21 December 2026, not the owner's:
 /// <list type="table">
 /// <listheader><term>Figure</term><description>value; where</description></listheader>
-/// <item><term>What is saved</term><description>the silo's steps done (by index), the ore left, the lock now / at most / lowered / broken, the repair's steps done, each hand's ore taken and its anchor; <c>SavedSilo</c></description></item>
+/// <item><term>What is saved</term><description>the silo's steps done (by index), the ore left, the lock now / at most / lowered / broken, the repair's steps done; <c>SavedSilo</c></description></item>
 /// <item><term>What is not saved</term><description>the hands and keepers, a half step's turns, each step's way, the disturbance watches and alarms, the safe run, the members' wanted ways; Ruling 1</description></item>
-/// <item><term>When it is sent</term><description>on every save turn (every 5 s) and at once on a turn whose work finished a step or took ore; <c>CellHost.SaveAsync</c></description></item>
+/// <item><term>When it is sent</term><description>on every save turn (every 5 s) and at once on a turn whose work finished a step or in which ore was booked out of it or into it; <c>CellHost.SaveAsync</c></description></item>
 /// <item><term>Who sends it</term><description>only the cell server that owns the silo's place (<c>Silo.XCm</c>, <c>Silo.ZCm</c>) in its partition; <c>Saves.OwnsSilo</c></description></item>
 /// <item><term>When a save is taken</term><description>the cell's silo has no step and no repair step done; otherwise it is refused and logged; <c>Cell.TakeSiloSave</c></description></item>
 /// <item><term>Which row wins</term><description>as a player's: the same turn or a newer one; an old fencing number is refused before; <c>SaveBook.SaveThing</c>, <c>saved_things</c></description></item>
@@ -33,7 +33,8 @@ public sealed record SavedPlayer(
 /// </list>
 /// <c>Done</c> holds the indexes of the silo's finished steps; <c>RepairDone</c> is how many of the repair's steps are
 /// finished; <c>Holders</c>, <c>HeldOre</c> and <c>OneAnchor</c> are, side by side, each hand's id, the ore it took and
-/// whether the lift it took it from was on one anchor point.
+/// whether the lift it took it from was on one anchor point: so it was written until 30 December 2026, when the lift gave out the
+/// ore. They are always written empty now, and are read for the older saves and not used: what each has is the ledger's to say.
 /// </summary>
 [MessagePackObject]
 public sealed record SavedSilo(

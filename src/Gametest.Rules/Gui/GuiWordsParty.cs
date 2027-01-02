@@ -78,8 +78,8 @@ public static partial class GuiWords
     /// <summary>What mending leaves.</summary>
     public static string LockMendedWhy { get; } = Text($"It was {LockRepair.Whole.Max} at most when it was new. Fast work leaves less.");
 
-    /// <summary>The other lifted the ore.</summary>
-    public const string ComradeHolds = "your comrade holds the ore";
+    /// <summary>Nothing lies in the open silo, whoever took it.</summary>
+    public const string SiloIsEmpty = "it is empty";
 
     /// <summary>Someone's lock on the player: their aim.</summary>
     public const string AimsAtYou = "Someone aims at you";
@@ -255,20 +255,18 @@ public static partial class GuiWords
 
     /// <summary>What the game says for a moment, or null when it has no words for it.</summary>
     /// <param name="word">The word.</param>
-    /// <param name="noMore">Why no more ore goes into the backpack, for what is left at the lift.</param>
+    /// <param name="noMore">Why no more ore goes into the backpack, for what is left in the open silo and in a backpack.</param>
     public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word, BackpackFit noMore = BackpackFit.Fits) => word.Kind switch
     {
         WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, RefusalFacts((ThingRefusal)word.Number), null) : null,
         WordKind.BagAtWork => ("The backpack stays closed while you work", [], null),
         WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], word.Number == (int)SafelyReason.PressAgain ? "Press [K] again to take it over: it starts over." : "Press [K] to try again later.") : null,
-        WordKind.OreTaken when word.Left > 0 => TookAtTheLift(word, TooMuchOre(noMore)),
-        WordKind.OreTaken => (Capital(YouHold(word.Number)), [], "Those who lift share the ore."),
         WordKind.Deal => Deal(word.Told, word.Place),
         WordKind.BuoyCalls => Calls(word.Calls),
         WordKind.BuoysAhead => BuoysAhead,
         WordKind.NotFired => NotFired((FightRefusal)word.Number) is { } why ? (why, [], null) : null,
         WordKind.Hit => (YouAreHit, [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
-        WordKind.Emptied => Came(word.Emptied),
+        WordKind.Emptied => Came(word.Emptied, noMore),
         WordKind.Woke => Woke(word.Number),
         WordKind.WholeAgain => (WholeAgain, [], null),
         WordKind.BackHere => (BackHere, [], null),
@@ -288,11 +286,6 @@ public static partial class GuiWords
         _ => ("The connection is lost", [], "The game does not try again by itself. Press [F3] to read why."),
     };
 
-    private static (string Title, IReadOnlyList<string> Facts, string? Why) TookAtTheLift(Word word, string? why) => (
-        Text($"You took {word.Number} ore"),
-        [Text($"{word.Left} {(word.Left == 1 ? "is" : "are")} left{(why is null ? string.Empty : ": " + why)}")],
-        why is null ? null : "Make room and take it, or come back.");
-
     // The key never goes to the old look: that is only what is left when the highland cannot be drawn, and the log says why.
     private static string? Drawn(LandLook look) => look switch
     {
@@ -303,13 +296,18 @@ public static partial class GuiWords
     };
 
     /// <summary>The facts of a word for one who has read its explanation. Where there is not room for all, the cost and the reason go before what one sees.</summary>
-    public static IReadOnlyList<string> FactsOnceKnown(Word word, IReadOnlyList<string> facts) =>
-        StillSaid(word) is not { } still ? facts
+    /// <param name="word">The word.</param>
+    /// <param name="facts">Its facts for one who is new.</param>
+    /// <param name="noMore">Why no more ore goes into the backpack.</param>
+    public static IReadOnlyList<string> FactsOnceKnown(Word word, IReadOnlyList<string> facts, BackpackFit noMore) =>
+        StillSaid(word, noMore) is not { } still ? facts
         : word.Kind is WordKind.Emptied || (word.Kind == WordKind.NotByItself && word.Number == (int)SafelyReason.PressAgain) ? [still]
         : [.. facts, still];
 
     /// <summary>What a word still says to one who has read its explanation: the way out, the way on, or what that costs. Null where the title says it, and where the explanation is how things work.</summary>
-    public static string? StillSaid(Word word) => word.Kind switch
+    /// <param name="word">The word.</param>
+    /// <param name="noMore">Why no more ore goes into the backpack.</param>
+    public static string? StillSaid(Word word, BackpackFit noMore) => word.Kind switch
     {
         WordKind.Deal => (ToldWhat?)word.Told?.What switch
         {
@@ -324,7 +322,7 @@ public static partial class GuiWords
         // Said only where nobody can call for help or stands up by themselves, and there one who comes back is still down.
         WordKind.Down => "you stay down",
         WordKind.NotByItself when word.Number == (int)SafelyReason.PressAgain => "a new press starts it over",
-        WordKind.Emptied => WhyNotAll(word.Emptied),
+        WordKind.Emptied => WhyNotAll(word.Emptied, noMore),
         WordKind.Trouble => "F3 says what",
         WordKind.Fault => "F3 says why",
         _ => null,
@@ -333,7 +331,7 @@ public static partial class GuiWords
     private static string? Refusal(ThingRefusal refusal) => refusal switch
     {
         ThingRefusal.OutOfReach => "Nothing within reach",
-        ThingRefusal.TooHeavy => "Too heavy for the backpack",
+        ThingRefusal.TooHeavy => TooHeavyForIt,
         ThingRefusal.NoSlot => "No free slot in the backpack",
         ThingRefusal.NotYours => "You do not carry that",
         ThingRefusal.NotFree => "It is not free now",

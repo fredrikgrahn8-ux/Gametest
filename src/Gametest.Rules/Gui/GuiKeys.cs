@@ -290,7 +290,6 @@ public sealed class WordNow
         WordKind.Hit => 2_000,
         WordKind.Refused or WordKind.NotFired or WordKind.BagAtWork => 3_000,
         WordKind.NotByItself => 6_000,
-        WordKind.OreTaken => 8_000,
         WordKind.Deal or WordKind.Look => 5_000,
         WordKind.BuoyCalls => 5_000,
         WordKind.BuoysAhead => 12_000,

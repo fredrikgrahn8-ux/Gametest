@@ -89,7 +89,7 @@ public class GuiKeysTests
     [Fact]
     public void AHoldEndsAtAQuestion()
     {
-        var state = new GuiState { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 50, 0) };
+        var state = new GuiState { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 75, 0) };
         var key = new EKey();
         Look(key, true, GuiDo.Work, nowMs: 1_000);
         Assert.True(key.Works);

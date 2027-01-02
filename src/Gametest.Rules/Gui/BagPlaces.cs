@@ -77,6 +77,9 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     /// <summary>Where the heading of what is open beside it begins.</summary>
     public float BoxHead { get; init; }
 
+    /// <summary>The button that takes all that fits out of what is open beside the bag, in the heading of that; null while it is not there.</summary>
+    public BagLine? TakeAll { get; init; }
+
     /// <summary>Where the line of what is chosen begins, under all the squares.</summary>
     public float Under { get; init; }
 
@@ -131,6 +134,11 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
         return new(bag, box, throws ? ThrowUnder(room, under, bag.Width) : null) { BagHead = bagHead, BoxHead = room.Top, Under = under, UnderEnds = under + room.Row, Right = right };
     }
 
+    /// <summary>The same with the button that takes all, which ends where the squares under it do; without anything beside the bag there is none.</summary>
+    /// <param name="wide">How wide it is.</param>
+    /// <param name="high">How high it is.</param>
+    public BagPlaces WithTakeAll(float wide, float high) => Box is { } box ? this with { TakeAll = new(box.Left + box.Width - wide, BoxHead, wide, high) } : this;
+
     /// <summary>The question that stands over the squares, or null when nothing is asked.</summary>
     public BagAsks? Asks { get; init; }
 
@@ -166,7 +174,7 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     /// <param name="y">From the top.</param>
     public int? SpotAt(float x, float y) =>
         Asks is { } asks ? (asks.Confirm.Has(x, y) ? Spots.Confirm : asks.Decline.Has(x, y) ? Spots.Decline : null)
-        : Bag.SlotAt(x, y) ?? (Box?.SlotAt(x, y) is { } slot ? Spots.BoxFirst - slot : Throw?.Has(x, y) == true ? Spots.Throw : null);
+        : Bag.SlotAt(x, y) ?? (Box?.SlotAt(x, y) is { } slot ? Spots.BoxFirst - slot : Throw?.Has(x, y) == true ? Spots.Throw : TakeAll?.Has(x, y) == true ? Spots.TakeAll : null);
 
     /// <summary>Whether a place is on the windows that are open: their headings, their squares, the lines and the words under them and the air between all of it. Beside them is the world.</summary>
     /// <param name="x">From the left.</param>
@@ -183,20 +191,20 @@ public sealed record BagPlaces(BagSquares Bag, BagSquares? Box, BagLine? Throw)
     public (float Left, float Top, float Right, float Bottom) Of(int spot) =>
         Spots.IsInBag(spot) ? Bag.Of(spot)
         : Spots.IsBeside(spot) && Box is { } box ? box.Of(Spots.BoxFirst - spot)
-        : (spot switch { Spots.Throw => Throw, Spots.Confirm => Asks?.Confirm, Spots.Decline => Asks?.Decline, _ => null }) is { } line ? (line.Left, line.Top, line.Left + line.Width, line.Top + line.High)
+        : (spot switch { Spots.Throw => Throw, Spots.Confirm => Asks?.Confirm, Spots.Decline => Asks?.Decline, Spots.TakeAll => TakeAll, _ => null }) is { } line ? (line.Left, line.Top, line.Left + line.Width, line.Top + line.High)
         : throw new ArgumentOutOfRangeException(nameof(spot), spot, "there is no such place now");
 
     /// <summary>
     /// Whether the squares are elsewhere than they were, or others: a pointer that stood still can then be on another. A question that
     /// comes or goes counts too, since its buttons take the squares' place. The line that throws
-    /// away and the words under it come and go without moving anything, and are none of them.
+    /// away, the button that takes all and the words under the squares come and go without moving anything, and are none of them.
     /// </summary>
     /// <param name="before">The places as they were, or null for none.</param>
     /// <param name="now">The places as they are, or null for none.</param>
     public static bool HaveMoved(BagPlaces? before, BagPlaces? now) =>
         OnlyTheSquares(before) != OnlyTheSquares(now);
 
-    private static BagPlaces? OnlyTheSquares(BagPlaces? places) => places is null ? null : places with { Throw = null, WordsEnd = null };
+    private static BagPlaces? OnlyTheSquares(BagPlaces? places) => places is null ? null : places with { Throw = null, TakeAll = null, WordsEnd = null };
 
     // Under the line of what is chosen; not where it would stand on what is under the bag, since a countdown there matters more.
     private static BagLine? ThrowUnder(BagRoom room, float under, float width)

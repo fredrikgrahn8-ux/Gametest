@@ -107,15 +107,15 @@ public class GuiPartyTests
     }
 
     [Fact]
-    public void WhoHoldsTheOreIsSaid()
+    public void WhatTheEmptiedSiloSaysIsOfOneselfAlone()
     {
         var done = new SiloHere(4, WorkWay.Fast, 0) { Party = new(0b1111, 0, true) };
-        Assert.Equal(("The silo is open", "you hold 450 ore"), (Card(done with { Holds = 450 }).Title, Card(done with { Holds = 450 }).Facts[0]));
-        Assert.Equal(["your comrade holds the ore"], Card(done with { Holds = 0 }).Facts);
+        Assert.Equal("The silo is open", Card(done with { Holds = 450 }).Title);
+        Assert.Equal(["it is empty", "you hold 450 ore"], Card(done with { Holds = 450 }).Facts);
+
+        // Who has the ore is not known: anybody may have taken it.
+        Assert.Equal(["it is empty"], Card(done with { Holds = 0 }).Facts);
         Assert.Empty(Steps(done));
-        var taken = Word(new(WordKind.OreTaken, 450));
-        Assert.Equal("You hold 450 ore", taken.Title);
-        Assert.Empty(taken.Facts);
     }
 
     [Fact]

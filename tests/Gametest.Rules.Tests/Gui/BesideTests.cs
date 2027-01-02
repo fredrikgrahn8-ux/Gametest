@@ -52,6 +52,44 @@ public class BesideTests
         Assert.Equal([says], told.Facts);
     }
 
+    // The card at an open silo within reach.
+    [Theory]
+    [InlineData(1000, 0, "E", "Open the silo", "1000 ore")]
+    [InlineData(0, 0, "", GuiWords.SiloOpen, "it is empty")]
+    [InlineData(0, 500, "", GuiWords.SiloOpen, "it is empty|you hold 500 ore")]
+    [InlineData(250, 750, "E", "Open the silo", "250 ore|too heavy")]
+    public void AnOpenSiloSaysWhatIsInIt(int inside, int holds, string key, string title, string says)
+    {
+        var card = Shown(new() { Silo = Lifted with { Ore = inside, Holds = holds, Inside = 0 }, Ore = holds })[0];
+        Assert.Equal((key, title), (card.Key, card.Title));
+        Assert.Equal(says.Split('|'), card.Facts);
+    }
+
+    // Two of one's own go along, and of what lies there the third is one's own too: its line says that, as the heading does, and neither E nor a click
+    // sends it. A thing of somebody else's goes, and so does one's own when one of the two has been put down.
+    [Fact]
+    public void WhereTwoOfOnesOwnGoAlongTheLineOfAThirdSaysSo()
+    {
+        const int Me = 1;
+        var mine = Locker.StockOf(Me);
+        ThingCarried[] two = [.. mine.Take(2).Select(t => new ThingCarried(t.Id, t.Recipe, GearPlace.None))];
+        var third = mine[2];
+        var sees = Sees with { PlayerId = Me, Carried = two, Beside = BagDropTests.Told(0, (third.Id, third.Recipe, 0)), ChosenSlot = InBox };
+        var (line, does) = Of(sees);
+        Assert.Equal(("only two things go with you", GuiDo.None), (line, does));
+        Assert.Equal(StackDo.Nothing, StackPress.Of(sees, InBox, StackKeys.Shift));
+        Assert.Equal(DropDoes.Nothing, BagDrop.Of(sees, InBox, 5).Does);
+
+        Assert.Equal(("to the bag", GuiDo.Cross), Of(sees with { Carried = two[..1] }));
+        Assert.Equal(("to the bag", GuiDo.Cross), Of(sees with { PlayerId = 2 }));
+
+        static (string, GuiDo) Of(ClientSees sees)
+        {
+            var line = Assert.Single(Shown(GuiMatch.StateOf(sees)), i => i is { Kind: GuiKind.Bag, Slot: null, IsBeside: false, Key: not "B" });
+            return (line.Facts[0], line.Does);
+        }
+    }
+
     // Only ore that there is room for comes before these: one would never get to them otherwise, since what is left can stay for long.
     [Fact]
     public void AThingLeftThereDoesNotHideTheRepairThePickUpOrTheWayHome()
@@ -178,9 +216,9 @@ public class BesideTests
     {
         var state = GuiMatch.StateOf(Sees with { ChosenSlot = InBox });
         var shown = Shown(state).Where(i => i.Kind == GuiKind.Bag).ToList();
-        Assert.Equal(["Backpack", "Breaching tool", "The silo", "Ore", "Cutting torch", "Cassette", "Cutting torch"], shown.Select(i => i.Title));
-        Assert.Equal([null, 0, null, Spots.BoxFirst, InBox, InBox - 1, null], shown.Select(i => i.Slot));
-        Assert.Equal([false, false, true, true, true, true, false], shown.Select(i => i.IsBeside));
+        Assert.Equal(["Backpack", "Breaching tool", "The silo", "Take all", "Ore", "Cutting torch", "Cassette", "Cutting torch"], shown.Select(i => i.Title));
+        Assert.Equal([null, 0, null, Spots.TakeAll, Spots.BoxFirst, InBox, InBox - 1, null], shown.Select(i => i.Slot));
+        Assert.Equal([false, false, true, true, true, true, true, false], shown.Select(i => i.IsBeside));
         Assert.Equal([InBox], shown.Where(i => i.Chosen).Select(i => i.Slot));
         Assert.Equal(1, GuiNow.Things(shown));
 
@@ -188,6 +226,23 @@ public class BesideTests
         Assert.NotNull(Shown(new() { BagOpen = true, Beside = Box() })[0].Progress);
         Assert.Null(Shown(new() { BagOpen = true })[0].Progress);
     }
+
+    // The line that Alt brings tells of Shift only where there is another side.
+    [Fact]
+    public void WhatTheMouseDoesIsSaidWithTheSiloOpen()
+    {
+        Assert.Equal("Drag to move. Shift + click: straight over. You can only use what you carry.", Shown(Bag with { Beside = Box() })[0].Why);
+        Assert.Equal("Mouse: point, or drag to move. You can only use what you carry.", Shown(Bag)[0].Why);
+    }
+
+    [Theory]
+    [InlineData(RestStays.None, "")]
+    [InlineData(RestStays.TooHeavy, "too heavy")]
+    [InlineData(RestStays.NoSlot, "no free slot")]
+    [InlineData(RestStays.Along, "only two things go with you")]
+    [InlineData(RestStays.NoSlot | RestStays.Along, "no free slot|only two things go with you")]
+    [InlineData(RestStays.TooHeavy | RestStays.NoSlot | RestStays.Along, "too heavy|no free slot")]
+    public void WhyTheRestStaysIsAtMostTwoFacts(RestStays stays, string says) => Assert.Equal(says.Split('|', StringSplitOptions.RemoveEmptyEntries), GuiWords.WhyTheRestStays(stays));
 
     [Theory]
     [InlineData(0, true, "take 25 ore", "with this 6.0 kg")]

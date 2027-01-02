@@ -3,6 +3,7 @@ using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 using Gametest.Services.Economy;
 
 namespace Gametest.Services.Tests;
@@ -42,9 +43,9 @@ public class PostgresLedgerStoreTests
         OutpostBookings.TakeOrder(2, By, 21),
         ThingBookings.LoseOre(3, 100),
         ThingBookings.LoseOre(3, 100),
-        ThingBookings.TakeOre(1, 450),
-        ThingBookings.TakeOre(2, 500),
-        ThingBookings.TakeOre(2, 400),
+        OldBookings.TakeOre(1, 450),
+        OldBookings.TakeOre(2, 500),
+        OldBookings.TakeOre(2, 400),
         OutpostBookings.Deliver(1, 100, FoundryOrder.PayWh, By, 30),
         OutpostBookings.Deliver(1, 100, FoundryOrder.PayWh, By, 31),
         OutpostBookings.Deliver(2, 100, FoundryOrder.PayWh - 8_000, By, 32, 1),
@@ -130,7 +131,7 @@ public class PostgresLedgerStoreTests
         (BookRequest Booking, BookOutcome Outcome)[] evening =
         [
             (ThingBookings.FillSilo(), BookOutcome.Booked),
-            (ThingBookings.TakeOre(1, 500), BookOutcome.Booked),
+            (OldBookings.TakeOre(1, 500), BookOutcome.Booked),
             .. Enumerable.Range(16, 3).Select(id => (ThingBookings.Place(id, 0, 0) with { To = LedgerAccount.Player(1) }, BookOutcome.Booked)),
             (ThingBookings.Charge(17, 10_000), BookOutcome.Booked),
             (ThingBookings.Burn(17, 2_750, 1, 10, 5), BookOutcome.Booked),
@@ -174,7 +175,7 @@ public class PostgresLedgerStoreTests
     {
         await using var database = await PostgresDatabase.NewAsync();
         var ledger = await database.LedgerAsync();
-        await BookedAsync(ledger, ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500));
+        await BookedAsync(ledger, ThingBookings.FillSilo(), OldBookings.TakeOre(1, 500));
         var sale = ToTransfer(OutpostBookings.Sell(1, 100, 6_000, 0, By, 40));
         var before = await ledger.HoldingsAsync(CancellationToken.None);
 
@@ -194,7 +195,7 @@ public class PostgresLedgerStoreTests
         await using var database = await PostgresDatabase.NewAsync();
         var ledger = await database.LedgerAsync();
         await BookedAsync(ledger, ThingBookings.FillSilo());
-        var take = ToTransfer(ThingBookings.TakeOre(1, 100));
+        var take = ToTransfer(OldBookings.TakeOre(1, 100));
 
         var outcomes = await AtOnceAsync(Enumerable.Repeat(take, 16), ledger);
 
@@ -210,7 +211,7 @@ public class PostgresLedgerStoreTests
         var ledger = await database.LedgerAsync();
         await BookedAsync(ledger, ThingBookings.FillSilo());
 
-        var outcomes = await AtOnceAsync(Enumerable.Range(1, 10).Select(p => ToTransfer(ThingBookings.TakeOre(p, 200))), ledger);
+        var outcomes = await AtOnceAsync(Enumerable.Range(1, 10).Select(p => ToTransfer(OldBookings.TakeOre(p, 200))), ledger);
 
         Assert.Equal((5, 5), (outcomes.Count(o => o == BookOutcome.Booked), outcomes.Count(o => o == BookOutcome.Lacking)));
         var held = await ledger.HoldingsAsync(CancellationToken.None);
@@ -224,7 +225,7 @@ public class PostgresLedgerStoreTests
     {
         await using var database = await PostgresDatabase.NewAsync();
         var ledger = await database.LedgerAsync();
-        await BookedAsync(ledger, ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 475), ThingBookings.TakeOre(2, 500));
+        await BookedAsync(ledger, ThingBookings.FillSilo(), OldBookings.TakeOre(1, 475), OldBookings.TakeOre(2, 500));
 
         var outcomes = await AtOnceAsync(Enumerable.Range(1, 10).Select(p => ToTransfer(ThingBookings.FetchOre(p, 10, 25, By, 20))), ledger);
 
@@ -239,7 +240,7 @@ public class PostgresLedgerStoreTests
     {
         await using var database = await PostgresDatabase.NewAsync();
         var ledger = await database.LedgerAsync();
-        await BookedAsync(ledger, ThingBookings.FillSilo(), OutpostBookings.BuyersTreasury(), ThingBookings.TakeOre(1, 500), ThingBookings.TakeOre(2, 500));
+        await BookedAsync(ledger, ThingBookings.FillSilo(), OutpostBookings.BuyersTreasury(), OldBookings.TakeOre(1, 500), OldBookings.TakeOre(2, 500));
 
         var outcomes = await AtOnceAsync([ToTransfer(OutpostBookings.Sell(1, 100, 6_000, 0, By, 40)), ToTransfer(OutpostBookings.Sell(2, 100, 6_000, 0, By, 40))], ledger);
 
@@ -255,7 +256,7 @@ public class PostgresLedgerStoreTests
         var backpack = Backpacks.IdOf(1, 1);
         await BookedAsync(
             ledger,
-            [ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500), BackpackBookings.First(1), .. OutpostBookings.StockLocker(1), OutpostBookings.TakeFromLocker(100_012, 1, 5), BackpackBookings.Leave(backpack, true, (1, 2), 500, [100_012], By, 10)]);
+            [ThingBookings.FillSilo(), OldBookings.TakeOre(1, 500), BackpackBookings.First(1), .. OutpostBookings.StockLocker(1), OutpostBookings.TakeFromLocker(100_012, 1, 5), BackpackBookings.Leave(backpack, true, (1, 2), 500, [100_012], By, 10)]);
 
         var outcomes = await AtOnceAsync(Enumerable.Range(1, 16).Select(p => ToTransfer(BackpackBookings.Take(backpack, 500, [100_012], p, 500, [100_012], By, 20))), ledger);
 
@@ -274,7 +275,7 @@ public class PostgresLedgerStoreTests
         await using var database = await PostgresDatabase.NewAsync();
         var ledger = await database.LedgerAsync();
         var backpack = Backpacks.IdOf(1, 1);
-        await BookedAsync(ledger, ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500), BackpackBookings.First(1));
+        await BookedAsync(ledger, ThingBookings.FillSilo(), OldBookings.TakeOre(1, 500), BackpackBookings.First(1));
         var fall = ToTransfer(BackpackBookings.Leave(backpack, true, (1, 2), 500, [], By, 10));
         var after = ToTransfer(BackpackBookings.Leave(backpack, true, (1, 2), 500, [], new BookedBy(2, 11), 40));
 
@@ -342,12 +343,12 @@ public class PostgresLedgerStoreTests
     {
         await using var database = await PostgresDatabase.NewAsync();
         var ledger = await database.LedgerAsync();
-        await ledger.BookAsync(ToTransfer(ThingBookings.TakeOre(1, 100)), 0, 0, By, CancellationToken.None);
+        await ledger.BookAsync(ToTransfer(OldBookings.TakeOre(1, 100)), 0, 0, By, CancellationToken.None);
         await ledger.BookAsync(new Transfer(new string('k', 200), "player:1", "player:2", 1, "too long a key"), CancellationToken.None);
         await ledger.RefuseAsync(ToTransfer(ThingBookings.FillSilo()), BookOutcome.Fenced, new BookedBy(2, 7), CancellationToken.None);
 
         Assert.Equal(
-            [$"{ThingBookings.TakeOre(1, 100).Key} 4 ore 1 10", $"{new string('k', 96)} 2 cells 0 0", "fill-silo-ore 5 ore 2 7"],
+            [$"{OldBookings.TakeOre(1, 100).Key} 4 ore 1 10", $"{new string('k', 96)} 2 cells 0 0", "fill-silo-ore 5 ore 2 7"],
             await database.TextsAsync("SELECT key || ' ' || outcome || ' ' || asset || ' ' || server || ' ' || fence FROM ledger_rejected ORDER BY id"));
         Assert.Empty(await ledger.HoldingsAsync(CancellationToken.None));
     }
@@ -358,14 +359,14 @@ public class PostgresLedgerStoreTests
         await using var database = await PostgresDatabase.NewAsync();
         var first = await database.LedgerAsync();
         Assert.Equal(0, first.KeptAtStart);
-        await BookedAsync(first, ThingBookings.FillSilo(), ThingBookings.TakeOre(1, 500), ThingBookings.Place(7, 11, -12));
+        await BookedAsync(first, ThingBookings.FillSilo(), OldBookings.TakeOre(1, 500), ThingBookings.Place(7, 11, -12));
 
         var second = await database.LedgerAsync();
 
         Assert.Equal(3, second.KeptAtStart);
         Assert.Equal(await first.HoldingsAsync(CancellationToken.None), await second.HoldingsAsync(CancellationToken.None));
         Assert.Equal([new ThingHolding(LedgerAssets.Crate(7), LedgerAccount.Ground, 0, 0, 0)], await second.ThingsAsync(CancellationToken.None));
-        Assert.Equal(BookOutcome.Duplicate, await second.BookAsync(ToTransfer(ThingBookings.TakeOre(1, 500)), CancellationToken.None));
+        Assert.Equal(BookOutcome.Duplicate, await second.BookAsync(ToTransfer(OldBookings.TakeOre(1, 500)), CancellationToken.None));
     }
 
     private static async Task BookedAsync(PostgresLedgerStore ledger, params BookRequest[] bookings)

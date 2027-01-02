@@ -23,15 +23,15 @@ public class LeavingEveningTests
     // The third and the fourth lie on either side of the border between the cell servers, and the last is in town.
     private static readonly State[] Spots = [AtSilo, AtSilo with { ZCm = AtSilo.ZCm + 150 }, new(-150_150, 40_000, 0), new(-149_850, 40_000, 0), OutpostWorld.AtCounter];
 
-    // What the lift left is fetched in the first four; in the last two it does not come to that.
+    // What lies in the open silo is fetched in all of them.
     [Theory]
-    [InlineData(1, 0, true)]
-    [InlineData(2, 0, true)]
-    [InlineData(3, 6, true)]
-    [InlineData(4, 15, true)]
-    [InlineData(5, 15, false)]
-    [InlineData(6, 30, false)]
-    public void AnEveningOfClosedWindowsMakesAndLosesNothing(int seed, int slowTurns, bool isFetched) => Assert.Equal(isFetched, new Evening(seed, slowTurns).Play());
+    [InlineData(1, 0)]
+    [InlineData(2, 0)]
+    [InlineData(3, 6)]
+    [InlineData(4, 15)]
+    [InlineData(5, 15)]
+    [InlineData(6, 30)]
+    public void AnEveningOfClosedWindowsMakesAndLosesNothing(int seed, int slowTurns) => Assert.True(new Evening(seed, slowTurns).Play());
 
     // The same with the box: ore and things are put in the open silo, taken out of it and thrown away at any moment, and half of the
     // windows are closed right after such a press. What came of it is the ledger's to say, and in the end all agree with that.
@@ -258,7 +258,7 @@ public class LeavingEveningTests
             }
         }
 
-        // Whoever stands at the open silo asks for what the lift left there, after every event and by no chance. It says no to most.
+        // Whoever stands at the open silo asks for what lies there, after every event and by no chance. It says no to most.
         private void FetchWhatIsLeft()
         {
             foreach (var player in Enumerable.Range(1, 3).Where(p => world.Has(p) && world.HasWindow(p) && Silo.InReach(world.Place(p).XCm, world.Place(p).ZCm)))
@@ -300,7 +300,8 @@ public class LeavingEveningTests
                     world.Press(player, (cell, _) => cell.TryMoveLocker(player, Locker.StockOf(player)[Next(4)].Id, true, world.Turn).Booking);
                     break;
                 default:
-                    world.Lift(player, 100);
+                    world.Lift(player);
+                    world.Press(player, (cell, by) => cell.TryFetchOre(player, by, world.Turn, 100).Booking);
                     break;
             }
         }

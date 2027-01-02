@@ -32,7 +32,7 @@ public class FoundryOrderTests
         }
 
         Assert.Equal(left, home);
-        Assert.True(Silo.Split(Silo.Ore, 2)[0] < FoundryOrder.WantsOre);
+        Assert.True(Silo.HalfOf(Silo.Ore) < FoundryOrder.WantsOre);
     }
 
     [Fact]

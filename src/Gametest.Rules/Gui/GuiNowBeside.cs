@@ -26,10 +26,12 @@ public static partial class GuiNow
     /// <param name="slot">The square.</param>
     internal static bool MayThrow(GuiState state, BagSlotHere slot) => Spots.IsInBag(slot.Index) && !(slot is { FeedsLamp: true, Count: 1 }) && !IsOnItsWay(state, SlotsOf(state), slot);
 
-    // The heading, which has no key: B shuts both. An item for each filled square, as in the bag.
+    // The heading, which has no key: B shuts both. In it stands the button that takes all that fits, which has none either, or why nothing of it
+    // goes. An item for each filled square, as in the bag.
     private static IEnumerable<GuiItem> OfBox(BesideHere beside, BagSlotHere? chosen) =>
     [
-        new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.TheSilo, [], null, null) { IsBeside = true },
+        new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.TheSilo, GuiWords.WhyTheRestStays(beside.Stays), null, null) { IsBeside = true },
+        .. beside.TakesAll ? [new(GuiKind.Bag, GuiPlace.Bag, string.Empty, GuiWords.TakeAll, [], null, null) { IsBeside = true, Slot = Spots.TakeAll }] : Array.Empty<GuiItem>(),
         .. beside.Slots.Select(s => OfSquare(s, chosen) with { IsBeside = true }),
     ];
 
@@ -85,8 +87,10 @@ public static partial class GuiNow
             return (fits, fits > 0 ? GuiWords.TakeOre(fits) : GuiWords.WhyNoRoom(NoMoreOre(state)));
         }
 
-        var why = GuiWords.WhyNoRoom(Backpack.Fits(inBag, Packed.Of(recipe), state.Ore));
-        var goes = HowMany(inBag, Packed.Of(recipe), slot.Count, all => Backpack.WeightG(all, state.Ore) <= Backpack.MaxWeightG && Backpack.SlotsUsed(all, state.Ore) <= Backpack.Slots);
+        // That enough goes along comes before the room, as the server asks.
+        var along = Math.Min(slot.Count, slot.GoAlong ?? slot.Count);
+        var why = along < 1 ? GuiWords.OnlyTwo : GuiWords.WhyNoRoom(Backpack.Fits(inBag, Packed.Of(recipe), state.Ore));
+        var goes = HowMany(inBag, Packed.Of(recipe), along, all => Backpack.WeightG(all, state.Ore) <= Backpack.MaxWeightG && Backpack.SlotsUsed(all, state.Ore) <= Backpack.Slots);
         return (goes, goes > 0 ? GuiWords.ToTheBag : why);
     }
 

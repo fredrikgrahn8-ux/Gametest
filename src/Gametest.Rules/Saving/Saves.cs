@@ -33,7 +33,7 @@ public static class Saves
 
     /// <summary>
     /// The silo of <paramref name="cell"/> to send this turn: its checkpoint when this server owns the silo's place and
-    /// the turn is a save turn (<see cref="Cell.SavesAt"/>) or the turn's work finished a step or took ore; else null
+    /// the turn is a save turn (<see cref="Cell.SavesAt"/>) or the turn's work finished a step or ore was booked out of it or into it; else null
     /// (also for a cell without the silo, for a silo with nothing in it worth keeping, and while a load of a fallen
     /// server's save is still awaited: sending then could overwrite what that load would give).
     /// </summary>
