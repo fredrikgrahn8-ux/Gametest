@@ -89,7 +89,7 @@ public class GuiKeysTests
     [Fact]
     public void AHoldEndsAtAQuestion()
     {
-        var state = new GuiState { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 50, 0) };
+        var state = new GuiState { BagOpen = true, Ore = 75, ChosenSlot = 0, ThrowsAway = new(0, null, 75, 0) };
         var key = new EKey();
         Look(key, true, GuiDo.Work, nowMs: 1_000);
         Assert.True(key.Works);
@@ -493,6 +493,38 @@ public class GuiKeysTests
         }
 
         Assert.Equal([EscDoes.LetsGo, EscDoes.Declines, EscDoes.ShutsBeside, EscDoes.ShutsRows, EscDoes.ShutsBag, EscDoes.Unmarks, EscDoes.WayOut], did);
+    }
+
+    // One press shuts one thing, from the top: the window that asks how many, then what hangs at the pointer, then the box.
+    [Fact]
+    public void EscShutsTheWindowThenLetsGoThenShutsTheBox()
+    {
+        Assert.Equal(EscDoes.ShutsSplit, GuiKeys.Esc(false, false, false, true, false, true, false, splits: true));
+        Assert.Equal(EscDoes.LetsGo, GuiKeys.Esc(false, true, false, true, false, true, false));
+        Assert.Equal(EscDoes.ShutsBeside, GuiKeys.Esc(false, false, false, true, false, true, false));
+        Assert.Equal(EscDoes.WayOut, GuiKeys.Esc(true, false, false, true, false, true, false, splits: true));
+        Assert.Equal(EscDoes.ShutsSplit, GuiKeys.Esc(false, true, true, true, true, true, true, splits: true));
+    }
+
+    // The wheel neither chooses another square nor moves the camera, and E and 1 do nothing, while a number is asked for or something hangs. The countdown
+    // beside the bag names B as ever.
+    [Fact]
+    public void TheWheelAndEWaitForTheNumberAndForWhatHangs()
+    {
+        var open = GuiStates.BesideTheBag[0].State;
+        Assert.Equal((WheelDo.Choose, GuiDo.Cross), Does(open));
+        Assert.Equal((WheelDo.Keep, GuiDo.None), Does(open with { Asks = new(Spots.BoxFirst, 25, "13") }));
+        Assert.Equal((WheelDo.Keep, GuiDo.None), Does(open with { Asks = new(Spots.BoxFirst, 25, string.Empty) }));
+        Assert.Equal((WheelDo.Keep, GuiDo.None), Does(open with { Hangs = (Spots.BoxFirst, 13) }));
+
+        static (WheelDo, GuiDo) Does(GuiState state)
+        {
+            var items = GuiNow.Of(state, Learned.Nothing, false);
+            var e = new EKey();
+            e.Look(false, items, state, 0);
+            Assert.Equal(GuiNow.EDoes(items), e.Look(true, items, state, 60_000));
+            return (GuiKeys.Wheel(items), GuiNow.EDoes(items));
+        }
     }
 
     // The card that is up is what Esc takes away, and what counts is what it stops: the mark is as it was.

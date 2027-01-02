@@ -1,4 +1,5 @@
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -50,6 +51,22 @@ public sealed class DistressFacts
     /// <summary>What came of the last press at a backpack, and when, in milliseconds; null before the first.</summary>
     public (Emptied What, long AtMs)? Taken { get; private set; }
 
+    /// <summary>
+    /// What stopped the rest at that press, of the two that want room: it is said for as long as the press is news, and is kept from the first
+    /// picture where it is so in the bag, which comes behind the word of what was taken. Null while there is none, and it is asked of the bag as it is.
+    /// </summary>
+    public BackpackFit? NoMore { get; private set; }
+
+    /// <summary>Once a picture: what more ore the bag lacks now, by the server's count of it (<see cref="Gui.GuiMatch.WhyNoMoreOre"/>).</summary>
+    /// <param name="noMore">Why no more goes in; it fits while more does.</param>
+    public void LookAtBag(BackpackFit noMore)
+    {
+        if (NoMore is null && Taken is { What: var told } && ((EmptiedStays)told.Stays).HasFlag(EmptiedStays.Room) && (noMore != BackpackFit.Fits || told.What != (byte)EmptiedWhat.Took))
+        {
+            NoMore = noMore == BackpackFit.NoSlot ? BackpackFit.NoSlot : BackpackFit.TooHeavy;
+        }
+    }
+
     /// <summary>Takes a message from the server; one that is not of this changes nothing.</summary>
     /// <param name="message">The message.</param>
     /// <param name="nowMs">The time, in milliseconds.</param>
@@ -64,7 +81,7 @@ public sealed class DistressFacts
                 Near = near.Backpack > 0 ? near : null;
                 break;
             case Emptied emptied:
-                Taken = (emptied, nowMs);
+                (Taken, NoMore) = ((emptied, nowMs), null);
                 break;
         }
     }

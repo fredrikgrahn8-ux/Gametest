@@ -115,16 +115,11 @@ public class ThingBookingsTests
     }
 
     [Fact]
-    public void TakingOreMovesItFromTheSiloToThePlayer()
+    public void FetchingOreMovesItFromTheSiloToThePlayerOnce()
     {
-        var request = ThingBookings.TakeOre(1, 450);
+        var request = ThingBookings.FetchOre(1, 450, 1_000, new BookedBy(1, 1), 50);
 
-        Assert.Equal("take-ore-1000000-1", request.Key);
-        Assert.Equal("thing:1000000", request.From);
-        Assert.Equal("player:1", request.To);
-        Assert.Equal(450, request.Amount);
-        Assert.Equal(LedgerAssets.Ore, request.Asset);
-        Assert.Equal("lifted aboard", request.Reason);
+        Assert.Equal(("thing:1000000", "player:1", 450L, LedgerAssets.Ore), (request.From, request.To, request.Amount, request.Asset));
 
         var book = new LedgerBook();
         book.Book(ToTransfer(ThingBookings.FillSilo()));
@@ -132,9 +127,6 @@ public class ThingBookingsTests
         Assert.Equal(BookOutcome.Duplicate, book.Book(ToTransfer(request)));
         Assert.Equal(550, book.BalanceOf("thing:1000000", LedgerAssets.Ore));
         Assert.Equal(450, book.BalanceOf("player:1", LedgerAssets.Ore));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.TakeOre(0, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.TakeOre(1, 0));
     }
 
     [Fact]
@@ -143,7 +135,7 @@ public class ThingBookingsTests
         var request = ThingBookings.FetchOre(3, 10, 25, new BookedBy(2, 7), 1234);
 
         Assert.Equal(
-            ("fetch-ore-1000000-3-2-7-1234", "thing:1000000", "player:3", 10L, LedgerAssets.Ore, "fetched from the silo"),
+            ("fetch-ore-1000000-3-2-7-1234-25", "thing:1000000", "player:3", 10L, LedgerAssets.Ore, "fetched from the silo"),
             (request.Key, request.From, request.To, request.Amount, request.Asset, request.Reason));
         Assert.Empty(request.And);
         Assert.Equal([new BookExpect("thing:1000000", LedgerAssets.Ore, 25)], request.Expects);
@@ -155,7 +147,7 @@ public class ThingBookingsTests
     {
         var book = new LedgerBook();
         book.Book(ToTransfer(ThingBookings.FillSilo()));
-        book.Book(ToTransfer(ThingBookings.TakeOre(1, 975)));
+        book.Book(ToTransfer(OldBookings.TakeOre(1, 975)));
         var first = ToTransfer(ThingBookings.FetchOre(1, 10, 25, new BookedBy(1, 1), 50));
 
         Assert.Equal(BookOutcome.Booked, book.Book(first));

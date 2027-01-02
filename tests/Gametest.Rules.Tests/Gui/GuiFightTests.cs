@@ -316,7 +316,7 @@ public class GuiFightTests
     public void WhoeverIsHitAtWorkIsToldThatTheHandsAreBusy()
     {
         PressShown Not(FightRefusal why) => new(0, Burst, false, why);
-        foreach (var stands in new Word[] { new(WordKind.Hit, 8), new(WordKind.OreTaken, 100), new(WordKind.NotByItself, (int)SafelyReason.Heard, Silo.Steps[0]) })
+        foreach (var stands in new Word[] { new(WordKind.Hit, 8), new(WordKind.BuoysAhead), new(WordKind.NotByItself, (int)SafelyReason.Heard, Silo.Steps[0]) })
         {
             var says = new GameSays();
             says.Say(stands, 0);

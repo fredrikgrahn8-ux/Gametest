@@ -158,8 +158,8 @@ public class BackpackTextTests
     [Fact]
     public void TheOreIsInTheBackpackWithTheRest()
     {
-        Assert.Equal("backpack 20.0 of 30 kg, 10 of 16 slots", BackpackText.Line([], 500));
-        Assert.Equal("backpack 26.0 of 30 kg, 11 of 16 slots", BackpackText.Line([GearThings.CuttingTorch], 500));
-        Assert.Equal("backpack 30.0 of 30 kg, 15 of 16 slots", BackpackText.Line([], 750));
+        Assert.Equal("backpack 20.0 of 30 kg, 2 of 16 slots", BackpackText.Line([], 500));
+        Assert.Equal("backpack 26.0 of 30 kg, 3 of 16 slots", BackpackText.Line([GearThings.CuttingTorch], 500));
+        Assert.Equal("backpack 30.0 of 30 kg, 3 of 16 slots", BackpackText.Line([], 750));
     }
 }

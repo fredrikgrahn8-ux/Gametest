@@ -2,21 +2,18 @@ namespace Gametest.Logic.Work;
 
 /// <summary>
 /// The silo: where it stands, how far a hand reaches it, and the four steps of working it. These are the AI's
-/// first figures of 20 December 2026, not the owner's; the lift's anchor figure is of 21 December 2026 (see the
-/// paragraph below the table).
+/// first figures of 20 December 2026, not the owner's.
 /// <list type="table">
 /// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses; then the hands it needs</description></listheader>
 /// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore; one hand</description></item>
 /// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore; one hand; fast breaks the lock (with Repairs)</description></item>
 /// <item><term>free the ore tank</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth; one hand</description></item>
-/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands; fast on one anchor point</description></item>
+/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands</description></item>
 /// </list>
 /// The order (<see cref="Before"/>): break the casing first; bypass the lock and free the ore tank after the casing,
 /// side by side; lift aboard after both.
-/// The AI's first figures of 21 December 2026, not the owner's: the fast lift's price is one anchor point (quiet and
-/// safe: two), and no ore; at the lift's finish the ore left in the silo is taken by the hands that lifted it
-/// (<see cref="Split"/>): one hand takes it all; of two, the lower id takes <c>ore - ore / 2</c> and the other
-/// <c>ore / 2</c>, so the odd ore goes to the lower id.
+/// The fast lift costs its noise, and no ore. The lift gives nobody anything, by the owner's word of 28 December 2026: the silo stands open with
+/// its ore, and whoever stands at it takes what they want.
 /// The lock is worn 30 percent (<see cref="Numbers"/>); below 50 percent its alarm counts down in the fast and the
 /// safe way, half way through the step, for 10 seconds. The casing's wall is 12 mm; from 10 mm it binds on the cut in
 /// the fast and the safe way, a quarter into the step, for 10 seconds, and unanswered the step is done over.
@@ -73,7 +70,7 @@ public static class Silo
         Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
         Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3), fastBreaks: true),
         Step("free the ore tank", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
-        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2, oneAnchor: true),
+        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2),
     ];
 
     /// <summary>
@@ -110,21 +107,10 @@ public static class Silo
         return (dx * dx) + (dz * dz) <= (long)ReachCm * ReachCm;
     }
 
-    /// <summary>Splits the ore between the hands that lifted it; the odd ore goes to the first.</summary>
+    /// <summary>Half of a pile of ore; the odd ore is in the half.</summary>
     /// <param name="ore">The ore, 0 or more.</param>
-    /// <param name="hands">The hands, 1 or 2.</param>
-    /// <returns>One share for each hand.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ore"/> is below 0 or <paramref name="hands"/> is not 1 or 2.</exception>
-    public static IReadOnlyList<int> Split(int ore, int hands)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(ore);
-        return hands switch
-        {
-            1 => [ore],
-            2 => [ore - (ore / 2), ore / 2],
-            _ => throw new ArgumentOutOfRangeException(nameof(hands), hands, "one hand or two"),
-        };
-    }
+    /// <returns>The half.</returns>
+    public static int HalfOf(int ore) => (ore + 1) / 2;
 
     private static JobStep Step(
         string name,
@@ -133,7 +119,6 @@ public static class Silo
         (int Seconds, int Sound, int Vibration) safe,
         int fastOre = 0,
         int hands = 1,
-        bool oneAnchor = false,
         bool fastBreaks = false) =>
         new(
             new(name, fast.Seconds, fast.Sound, fast.Vibration),
@@ -141,6 +126,5 @@ public static class Silo
             new(name, safe.Seconds, safe.Sound, safe.Vibration),
             fastOre,
             hands,
-            oneAnchor,
             fastBreaks);
 }

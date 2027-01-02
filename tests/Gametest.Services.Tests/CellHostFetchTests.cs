@@ -9,6 +9,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Ledger;
 using NATS.Client.Core;
 
 namespace Gametest.Services.Tests;
@@ -26,7 +27,7 @@ public class CellHostFetchTests
     {
         var book = new LedgerBook();
         Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(ThingBookings.FillSilo())));
-        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(ThingBookings.TakeOre(8, 975))));
+        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(OldBookings.TakeOre(8, 975))));
         var preset = Preset.Parse(Json);
         var map = preset.Partition.ToMap(1, []);
         var published = new ConcurrentQueue<object>();

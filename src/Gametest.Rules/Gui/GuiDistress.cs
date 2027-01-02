@@ -41,7 +41,7 @@ public sealed record BackpackHere(int Id, int Ore, int Things)
     public bool Fits { get; init; }
 
     /// <summary>Why some of it stays.</summary>
-    public EmptiedStays Stays { get; init; }
+    public RestStays Stays { get; init; }
 }
 
 /// <summary>Where the player's own backpack lies.</summary>

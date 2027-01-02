@@ -77,8 +77,8 @@ public static partial class GuiStates
         new("the lift, together", new GuiState { Silo = Lift(0b1000) with { NeedsTwo = false, Working = true, SecondsDone = 5 } }) { Still = 8 },
         new("your comrade is at the lock without its tool", new GuiState { Carried = [ToolInBag], Silo = Two(1, 0b001, 0b010) with { Pause = JobPause.OtherHand }, Comrade = new(2, ThingKind.Tool) }) { Still = 5 },
         new("the server asks for a new press", new GuiState { Silo = Two(2, 0b001, 0) with { BegunByOther = true, SecondsDone = 9, Pause = JobPause.PressAgain } }) { Still = 4 },
-        new("the ore is yours", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 450, Ore = 0 }, Ore = 450, Word = new(WordKind.OreTaken, 450), Goal = Home }) { Still = 8 },
-        new("the ore is yours, and some is left", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 475, Ore = 25 }, Ore = 475, Carried = [ToolInBag, TorchInHand with { Place = GearPlace.None }], Word = new(WordKind.OreTaken, 475) { Left = 25 } }) { Still = 8 },
+        new("the ore is yours", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 500, Ore = 0 }, Ore = 500, Goal = Home }) { Still = 8 },
+        new("the silo stands open, and nobody has taken anything", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 0, Ore = 1_000 }, Carried = [ToolInBag, TorchInHand with { Place = GearPlace.None }] }) { Still = 8 },
         new("room for what is left", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 475, Ore = 25 }, Ore = 475, Carried = [ToolInBag], Thing = GearThings.CuttingTorch, Goal = Home }) { Still = 8 },
         new("the ore is yours, and the lock is broken", new GuiState { Silo = Mend(0, WorkWay.Fast), Ore = 450, Carried = [ToolInHand], Goal = Home }) { Still = 8 },
         new("held for you", new GuiState { Silo = Two(1, 0b001, 0) with { Working = true, SecondsDone = 9, HeldForYou = true }, KeysElsewhere = true }) { Still = 6 },
@@ -113,7 +113,17 @@ public static partial class GuiStates
         new("the silo open, and nothing in it", BesideTheSilo with { Beside = new(BesideKind.Silo, []), ChosenSlot = 0 }) { Still = 10 },
         new("a thing held", BesideTheSilo with { ChosenSlot = 1, HeldSlot = 1 }) { Still = 10 },
         new("asks, with Confirm and Decline", BesideTheSilo with { ChosenSlot = 1, ThrowsAway = new(1, CellThings.Cassette, 1, 7_000) }) { Still = 10 },
+        new("how many", APart with { Asks = new(Spots.BoxFirst, 225, "175") }) { Still = 10 },
+        new("how many, and nothing typed", APart with { Asks = new(Spots.BoxFirst, 225, string.Empty) }) { Still = 10 },
+        new("25 ore at the pointer", APart with { Hangs = (Spots.BoxFirst, 25) }) { Still = 10 },
     ];
+
+    // With much ore in the silo, of which the bag has room for some; while a part is asked for or hangs the button that takes all is away.
+    private static GuiState APart => BesideTheSilo with
+    {
+        Silo = Two(4, 0b1111, 0) with { Holds = 100, Ore = 550, Inside = 4 },
+        Beside = BesideTheSilo.Beside! with { Slots = [new(Spots.BoxFirst, null, 550, 0), .. BesideTheSilo.Beside!.Slots.Skip(1)], TakesAll = false },
+    };
 
     // After the lift: 25 ore left, a torch that somebody put there, and a pile of cell packs.
     private static GuiState BesideTheSilo => new()
@@ -122,7 +132,7 @@ public static partial class GuiStates
         Silo = Two(4, 0b1111, 0) with { Holds = 100, Ore = 25, Inside = 4 },
         Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }, Cassette],
         Ore = 100,
-        Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 25, 0), new(Spots.BoxFirst - 1, GearThings.CuttingTorch, 1, 0), new(Spots.BoxFirst - 2, CellThings.Pack, 3, 500) { AllWh = 1_500 }]),
+        Beside = new(BesideKind.Silo, [new(Spots.BoxFirst, null, 25, 0), new(Spots.BoxFirst - 1, GearThings.CuttingTorch, 1, 0), new(Spots.BoxFirst - 2, CellThings.Pack, 3, 500) { AllWh = 1_500 }]) { TakesAll = true },
         ChosenSlot = Spots.BoxFirst,
     };
 

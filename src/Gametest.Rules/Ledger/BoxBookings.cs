@@ -40,20 +40,20 @@ public static class BoxBookings
 
     /// <summary>
     /// A player puts ore back in the silo. Only while just what the cell server knows of lies there, as
-    /// <see cref="ThingBookings.FetchOre"/>, so that what it reckons lies there afterwards is so.
+    /// <see cref="ThingBookings.FetchOre"/>, so that what it reckons lies there afterwards is so; and that is in the key, as there.
     /// </summary>
     /// <param name="player">The player, 1 or more.</param>
     /// <param name="ore">The ore put back, 1 or more.</param>
     /// <param name="inside">The ore that lies in the silo before it, 0 or more.</param>
     /// <param name="by">The cell server and its fencing number.</param>
     /// <param name="turn">The turn.</param>
-    /// <returns>The booking <c>stow-ore-&lt;silo&gt;-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
+    /// <returns>The booking <c>stow-ore-&lt;silo&gt;-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;-&lt;inside&gt;</c>.</returns>
     public static BookRequest OreIn(int player, int ore, int inside, BookedBy by, uint turn)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(inside);
-        return new(Key($"stow-ore-{Silo.ThingId}-{player}-{by.Server}-{by.Fence}-{turn}"), LedgerAccount.Player(player), TheSilo, ore, "put back in the silo", LedgerAssets.Ore)
+        return new(Key($"stow-ore-{Silo.ThingId}-{player}-{by.Server}-{by.Fence}-{turn}-{inside}"), LedgerAccount.Player(player), TheSilo, ore, "put back in the silo", LedgerAssets.Ore)
         {
             Expects = [new BookExpect(TheSilo, LedgerAssets.Ore, inside)],
         };
