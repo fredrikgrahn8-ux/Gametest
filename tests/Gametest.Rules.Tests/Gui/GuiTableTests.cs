@@ -60,12 +60,18 @@ public class GuiTableTests
     {
         var open = Cases().Where(c => c.State is { BagOpen: true, Beside: not null } && !c.Name.EndsWith("is on its way", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(open);
-        Assert.All(open, c => Assert.True(c.State.Beside!.TakesAll == c.State.Beside.Slots.Any(s => GoesOver(c.State, s.Index)), c.Name));
-        Assert.All(open, c => Assert.True(c.State.Beside!.Stays != RestStays.None == (!c.State.Beside.TakesAll && c.State.Beside.Slots.Count > 0), c.Name));
+        Assert.All(open, c => Assert.True(c.State.Beside!.TakesAll == (Moves(c.State) && !IsInHand(c.State)), c.Name));
+        Assert.All(open, c => Assert.True(c.State.Beside!.Stays != RestStays.None == (!Moves(c.State) && c.State.Beside.Slots.Count > 0), c.Name));
+        Assert.Contains(open, c => IsInHand(c.State));
+
+        static bool Moves(GuiState state) => state.Beside!.Slots.Any(s => GoesOver(state, s.Index));
+
+        // While a number is asked for or a part hangs the button is away.
+        static bool IsInHand(GuiState state) => state.Asks is not null || state.Hangs is not null;
     }
 
     private static bool GoesOver(GuiState state, int spot) =>
-        GuiNow.EDoes(GuiNow.Of(state with { ChosenSlot = spot, HeldSlot = null, ThrowsAway = null }, Learned.Nothing, false)) == GuiDo.Cross;
+        GuiNow.EDoes(GuiNow.Of(state with { ChosenSlot = spot, HeldSlot = null, ThrowsAway = null, Asks = null, Hangs = null }, Learned.Nothing, false)) == GuiDo.Cross;
 
     internal static IEnumerable<(string Name, GuiState State)> Cases()
     {
@@ -263,6 +269,9 @@ public class GuiTableTests
         yield return ("the box: too heavy, and only two go along", full with { Beside = full.Beside! with { Stays = RestStays.TooHeavy | RestStays.Along } });
         yield return ("the box: what was asked for is on its way", open with { Beside = open.Beside! with { TakesAll = false } });
         yield return ("the box: a thing in it held", open with { HeldSlot = Spots.BoxFirst });
+        yield return ("a part: how many of a pile in the bag", open with { Carried = [.. Enumerable.Repeat(Pack, 5)], Ore = 0, ChosenSlot = 0, Asks = new(0, 5, "3"), Beside = open.Beside! with { TakesAll = false } });
+        yield return ("a part: 0 is no number", open with { ChosenSlot = Spots.BoxFirst, Asks = new(Spots.BoxFirst, 25, "0"), Beside = open.Beside! with { TakesAll = false } });
+        yield return ("a part: two of a pile hang, out of the bag", open with { Carried = [.. Enumerable.Repeat(Pack, 5)], Ore = 0, ChosenSlot = 0, Hangs = (0, 2), Beside = open.Beside! with { TakesAll = false } });
         yield return ("a thing held, the silo shut", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, HeldSlot = 0 });
         yield return ("throw it away: a tool", new() { BagOpen = true, Carried = [Tool], ChosenSlot = 0, ThrowsAway = new(0, GearThings.TestTool, 1, 0) });
         yield return ("throw it away: a pile of cell packs", new() { BagOpen = true, Carried = [.. Enumerable.Repeat(Pack, 5)], ChosenSlot = 0, ThrowsAway = new(0, CellThings.Pack, 5, 500) { AllWh = 2_500 } });

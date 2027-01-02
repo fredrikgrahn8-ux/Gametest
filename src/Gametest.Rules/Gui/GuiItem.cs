@@ -23,7 +23,7 @@ public enum GuiKind
 
     /// <summary>
     /// The open bag: its heading, an item for each filled slot, the same for what stands beside it (<see cref="GuiItem.IsBeside"/>), the
-    /// line that throws away while something is held, and last the chosen one's own line or the question in its place. Or the
+    /// line that throws away while something is held, and last the chosen one's own line, or the question or the window that asks how many in its place. Or the
     /// locker's or the bank's rows.
     /// </summary>
     Bag,
@@ -79,6 +79,12 @@ public enum GuiDo
 
     /// <summary>Asks whether something is to be thrown away for good. No key does it: it is answered by a click (<see cref="Spots.AnswerOf"/>).</summary>
     ThrowAway,
+
+    /// <summary>Asks how many of a stack are to go over. No key of the match does it: the number, the slider and the two buttons are the window's own.</summary>
+    HowMany,
+
+    /// <summary>Says what hangs at the pointer, which a click lays down (<see cref="StackHand"/>). No key does.</summary>
+    Hangs,
 
     /// <summary>Takes what fits out of a backpack that somebody left.</summary>
     Empty,
@@ -220,6 +226,9 @@ public sealed record GuiItem(
 
     /// <summary>How far that piece reaches now, 0 to 1: it runs out towards <see cref="Progress"/>. Null when there is none.</summary>
     public float? PaleNow { get; init; }
+
+    /// <summary>Whether it is a button that does nothing now, and is drawn so.</summary>
+    public bool Dim { get; init; }
 
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }

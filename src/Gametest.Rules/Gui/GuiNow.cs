@@ -426,7 +426,7 @@ public static partial class GuiNow
     };
 
     // The heading, whose line is what the bag weighs and how far it would sink, or rise, by what is chosen; what lies in each slot;
-    // what stands beside it; the line that throws away; and last the chosen one's own line, or the question about it with its two buttons. A countdown
+    // what stands beside it; the line that throws away; and last the chosen one's own line, or the question about it with its two buttons, or the window that asks how many of it. A countdown
     // names B and never E while the bag is open, so the chosen thing has it.
     private static IEnumerable<Draft> OfBag(GuiState state)
     {
@@ -434,16 +434,21 @@ public static partial class GuiNow
         var weighs = Backpack.WeightG([.. Loose(state).Select(Packed.Of)], state.Ore);
         var chosen = state.ThrowsAway ?? (state.ChosenSlot is { } at ? LiesAt(state, at) : null);
         var asks = state.ThrowsAway is not null;
-        var (line, then) = chosen is null ? default : asks ? (null, weighs - WeighsG(chosen, chosen.Count)) : OfChosenSlot(state, slots, chosen, weighs);
+        var (last, then) = chosen is null ? ([], null)
+            : asks ? (OfQuestion(chosen), weighs - WeighsG(chosen, chosen.Count))
+            : state.Asks is { } howMany ? OfAsking(howMany, chosen, weighs)
+            : AsLast(state.Hangs is { } hangs ? OfHanging(chosen, hangs.Count, weighs) : OfChosenSlot(state, slots, chosen, weighs));
         yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state), state.Ore)], state.Beside is null ? GuiWords.BagWhy : GuiWords.BagBesideWhy, slots.Count > 0 || state.Beside is not null ? OfAll(weighs) : null)
         {
             Rest = then is { } left ? OfAll(left) : null,
         });
         IEnumerable<GuiItem> under = [.. slots.Select(s => OfSquare(s, chosen)), .. state.Beside is { } beside ? OfBox(beside, chosen) : [], .. OfThrowing(state)];
-        foreach (var item in under.Concat(asks ? OfQuestion(chosen!) : line is null ? [] : [line]))
+        foreach (var item in under.Concat(last))
         {
             yield return new(item);
         }
+
+        static (IEnumerable<GuiItem> Items, long? ThenG) AsLast((GuiItem Item, long? ThenG) line) => ([line.Item], line.ThenG);
     }
 
     private static float OfAll(long weightG) => Math.Clamp((float)weightG / Backpack.MaxWeightG, 0f, 1f);

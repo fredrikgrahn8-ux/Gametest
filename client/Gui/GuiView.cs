@@ -18,6 +18,7 @@ public partial class GuiView : Control
     private BagPlaces? places;
     private IReadOnlyList<GuiMark> laid = [];
     private (string Says, Vector2 At)? pointed;
+    private (string Says, Vector2 At)? hangs;
     private Control veil = null!;
     private BackBufferCopy world = null!;
     private Control shadow = null!;
@@ -172,6 +173,19 @@ public partial class GuiView : Control
         return Marks.Any(m => m.Part == GuiPart.Pointed);
     }
 
+    /// <summary>Shows what hangs at the pointer, over all else. The rest is not laid out anew for it either.</summary>
+    /// <param name="says">The words, in one line; null for nothing.</param>
+    /// <param name="at">Where the pointer is, in the view's pixels.</param>
+    internal void ShowHangs(string? says, Vector2 at)
+    {
+        (string Says, Vector2 At)? now = says is null ? null : (says, at.Round());
+        if (now != hangs)
+        {
+            hangs = now;
+            Put();
+        }
+    }
+
     /// <summary>Shows the start's screen from now on, over all of the window, and no items.</summary>
     /// <param name="now">How far it has come.</param>
     internal void ShowStart(StartNow now)
@@ -258,6 +272,7 @@ public partial class GuiView : Control
         }
 
         var marks = pointed is { } on && start is null ? [.. laid, .. GuiLayout.OfPointed(on.Says, on.At, Size, laid)] : laid;
+        marks = hangs is { } part && start is null ? [.. marks, .. GuiLayout.OfHanging(part.Says, part.At, Size)] : marks;
         Leave(marks);
         foreach (var mark in marks)
         {

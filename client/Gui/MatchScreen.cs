@@ -60,7 +60,7 @@ public partial class MatchScreen : Control
 
         view.Show(Items, targetAt, markedAt);
 
-        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability or GuiKind.Marked) && !IsOfTheChosen(i)).Select(Told));
+        var says = string.Join(" | ", Items.Where(i => i.Kind is not (GuiKind.Dots or GuiKind.Ability or GuiKind.Marked) && i.Slot != Spots.Slider && !IsOfTheChosen(i)).Select(Told));
         if (says != told)
         {
             told = says;
@@ -83,6 +83,15 @@ public partial class MatchScreen : Control
     /// <returns>Whether they are on the screen: beside other words there can be no room for them.</returns>
     public bool Points(string? says, Vector2 at) => view.ShowPointed(says, at) && Visible;
 
+    /// <summary>Shows what hangs at the pointer, beside it, from now on.</summary>
+    /// <param name="says">The words (<see cref="GuiNow.AtThePointer"/>); null for nothing.</param>
+    /// <param name="at">Where the pointer is.</param>
+    public void Hangs(string? says, Vector2 at) => view.ShowHangs(says, at);
+
+    /// <summary>How far along the slider of the window that asks how many a place is, 0 to 1 (<see cref="BagSplit.ShareAt"/>).</summary>
+    /// <param name="at">The place.</param>
+    public float ShareAt(Vector2 at) => view.Places?.Splits?.ShareAt(at.X) ?? 0;
+
     /// <summary>What is at a place in the open bag, by <see cref="Spots"/>, or null for nothing.</summary>
     /// <param name="at">The place.</param>
     public int? SlotAt(Vector2 at) => view.SlotAt(at);
@@ -92,17 +101,17 @@ public partial class MatchScreen : Control
     public bool IsOnWindow(Vector2 at) => Visible && view.IsOnWindow(at);
 
     // The chosen one's own line in the bag: the pointer goes over many on its way to one, and what is done with it says so itself.
-    // The question whether it is to be thrown away is another matter.
-    private bool IsOfTheChosen(GuiItem item) => item is { Kind: GuiKind.Bag, Slot: null, IsBeside: false, Key: not "B", Does: not GuiDo.ThrowAway } && Items.Any(i => i.Slot is not null);
+    // The question whether it is to be thrown away, and the window that asks how many, are another matter.
+    private bool IsOfTheChosen(GuiItem item) => item is { Kind: GuiKind.Bag, Slot: null, IsBeside: false, Key: not "B", Does: not (GuiDo.ThrowAway or GuiDo.HowMany) } && Items.Any(i => i.Slot is not null);
 
-    // The words with the seconds left out, which count by themselves: a line for each change, and not one each second.
+    // The words with the seconds left out, which count by themselves, and without the weight of what is typed: a line for each change, and not one each second or digit.
     private static string Told(GuiItem item)
     {
         var key = item.Key.Length > 0 ? $"[{item.Key}] " : "";
         var says = item.KeySays.Length > 0 ? item.KeySays + " " : "";
         IEnumerable<string> words = item.Action.Length > 0
             ? [item.Title, item.Reach, .. item.Facts, says + key + item.Action]
-            : [says + key + item.Title, .. item.Facts];
+            : [says + key + item.Title, .. item.Does == GuiDo.HowMany ? [] : item.Facts];
         var aside = item.AsideKey.Length > 0 ? $"[{item.AsideKey}] {item.Aside}" : item.Aside;
         return Seconds().Replace(string.Join(", ", words.Append(aside).Where(w => w.Length > 0)), "# s");
     }

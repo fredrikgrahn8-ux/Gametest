@@ -38,6 +38,34 @@ public static partial class GuiWords
     /// <summary>The button that says no.</summary>
     public const string Decline = "Decline";
 
+    /// <summary>What the window asks that Ctrl and a click on a stack bring.</summary>
+    public const string HowManyAsks = "How many?";
+
+    /// <summary>The button that says that number.</summary>
+    public const string Ok = "OK";
+
+    /// <summary>The button that shuts that window.</summary>
+    public const string Cancel = "Cancel";
+
+    /// <summary>What a click does with what hangs at the pointer out of what stands beside the bag.</summary>
+    public const string LayInBag = "lay it in the bag";
+
+    /// <summary>The same with what is out of the bag.</summary>
+    public const string LayInSilo = "lay it in the silo";
+
+    /// <summary>What hangs at the pointer: "25 ore", "3 cell packs", "1 cell pack".</summary>
+    /// <param name="slot">The square that it is of.</param>
+    /// <param name="count">How much of it.</param>
+    public static string AtThePointer(BagSlotHere slot, int count)
+    {
+        var part = (slot ?? throw new ArgumentNullException(nameof(slot))) with { Count = count };
+        return slot.Recipe is null ? AllInSlot(part) : Text($"{count} ") + Lower(AllInSlot(part));
+    }
+
+    /// <summary>What it is asked how many of, with all that lie there: "of 550 ore", "of 5 cell packs".</summary>
+    /// <param name="slot">The square.</param>
+    public static string OfThese(BagSlotHere slot) => "of " + AtThePointer(slot, (slot ?? throw new ArgumentNullException(nameof(slot))).Count);
+
     /// <summary>"take 25 ore".</summary>
     public static string TakeOre(int ore) => "take " + LooseOre(ore);
 

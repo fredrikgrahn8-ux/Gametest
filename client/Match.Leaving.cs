@@ -48,8 +48,8 @@ public partial class Match
         }
 
         var isBesideOpen = bagOpen && besideOpen.Told is not null && GuiMatch.IsBesideOpen(sees);
-        var does = GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null, bagHand.Asked is not null, isBesideOpen, outpost.RowsOpen, bagOpen, markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing);
-        if (bagHand.Asked is not null && does != EscDoes.Declines)
+        var does = GuiKeys.Esc(leaving.TakesEscape, Drags || bagHand.Held is not null || stackHand.Hangs is not null, bagHand.Asked is not null, isBesideOpen, outpost.RowsOpen, bagOpen, markHeld.Holds(now) || thingMark.Held.Kind != PointedKind.Nothing, splits: stackHand.Asks is not null);
+        if ((bagHand.Asked is not null && does != EscDoes.Declines) || (stackHand.Spot is not null && does == EscDoes.WayOut))
         {
             DragIsLetGo();
         }
@@ -67,6 +67,9 @@ public partial class Match
         screenAtMs = 0;
         switch (does)
         {
+            case EscDoes.ShutsSplit:
+                GD.Print("match: Esc shuts the window that asks how many");
+                break;
             case EscDoes.LetsGo:
                 GD.Print("match: Esc lets go");
                 break;

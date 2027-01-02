@@ -55,7 +55,7 @@ public partial class Match
 
     // Whether the pointer is the world's: seen, free, with no button down and beside the windows, for one who has the controls and sees the match.
     private bool PointsAtTheWorld => Plays && start?.IsSeen != false && timeline is null && lostBecause is null && !finished
-        && !gamepadPlays && !mouseHand.IsDown && pointerAt is { } at && screen?.IsOnWindow(at) == false;
+        && !gamepadPlays && !mouseHand.IsDown && pointerAt is { } at && screen?.IsOnWindow(at) == false && stackHand.Hangs is null;
 
     // Whether the pointer is the open bag's, with its window's button down or without.
     private bool PointsInBag => bagOpen && !Drags;
@@ -288,6 +288,7 @@ public partial class Match
         }
 
         ShowPointed();
+        ShowHangs();
         foreach (var (id, other) in others)
         {
             other.Node.IsPointedAt = !oldScreen && pointed == new Pointed(PointedKind.Player, id);
@@ -303,6 +304,9 @@ public partial class Match
     }
 
     private void ShowPointed() => pointed = screen?.Points(pointedSays, pointerAt ?? Vector2.Zero) == true ? asked : default;
+
+    // What hangs at the pointer goes where that goes, in every picture. A pointer that is hidden has nothing beside it.
+    private void ShowHangs() => screen?.Hangs(Drags || gamepadPlays || pointerAt is null ? null : GuiNow.AtThePointer(screenState), pointerAt ?? Vector2.Zero);
 
     // What the pointer is on for a press of now: what its name says, and where it has moved since that was asked, what its name would say there. Under one that stands still it is
     // not asked anew: another may have stepped in, whose name nobody has seen.
@@ -409,6 +413,7 @@ public partial class Match
     {
         mouseHand.LetGo();
         bagHand.LetGo();
+        stackHand.LetGo();
         crossing.LetGo();
         gamepadPlays = false;
         FreePointer(putBack);

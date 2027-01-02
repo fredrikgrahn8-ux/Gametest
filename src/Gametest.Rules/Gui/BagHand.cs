@@ -124,7 +124,10 @@ public sealed class BagHand
         }
     }
 
-    private static bool IsSomeOf(BagSlot was, BagSlot now) => was.Kind is null ? now.Kind is null : was.Ids.Any(now.Ids.Contains);
+    /// <summary>Whether some of what lay in a square lies there still: ore, or one of the same things.</summary>
+    /// <param name="was">What lay there.</param>
+    /// <param name="now">What lies there now.</param>
+    internal static bool IsSomeOf(BagSlot was, BagSlot now) => was.Kind is null ? now.Kind is null : was.Ids.Any(now.Ids.Contains);
 
     private static bool IsAllOf(BagSlot was, BagSlot now) => was.Ore == now.Ore && was.Ids.SequenceEqual(now.Ids);
 

@@ -411,6 +411,25 @@ public class BagDropTests
         Assert.Equal([Out(LyingPackA), Out(LyingPackB)], GuiMatch.ToCross(Open, PacksInBox));
         Assert.Empty(GuiMatch.ToCross(Open, 8));
         Assert.Empty(GuiMatch.ToCross(Shut, 0));
+
+        // A part goes with its number, or as the first of the pile; never more than lies there.
+        Assert.Equal([Out(ore: 13)], GuiMatch.ToCross(Open, Spots.BoxFirst, 13));
+        Assert.Equal([In(ore: 20)], GuiMatch.ToCross(Open, 3, 20));
+        Assert.Equal([Out(LyingPackA)], GuiMatch.ToCross(Open, PacksInBox, 1));
+        Assert.Equal([In(PackA)], GuiMatch.ToCross(Open, 2, 1));
+        Assert.Equal([Out(ore: 25)], GuiMatch.ToCross(Open, Spots.BoxFirst, 300));
+        Assert.Equal([In(ore: 60)], GuiMatch.ToCross(Open, 3, 300));
+        Assert.Equal([In(PackA), In(PackB)], GuiMatch.ToCross(Open, 2, 5));
+        Assert.Empty(GuiMatch.ToCross(Open, 8, 1));
+        Assert.Empty(GuiMatch.ToCross(Shut, 3, 20));
+
+        // 13 hang, and somebody else takes the last of it: no number is ever turned into 0, which asks for all.
+        foreach (var gone in new[] { 0, -1 })
+        {
+            Assert.Empty(GuiMatch.ToCross(Open with { Beside = Open.Beside! with { Ore = gone } }, Spots.BoxFirst, 13));
+        }
+
+        Assert.Empty(GuiMatch.ToCross(Open with { Slots = [new(3, null, [], 0)], Carried = [], Ore = 0 }, 3, 13));
     }
 
     // Shift and a click sends what a drag to the other side sends, both ways and for each kind of stack; a click alone sends nothing.

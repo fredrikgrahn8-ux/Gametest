@@ -13,7 +13,7 @@ how | At most # at a time. The more ore she has, the less she gives, down to # W
 how | Both hold [E] to the end. If one lets go, it waits.
 how | Choose what to bring. What you leave stays yours.
 how | Creep with [Ctrl], and put a hill between you.
-how | Drag to move. Shift + click: straight over. You can only use what you carry.
+how | Drag to move. Shift + click: straight over. Ctrl + click: a part. You can only use what you carry.
 how | Get away, and put a hill between you.
 still "alarm" | Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
 still "alarm" | Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
