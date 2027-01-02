@@ -25,7 +25,7 @@ public sealed partial class InputMap
 
     /// <summary>Reads the input map.</summary>
     /// <param name="project">The text of project.godot.</param>
-    /// <param name="code">The text of client code that reads a key by itself, past the input map, as F4 is read in LandView.cs.</param>
+    /// <param name="code">The text of client code that reads a key by itself, past the input map, as F4 is read in LandView.cs and N in Match.cs.</param>
     public InputMap(string project, string code = "")
     {
         ArgumentNullException.ThrowIfNull(project);

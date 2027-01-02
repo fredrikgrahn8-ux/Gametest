@@ -84,7 +84,7 @@ public static partial class PlayRules
     // What changes with the game. A play test that has been played is a record, and is not held to it.
     private static IEnumerable<string> AsTheGameIs(PlayTest test, PlayFiles files)
     {
-        var map = new InputMap(files.Text("client/project.godot"), files.Text("client/LandView.cs"));
+        var map = new InputMap(files.Text("client/project.godot"), files.Text("client/LandView.cs") + files.Text("client/Match.cs"));
         return
         [
             .. HoldRules(test, files),

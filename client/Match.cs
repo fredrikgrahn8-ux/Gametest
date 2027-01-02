@@ -123,6 +123,10 @@ public partial class Match : Node3D
     private MeshInstance3D lockRing = null!;
     private readonly MarkHeld markHeld = new();
     private You? lastYou;
+
+    /// <summary>Whether a shot has slowed the own player, who can only walk: as the newest world state has it.</summary>
+    private bool OnlyWalks => lastYou?.OnlyWalksTurns > 0;
+
     private Label channelsPanel = null!;
     private Label suitLine = null!;
     private Label hitLine = null!;
@@ -776,6 +780,10 @@ public partial class Match : Node3D
         gamepadPlays = false;
         controlsLine.Visible = !value;
         Input.MouseMode = Input.MouseModeEnum.Visible;
+        if (heardWindow.Keys(value) is { } other)
+        {
+            handoff?.SayHears(other);
+        }
     }
 
     /// <summary>
@@ -810,6 +818,7 @@ public partial class Match : Node3D
             DisplayServer.WindowMoveToForeground();
         }
 
+        LookAtHeard();
         AskOtherToTake(Time.GetTicksMsec());
         WatchChild();
         keys.Look(land?.IsCovered == true || stackHand.Asks is not null);
@@ -894,7 +903,7 @@ public partial class Match : Node3D
             ShowAbilities();
         }
 
-        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed, WayAsked()), (long)now))
+        if (pace.Look(new(Plays, Tapped("stroll"), keys.IsDown("creep"), keys.IsDown("run"), downed, WayAsked(), OnlyWalks), (long)now))
         {
             screenAtMs = 0;
             GD.Print(pace.Shown.Walks ? "match: walks" : "match: jogs");
@@ -904,7 +913,8 @@ public partial class Match : Node3D
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = Plays && !downed && standing && !workHeld && !HasLoggedOut ? Wish() : Vector2.Zero;
-        wish += ComeAlong(delta);
+        var along = ComeAlong(delta);
+        wish += OnlyWalks ? along.LimitLength(CarriedLoad.SpeedCmPerSecond(FootSpeeds.StrollCmPerSecond, carriedG) / 100f) : along;
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
             x = (float)(back.XCm / 100.0);
@@ -1043,7 +1053,8 @@ public partial class Match : Node3D
             return;
         }
 
-        var target = markHeld.Holds((long)Time.GetTicksMsec()) ? markHeld.Target : null;
+        var now = (long)Time.GetTicksMsec();
+        var target = markHeld.Holds(now) ? markHeld.Target : null;
         var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
         var known = new OwnKnown
         {
@@ -1055,7 +1066,7 @@ public partial class Match : Node3D
             XCm = (int)Math.Round(x * 100f),
             ZCm = (int)Math.Round(z * 100f),
             Way = wayWanted,
-            SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
+            SinceToldMs = now - (long)jobAtMs,
             Speed = ownShownSpeed,
             Creeps = Plays && keys.IsDown("creep"),
             Strolls = pace.Strolls,
@@ -1064,6 +1075,7 @@ public partial class Match : Node3D
             HandsBusy = HandsAreBusy,
             Marks = marked is not null,
             Locks = target?.YourLock > 0,
+            TakesAim = fight?.Aim is not null || shots.FiresLongAt(OwnId, now) is not null,
             IsLampLit = lampWanted && lampThingId != 0 && lampCarried.Any(c => c.Id == lampThingId),
             Charge = PersonDeeds.ChargeLeft([.. lampCarried.Select(c => c.Recipe)], lampCharges),
         };
@@ -1072,10 +1084,10 @@ public partial class Match : Node3D
         own.IsDown(downed, lastSent, Solids);
 
         var nodes = others.Select(o => (o.Value.Node, Told: othersTold.GetValueOrDefault(o.Key))).ToArray();
-        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => OtherKnown.Of(o.Told, o.Node.ShownSpeed))]);
+        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => OtherKnownNow(o.Told, o.Node.ShownSpeed, now))]);
         for (var i = 0; i < nodes.Length; i++)
         {
-            (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].Ready ? own : null);
+            (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].MarksYou ? own : null);
             nodes[i].Node.IsDown(seen[i].Deed == Deed.Lies, nodes[i].Told?.State ?? default, Solids);
         }
     }
@@ -1143,6 +1155,7 @@ public partial class Match : Node3D
             lastSent = OwnState();
             var busy = HandsAreBusy;
             connection?.Send(pace.Tell(at, lastSent, lampWanted, workHeld, (byte)wayWanted, workHold.Presses), shotWaits.MustArrive(busy));
+            fight?.Hands(busy);
 
             // A shot that waited for free hands goes now: the state that says so went the same way as it, so the server has it first.
             var now = (long)Time.GetTicksMsec();
@@ -1493,6 +1506,14 @@ public partial class Match : Node3D
 
                 (askingUntilMs, askNextAtMs) = (pressedAt + 1_000, pressedAt);
                 AskOtherToTake(pressedAt);
+                break;
+            case InputEventKey { PhysicalKeycode: Key.N, Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false } when handoff is not null:
+                // The window without the keys is the one that is heard, or no more. No key is this one's while a number is typed.
+                if (stackHand.Asks is null)
+                {
+                    handoff.SayHears(heardWindow.Press());
+                }
+
                 break;
             case not null when @event.IsActionPressed(actionNames["release_mouse"]):
                 Escape();
@@ -1965,6 +1986,7 @@ public partial class Match : Node3D
                 break;
             case ShotsTold told when welcome is not null:
                 shots.Take(told, OwnId, (long)Time.GetTicksMsec());
+                TakeOwnBurst(told);
                 break;
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
@@ -2005,6 +2027,7 @@ public partial class Match : Node3D
         foreach (var other in change.Show)
         {
             othersTold[other.PlayerId] = other;
+            TakeAim(other, now);
             placesTold.Take(other.PlayerId, other.Place);
             var shownNow = false;
             if (!others.TryGetValue(other.PlayerId, out var entry))
@@ -2649,6 +2672,7 @@ public partial class Match : Node3D
     private void RemoveOther(int playerId)
     {
         othersTold.Remove(playerId);
+        othersAim.Remove(playerId);
         risen.Forget(playerId);
         if (others.Remove(playerId, out var gone))
         {

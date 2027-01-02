@@ -531,7 +531,9 @@ public sealed class Outbox(int receiverId)
         other.WorkJob,
         other.Hands,
         other.Strolls,
-        other.Leaves ? true : null);
+        other.Leaves ? true : null,
+        other.AimGoesAt,
+        other.AimsAtYou);
 
     /// <summary>The rare values and the effect last sent of one other, and the call it was last seen in.</summary>
     private sealed class Known(Rarely rarely, Effect effect)

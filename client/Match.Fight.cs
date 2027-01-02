@@ -1,7 +1,9 @@
 using Gametest.Logic;
 using Gametest.Logic.Fights;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Fights;
 using Gametest.Rules.Gui;
+using Gametest.Rules.Protocol;
 using Gametest.Rules.Solids;
 using Godot;
 
@@ -19,6 +21,12 @@ public partial class Match
 
     // How many of the own shots have been shown. The sound follows it (SoundTally.TakeShot).
     private int shotsShown;
+
+    // The own aim as the last picture had it, for the screen and the log.
+    private OwnAim? aimShown;
+
+    // What was told of the aim of each who takes one: the turn its shot goes in, and when that was said, in turns and by this window's clock.
+    private readonly Dictionary<int, (uint GoesAt, uint ToldIn, long AtMs)> othersAim = [];
 
     // The own shots and those that the server tells of, for the eye and for whoever else is to know of them.
     private readonly ShotsShown shots = new();
@@ -54,24 +62,38 @@ public partial class Match
         }
     }
 
-    private void PressBurst(long now)
+    private void PressBurst(long now) => PressInFight(FightAbility.ControlledBurst, WhyNot(now), now);
+
+    private void PressCover(long now) => PressInFight(FightAbility.CoveringFire, WhyNotAim(now), now);
+
+    private void PressInFight(FightAbility ability, FightRefusal known, long now)
     {
-        if (fight?.Press(FightAbility.ControlledBurst, WhyNot(now), now) is { } press)
+        if (fight?.Press(ability, known, now) is { } press)
         {
             connection?.SendReliable(press);
-            GD.Print($"match: presses {FightAbility.ControlledBurst}, number {press.Number}");
+            GD.Print($"match: presses {ability}, number {press.Number}");
         }
     }
 
     // What the server would say, as far as it can be seen here, in the order that it asks. How fast one goes is measured, as there, and
     // not read off the keys: whoever carries much runs slower, and may fire. There it is
-    // known a little later than here, and whoever has just stopped is waited for (Cell.StopsRunningTurns).
+    // known a little later than here, and whoever has just stopped is waited for (Cell.StopsTurns).
     private FightRefusal WhyNot(long now) =>
         !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
         : downed ? FightRefusal.Down
         : HandsAreBusy ? FightRefusal.HandsBusy
         : Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Running ? FightRefusal.Runs
         : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
+        : FightRefusal.None;
+
+    // For a heavy shot one stands still. That is asked of the keys and not of how fast one goes, for the speed is the last step's: whoever
+    // lets go and presses in the same movement is sent on, and the server waits for him to stand.
+    private FightRefusal WhyNotAim(long now) =>
+        !leaving.MayShoot(serverTurn) ? FightRefusal.Pause
+        : downed ? FightRefusal.Down
+        : HandsAreBusy ? FightRefusal.HandsBusy
+        : !markHeld.Holds(now) ? FightRefusal.NobodyMarked
+        : Asked() != Vector2.Zero ? FightRefusal.Moves
         : FightRefusal.None;
 
     // Once a picture, after the keys.
@@ -85,12 +107,74 @@ public partial class Match
         says.LookAtMark(markHeld.Target is not null, now);
         foreach (var shown in fight.Take(now))
         {
-            shotsShown += shown.Went ? 1 : 0;
-            shots.Own(shown, OwnId, markHeld.FiredAt(now), now);
+            // An aim is no shot: the long burst is shown when it is told.
+            if (!fight.IsHeavy(shown.Ability))
+            {
+                shotsShown += shown.Went ? 1 : 0;
+                shots.Own(shown, OwnId, markHeld.FiredAt(now), now);
+            }
+
             says.Take(shown, now);
             screenAtMs = 0;
             GD.Print($"match: {shown.Ability}, number {shown.Number}: {(shown.Went ? "goes" : $"does not go ({(shown.Why == FightRefusal.None ? "no answer" : shown.Why)})")}");
         }
+
+        if (downed)
+        {
+            fight.Falls();
+        }
+
+        fight.Feet(Signature.MovementFromSpeed((int)Math.Round(OwnSpeed() * 100)) == Movement.Still, now);
+        if (fight.Aim != aimShown)
+        {
+            aimShown = fight.Aim;
+            screenAtMs = 0;
+            GD.Print(aimShown is { } aim ? $"match: takes aim, {aim.For}" : "match: takes aim no more");
+        }
+    }
+
+    // The own heavy shot went. What is shown of it is the shots' (ShotsShown).
+    private void TakeOwnBurst(ShotsTold told)
+    {
+        if (fight is not null && told.Shots.Any(s => s.Shooter == OwnId && fight.IsHeavy((FightAbility)s.Ability)))
+        {
+            fight.Fired();
+        }
+    }
+
+    // The clock goes from when it is told. That may have come late: said again, it is counted from the time that leaves less.
+    private void TakeAim(Other told, long now)
+    {
+        var before = othersAim.GetValueOrDefault(told.PlayerId);
+        if (told.AimGoesAt == 0)
+        {
+            othersAim.Remove(told.PlayerId);
+        }
+        else if (!othersAim.TryGetValue(told.PlayerId, out var aim) || aim.GoesAt != told.AimGoesAt || AimTold.LeavesLess(aim.GoesAt, aim.ToldIn, now - aim.AtMs, serverTurn))
+        {
+            othersAim[told.PlayerId] = (told.AimGoesAt, serverTurn, now);
+        }
+
+        // It is said at once: there is a second to do something in.
+        if (othersAim.GetValueOrDefault(told.PlayerId) != before)
+        {
+            screenAtMs = 0;
+        }
+    }
+
+    // In how many seconds the shot goes that another takes aim for, for the screen; null while he takes none, and when no server tells of
+    // him any more.
+    private double? AimSecondsOf(int playerId, long now)
+    {
+        return connection?.IsUp == true && othersAim.TryGetValue(playerId, out var aim) && AimTold.SecondsLeft(aim.GoesAt, aim.ToldIn, now - aim.AtMs) is > 0 and var left ? left : null;
+    }
+
+    // Another as the window knows him. Whoever fires a long burst stands as he aimed until it is out, at whom he fires it.
+    private OtherKnown OtherKnownNow(Other? told, double speed, long now)
+    {
+        var playerId = told?.PlayerId ?? 0;
+        var known = OtherKnown.Of(told, speed, othersAim.TryGetValue(playerId, out var aim) && AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs));
+        return shots.FiresLongAt(playerId, now) is { } at ? known with { TakesAim = true, TakesAimAtYou = at == OwnId } : known;
     }
 
     // Once a picture, when all stand where they are to be drawn. Where the one who fires is not at hand, nothing of it is.

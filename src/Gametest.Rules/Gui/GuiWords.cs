@@ -97,14 +97,19 @@ public static partial class GuiWords
     public static IReadOnlyList<AbilityNow> AbilitiesOf(ThingKind tool) =>
         [.. ToolAbilities.Of(tool).Select(a => (Ability: a, Does: Does(a))).TakeWhile(a => a.Does is not null).Select(a => new AbilityNow(AbilityName(a.Ability), a.Does!))];
 
-    /// <summary>The carbine's two abilities, named in the concept (7.3) and not yet in the game.</summary>
+    // Of the bench alone, and unlike the one of cluster/fight.json, which the match has.
+    private const double BenchWalkSeconds = 2;
+
+    private const string StandStill = "Stand still to aim.";
+
+    /// <summary>The carbine's two abilities, named in the concept (7.3), as the bench has them.</summary>
     /// <param name="burstReadyIn">The seconds until the first is ready.</param>
     /// <param name="coverReadyIn">The seconds until the second is ready.</param>
     /// <returns>The two.</returns>
     public static IReadOnlyList<AbilityNow> Carbine(int burstReadyIn, int coverReadyIn) =>
     [
         ControlledBurst(burstReadyIn),
-        new("Covering Fire", "Keeps them down and spoils their aim.", coverReadyIn),
+        CoveringFire(coverReadyIn, BenchWalkSeconds),
     ];
 
     /// <summary>What 1 is in a world with a fight, which today needs no weapon in hand.</summary>
@@ -112,6 +117,13 @@ public static partial class GuiWords
     /// <param name="harm">What a hit takes (<see cref="HarmOf(FightAbilityFigures, FightFigures)"/>), or null where there is nothing to say of it.</param>
     /// <returns>It.</returns>
     public static AbilityNow ControlledBurst(int readyIn, string? harm = null) => new("Controlled Burst", "Hits hardest when your aim is at 100 %.", readyIn) { Harm = harm };
+
+    /// <summary>What 2 is in a world with a fight.</summary>
+    /// <param name="readyIn">The seconds until it is ready.</param>
+    /// <param name="onlyWalksSeconds">For how long whoever it hits can only walk; 0 for not at all.</param>
+    /// <param name="harm">As for <see cref="ControlledBurst"/>.</param>
+    /// <returns>It.</returns>
+    public static AbilityNow CoveringFire(int readyIn, double onlyWalksSeconds, string? harm = null) => new("Covering Fire", onlyWalksSeconds <= 0 ? StandStill : $"{StandStill} Whoever it hits can only walk for {Counted(Text($"{onlyWalksSeconds:0.#}"))}.", readyIn) { Harm = harm };
 
     /// <summary>The shot at the one who is marked, which today needs no weapon in hand.</summary>
     /// <param name="readyIn">The seconds until it is ready.</param>
@@ -475,6 +487,9 @@ public static partial class GuiWords
     private static string Sentence(string? words) => words is null ? string.Empty : Capital(words) + ".";
 
     private static string Join(params string[] sentences) => string.Join(' ', sentences.Where(s => s.Length > 0));
+
+    // "1 second", "2.5 seconds": by the number as it is written, and not as it was before it was rounded.
+    private static string Counted(string number) => number + (number == "1" ? " second" : " seconds");
 
     private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

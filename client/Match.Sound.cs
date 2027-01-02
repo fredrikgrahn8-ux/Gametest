@@ -1,5 +1,6 @@
 using Gametest.Client.Audio;
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -22,10 +23,13 @@ public partial class Match
     internal const double OutpostHeardMetres = 200;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
+    private const string OwnIsHeard = "the window with the keys is heard again";
 
     private readonly SoundTally soundTally = new();
     private readonly FightHeard fightHeard = new();
+    private readonly HeardWindow heardWindow = new();
     private readonly Dictionary<int, (bool Clear, double AtSeconds)> soundLines = [];
+    private string heardLogged = OwnIsHeard;
     private double soundLandAt = double.NegativeInfinity;
     private Terrain soundTerrain;
 
@@ -35,6 +39,22 @@ public partial class Match
         if (!smoke && MatchSound.Wanted(OS.GetCmdlineUserArgs()))
         {
             AddChild(new MatchSound(SoundSees, () => headingDegrees + CameraYawDegrees) { Name = "Sound", KeysAreTaken = () => stackHand.Asks is not null });
+        }
+    }
+
+    /// <summary>What the other window has said of which of the two is heard; the log says it in both when it changes.</summary>
+    private void LookAtHeard()
+    {
+        if (handoff?.TakeHears() is { } other && heardWindow.Hear(other))
+        {
+            handoff.SayHears(other);
+        }
+
+        var now = heardWindow.IsHeard ? "this window is heard, without the keys" : heardWindow.IsSilent ? "this window is silent, and the one without the keys is heard" : OwnIsHeard;
+        if (now != heardLogged)
+        {
+            heardLogged = now;
+            GD.Print($"sound: {now}");
         }
     }
 
@@ -76,7 +96,8 @@ public partial class Match
             Changes = soundTally.Changes,
             Warned = warningLine.Visible,
             Shares = slot is not null,
-            Controls = hasControls,
+            Controls = heardWindow.HasKeys,
+            OtherHears = heardWindow.OtherHears,
         };
         return fight is null ? seen : SoundFight(seen, xCm, zCm);
     }
@@ -85,8 +106,35 @@ public partial class Match
     private SoundSeen SoundFight(SoundSeen seen, int xCm, int zCm)
     {
         var now = (long)Time.GetTicksMsec();
+        seen = seen with { Aims = [.. SoundAims(xCm, zCm, now)] };
         return fightHeard.Look(seen, shots.Now(now), [.. SoundBodies(xCm, zCm)], OwnId, ShotSounds.Weapon, now);
     }
+
+    // For as long as the window is told anything: the own aim as the keys have it, and another's as it is seen.
+    private IEnumerable<AimSeen> SoundAims(int xCm, int zCm, long now)
+    {
+        if (connection?.IsUp != true)
+        {
+            yield break;
+        }
+
+        if (fight?.Aim is { } own)
+        {
+            yield return new AimSeen(OwnId, null, own.Share(now));
+        }
+
+        foreach (var (id, aim) in othersAim)
+        {
+            if (others.TryGetValue(id, out var other) && AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs))
+            {
+                var place = SoundPlaceOf(ground.WorldCm(other.Node.Position.X), ground.WorldCm(other.Node.Position.Z), xCm, zCm);
+                yield return new AimSeen(id, place, AimTold.Share(aim.GoesAt, aim.ToldIn, now - aim.AtMs, HeavyAimTurns), othersTold.GetValueOrDefault(id)?.AimsAtYou ?? false);
+            }
+        }
+    }
+
+    // What another aims for is not told, and there is one heavy shot.
+    private int HeavyAimTurns => fight?.Figures.Of(FightAbility.CoveringFire)?.AimTurns ?? 0;
 
     private IEnumerable<BodySeen> SoundBodies(int xCm, int zCm)
     {

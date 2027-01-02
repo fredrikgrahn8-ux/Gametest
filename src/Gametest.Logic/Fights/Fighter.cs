@@ -2,7 +2,8 @@ namespace Gametest.Logic.Fights;
 
 /// <summary>
 /// One person in a fight, and what he may press now. What he waits for is kept as the turn it ends, never as a countdown, since
-/// turn numbers may skip or repeat. Only the turn of the fight changes him, but for his mark, how he moves and when he is made whole.
+/// turn numbers may skip or repeat. Only the turn of the fight changes him, but for his mark, how he moves, when he
+/// lets go of his aim (<see cref="LetAimGo"/>) and when he is made whole.
 /// </summary>
 public sealed class Fighter
 {
@@ -52,6 +53,12 @@ public sealed class Fighter
     /// <summary>The turn in which his aim is done and the shot goes; 0 when he takes none.</summary>
     public uint GoesAt { get; private set; }
 
+    /// <summary>
+    /// The number of the one he began his aim at; 0 when he takes none, and from the first turn that is run while he has marked nobody:
+    /// whomever he marks after that has been told that it is over, also when it is the same one.
+    /// </summary>
+    public int AimsAt { get; private set; }
+
     /// <summary>The turn from which an action goes again.</summary>
     public uint ActsFrom { get; internal set; }
 
@@ -61,13 +68,22 @@ public sealed class Fighter
     /// <summary>A shot shows him before this turn.</summary>
     public uint ShowsUntil { get; internal set; }
 
+    /// <summary>
+    /// Before this turn he can only walk; 0 when he was not slowed since he was last whole. It stands as it was when it is over, since
+    /// how long he is let be after it is counted from it.
+    /// </summary>
+    public uint OnlyWalksUntil { get; internal set; }
+
     /// <summary>The turn his heat and his lock are reckoned to.</summary>
     public uint Reckoned { get; internal set; }
 
     /// <summary>How many events he has caused: the number of the last one.</summary>
     public uint Told { get; internal set; }
 
-    /// <summary>All that heats and cools him in the turn that runs, in hundredths of a point. It is added to his heat when the turn ends.</summary>
+    /// <summary>
+    /// All that heats and cools him in the turn that runs, in hundredths of a point. It is added to his heat when the turn ends, and is
+    /// from then until the next how much his heat was changed by it: without it one has the heat that the turn's shots were judged by.
+    /// </summary>
     internal int HeatAdded { get; set; }
 
     /// <summary>How he moves this turn. The caller sets it before each turn.</summary>
@@ -90,7 +106,8 @@ public sealed class Fighter
     /// <summary>
     /// One who was saved. Everything is held within the figures, and no wait is longer than they can give, since the file may have
     /// been changed or the turns begun anew. His heat and lock stay as saved, reckoned to the turn of then: the next turn of the fight
-    /// gives them the time that has passed.
+    /// gives them the time that has passed. An aim goes on, and takes as long as any here from the turn it began in; one for something
+    /// that is no heavy here is none. Whoever is down takes no aim and is not slowed.
     /// </summary>
     /// <param name="id">His number.</param>
     /// <param name="saved">What was saved. An ability it does not name is ready.</param>
@@ -99,16 +116,24 @@ public sealed class Fighter
     public static Fighter From(int id, FighterSaved saved, FightFigures figures, uint turn)
     {
         ArgumentNullException.ThrowIfNull(saved);
+        var aim = saved is { BodyTenths: > 0, Aims: { } aims } && figures.Of(aims) is { Kind: FightKind.Heavy } heavy ? heavy.AimTurns : 0;
         var he = new Fighter(id, figures, Math.Min(saved.Reckoned, turn))
         {
             SuitTenths = Math.Clamp(saved.SuitTenths, 0, figures.SuitTenths),
             BodyTenths = Math.Clamp(saved.BodyTenths, 0, figures.BodyTenths),
             Heat = Math.Clamp(saved.Heat, 0, FightHeat.Full),
-            ActsFrom = Held(saved.ActsFrom, figures.PauseTurns), // the longer one of an aim is not needed: the aim is gone
+            ActsFrom = Held(saved.ActsFrom, figures.Abilities.Values.Max(a => a.AimTurns) + figures.PauseTurns),
             RepliesFrom = Held(saved.RepliesFrom, figures.BetweenRepliesTurns),
             ShowsUntil = Held(saved.ShowsUntil, figures.ShowsTurns),
+            OnlyWalksUntil = saved.BodyTenths > 0 ? Held(saved.OnlyWalksUntil, figures.Abilities.Values.Max(a => a.OnlyWalksTurns)) : 0,
             Told = saved.Told,
         };
+        if (aim > 0)
+        {
+            var from = Math.Min(saved.AimsFrom, turn);
+            he.TakeAim(saved.Aims!.Value, from, from + (uint)aim, saved.AimsAt);
+        }
+
         for (var i = 1; i < he._readyFrom.Length && i <= saved.ReadyFrom.Count; i++)
         {
             he._readyFrom[i] = Held(saved.ReadyFrom[i - 1], figures.Of((FightAbility)i)!.RecoveryTurns);
@@ -125,26 +150,28 @@ public sealed class Fighter
         uint Held(uint until, int most) => Math.Min(until, turn + (uint)most);
     }
 
-    /// <summary>All of him that goes along to another server or into a save. An aim does not.</summary>
+    /// <summary>All of him that goes along to another server or into a save, an aim too.</summary>
     /// <exception cref="InvalidOperationException">He stands on another server: that one saves him.</exception>
     public FighterSaved Save() => IsElsewhere
         ? throw new InvalidOperationException($"{Id} stands on another server and is saved there")
-        : new(SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, _readyFrom[1..], Marked ?? 0, Lock);
+        : new(
+            SuitTenths, BodyTenths, Heat, Reckoned, ActsFrom, RepliesFrom, ShowsUntil, Told, _readyFrom[1..], Marked ?? 0, Lock,
+            Aims, AimsFrom, GoesAt, OnlyWalksUntil, AimsAt);
 
     /// <summary>Makes his suit and his body whole: one who is down stands up. All else is as before, his heat and his waits too.</summary>
     /// <param name="figures">The figures of the fight.</param>
     public void Mend(FightFigures figures) => (SuitTenths, BodyTenths) = (figures.SuitTenths, figures.BodyTenths);
 
     /// <summary>
-    /// Makes him as one who is new to the fight: whole, cold, with no aim and everything ready. He keeps his mark, his lock, how long
-    /// his last shot shows him, and the count of what was told of him.
+    /// Makes him as one who is new to the fight: whole, cold, with no aim, not slowed and with everything ready. He keeps his mark, his
+    /// lock, how long his last shot shows him, and the count of what was told of him.
     /// </summary>
     /// <param name="figures">The figures of the fight.</param>
     /// <param name="turn">The turn from which he may press everything.</param>
     public void MakeWhole(FightFigures figures, uint turn)
     {
         Mend(figures);
-        Heat = 0;
+        (Heat, HeatAdded, OnlyWalksUntil) = (0, 0, 0);
         EndAim();
         (ActsFrom, RepliesFrom) = (turn, turn);
         Array.Fill(_readyFrom, turn);
@@ -172,6 +199,13 @@ public sealed class Fighter
     /// <summary>Whether he shows in a turn: he moves, or has fired lately. A lock grows faster on one who does.</summary>
     /// <param name="turn">The turn.</param>
     public bool Shows(uint turn) => Movement != Movement.Still || turn < ShowsUntil;
+
+    /// <summary>Whether he can only walk in a turn, since a shot slowed him. What he presses goes as ever.</summary>
+    /// <param name="turn">The turn.</param>
+    public bool OnlyWalks(uint turn) => turn < OnlyWalksUntil;
+
+    /// <summary>He lets go of his aim, if he takes any. It costs nothing, and what he waits for stands: the pause and the recovery run from when it began.</summary>
+    public void LetAimGo() => EndAim();
 
     /// <summary>Marks somebody, or nobody. The lock on another than before starts at nothing; the same one again changes nothing.</summary>
     /// <param name="whom">The number of the one to mark, or null for nobody.</param>
@@ -224,10 +258,14 @@ public sealed class Fighter
     /// <param name="heavy">What for.</param>
     /// <param name="from">The turn he begins in.</param>
     /// <param name="goesAt">The turn in which the shot goes.</param>
-    internal void TakeAim(FightAbility heavy, uint from, uint goesAt) => (Aims, AimsFrom, GoesAt) = (heavy, from, goesAt);
+    /// <param name="at">The number of the one he begins it at.</param>
+    internal void TakeAim(FightAbility heavy, uint from, uint goesAt, int at) => (Aims, AimsFrom, GoesAt, AimsAt) = (heavy, from, goesAt, at);
+
+    /// <summary>He goes on taking aim, at nobody: he has let go of the one it was at, who is told so.</summary>
+    internal void AimAtNobody() => AimsAt = 0;
 
     /// <summary>He takes aim no more, whether the shot went or not.</summary>
-    internal void EndAim() => (Aims, AimsFrom, GoesAt) = (null, 0, 0);
+    internal void EndAim() => (Aims, AimsFrom, GoesAt, AimsAt) = (null, 0, 0, 0);
 
     // The numbers run from 1 without a gap. Enum.IsDefined would allocate anew after each garbage collection.
     private int Known(FightAbility ability) => (int)ability >= 1 && (int)ability < _readyFrom.Length

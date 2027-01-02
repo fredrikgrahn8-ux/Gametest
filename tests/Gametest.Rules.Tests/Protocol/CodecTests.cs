@@ -142,7 +142,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(25, fields.Length);
+        Assert.Equal(27, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -848,6 +848,17 @@ public class CodecTests
     }
 
     [Fact]
+    public void AYouKeepsHowLongOneOnlyWalksUnderKeySixAndAnOldOneHasNought()
+    {
+        var you = new You(60, 1, 40, OnlyWalksTurns: 300);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(you))!;
+        Assert.Equal((7, 300), (fields.Length, Convert.ToInt32(fields[6], CultureInfo.InvariantCulture)));
+        Assert.Equal(you, MessagePackSerializer.Deserialize<You>(MessagePackSerializer.Serialize(you)));
+
+        Assert.Equal(0, MessagePackSerializer.Deserialize<You>(MessagePackSerializer.Serialize(new object?[] { 60, 1, 40, null, null, null })).OnlyWalksTurns);
+    }
+
+    [Fact]
     public void AnOtherKeepsTheSuitAndBodyUnderKeysTenAndElevenAndTheShotUnderTwelveToFourteen()
     {
         var other = new Other(5, new State(1, 2, 3), Suit: 60, Body: 2, ShotTurn: 77, ShotTarget: 8, ShotDamage: 40);
@@ -1004,7 +1015,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFifty() => Assert.Equal(50, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFiftyOne() => Assert.Equal(51, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -1186,6 +1197,21 @@ public class CodecTests
         Assert.Null(MessagePackSerializer.Deserialize<Rarely>(MessagePackSerializer.Serialize(new object[] { 5, (byte)0, (byte)0, (byte)100, (byte)0 })).Leaves);
         var old = MessagePackSerializer.Deserialize<HandOver>(MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null }));
         Assert.Equal((0u, false, 0u, false), (old.LeavesAt, old.Away, old.ReadyAt, old.Lamp));
+    }
+
+    [Fact]
+    public void AnAimIsToldOfAnOtherAndAnOldSenderTellsOfNone()
+    {
+        var other = new Other(5, new State(1, 2, 3), AimGoesAt: 311_999_012, AimsAtYou: true);
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players[0]);
+        Assert.Equal(27, ((object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!).Length);
+        var rarely = new Rarely(5, 0, 0, 100, 0, AimGoesAt: 311_999_012, AimsAtYou: true);
+        Assert.Equal(rarely, MessagePackSerializer.Deserialize<IMessage>(Codec.Encode(rarely)));
+
+        var old = MessagePackSerializer.Deserialize<Other>(MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), (byte)0 }));
+        Assert.Equal((0u, false), (old.AimGoesAt, old.AimsAtYou));
+        var older = MessagePackSerializer.Deserialize<Rarely>(MessagePackSerializer.Serialize(new object[] { 5, (byte)0, (byte)0, (byte)100, (byte)0 }));
+        Assert.Equal((0u, false), (older.AimGoesAt, older.AimsAtYou));
     }
 
     // It goes with what changes rarely, once when it begins and once when it ends, and the client puts it together again.

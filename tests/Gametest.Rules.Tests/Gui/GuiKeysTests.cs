@@ -371,6 +371,42 @@ public class GuiKeysTests
         Assert.Equal(default, Press("", false, true, true, true));
     }
 
+    // Where 1 is the burst, 2 is the heavy shot; a tool and what counts have it as before.
+    [Fact]
+    public void TwoIsCoveringFireWhereOneIsTheBurst()
+    {
+        NumbersPressed Two(bool tool, bool burst, params GuiItem[] items) => new NumberKeys().Look(false, true, false, tool, items, 10_000, burst);
+        var covers = new NumbersPressed(0, false, Covers: true);
+        Assert.Equal(covers, Two(false, true));
+        Assert.Equal(covers, Two(false, true, Marked));
+        Assert.Equal(covers, Two(true, true, Marked));
+        Assert.Equal(covers, new NumberKeys().Look(false, true, false, false, null, 10_000, burst: true));
+
+        // With a tool in hand and nobody marked 1 is no burst, and with a countdown neither is.
+        Assert.Equal(new NumbersPressed(2, false), Two(true, false));
+        Assert.Equal(new NumbersPressed(1, false), Two(true, false, Counts, Marked));
+        Assert.Equal(new NumbersPressed(1, false), Two(true, true, Counts, Marked));
+        Assert.Equal(default, Two(false, true, new GuiItem(GuiKind.Bag, GuiPlace.Bag, "B", string.Empty, [], null, null)));
+
+        // In a world without a fight nobody has it.
+        Assert.Equal(default, Two(false, false));
+        Assert.Equal(default, Two(false, false, Marked));
+        Assert.Equal(new NumbersPressed(2, false), Two(true, false, Marked));
+
+        // A second press in a hurry after a countdown is no shot, and of two keys at once one alone goes.
+        var keys = new NumberKeys();
+        keys.Look(false, true, false, true, [Counts, Marked], 10_000, burst: false);
+        Assert.Equal(default, keys.Look(false, true, false, true, [Marked], 10_999, burst: true));
+        Assert.Equal(covers, keys.Look(false, true, false, true, [Marked], 11_000, burst: true));
+        Assert.Equal(new NumbersPressed(0, true), new NumberKeys().Look(true, true, false, false, [Marked], 10_000, burst: true));
+
+        // And the match does as it says.
+        var gui = ClientProject.RepoFile("client", "MatchGui.cs").ReplaceLineEndings("\n");
+        Assert.Contains("if (pressed.Covers)\n            {\n                Cover(now);\n            }", gui, StringComparison.Ordinal);
+        var cover = gui[gui.IndexOf("private void Cover(ulong now)", StringComparison.Ordinal)..];
+        Assert.InRange(cover.IndexOf("PressCover((long)now)", StringComparison.Ordinal), cover.IndexOf("outpost.RefusesShot(", StringComparison.Ordinal), cover.IndexOf("\n    }\n", StringComparison.Ordinal));
+    }
+
     // 1 twice in a hurry: the first stops the countdown, and the second is no shot at the comrade who is marked.
     [Fact]
     public void AfterACountdownOneFiresOnlyWhenItHasBeenGoneForAWhile()
@@ -469,6 +505,18 @@ public class GuiKeysTests
         Assert.True(open[0].Now);
         Assert.Equal(WheelDo.Zoom, GuiKeys.Wheel(On(new())));
         Assert.Equal(WheelDo.Zoom, GuiKeys.Wheel(On(new() { Silo = counts.Silo! with { ByItself = true, Working = true } })));
+    }
+
+    // At the open silo with somebody marked Esc shuts what is open, one a press, and only then lets go of the mark: the mark is what the
+    // heavy shot is aimed by.
+    [Fact]
+    public void AtTheOpenSiloTheMarkIsLetGoAfterWhatIsOpen()
+    {
+        Assert.Equal(EscDoes.ShutsSplit, GuiKeys.Esc(false, false, false, true, false, true, true, splits: true));
+        Assert.Equal(EscDoes.LetsGo, GuiKeys.Esc(false, true, false, true, false, true, true));
+        Assert.Equal(EscDoes.ShutsBeside, GuiKeys.Esc(false, false, false, true, false, true, true));
+        Assert.Equal(EscDoes.ShutsBag, GuiKeys.Esc(false, false, false, false, false, true, true));
+        Assert.Equal(EscDoes.Unmarks, GuiKeys.Esc(false, false, false, false, false, false, true));
     }
 
     // All that Esc can close, up at once and somebody marked: what lies on top goes, one a press, then the mark, and last it is the way out.

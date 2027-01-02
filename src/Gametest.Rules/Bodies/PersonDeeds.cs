@@ -58,6 +58,9 @@ public readonly record struct OwnKnown
     public bool Marks { get; init; }
 
     public bool Locks { get; init; }
+
+    /// <summary>Whether the player takes aim for a heavy shot, or fires it.</summary>
+    public bool TakesAim { get; init; }
 }
 
 /// <summary>What a window knows of another player: how fast it is shown to go, and what the server says of it (<see cref="Of"/>).</summary>
@@ -74,6 +77,11 @@ public readonly record struct OtherKnown
 
     /// <summary>Whether the server warns that the player locks on this one.</summary>
     public bool LocksOnYou { get; init; }
+
+    /// <summary>Whether the player takes aim for a heavy shot, or fires it, and whether at this one.</summary>
+    public bool TakesAim { get; init; }
+
+    public bool TakesAimAtYou { get; init; }
 
     /// <summary>The step that the player is at, counted from 0; null for one who is at none, and for one who is not seen.</summary>
     public int? Step { get; init; }
@@ -92,12 +100,15 @@ public readonly record struct OtherKnown
     /// <summary>What the server's newest word on another comes to.</summary>
     /// <param name="told">It, or null before the first.</param>
     /// <param name="speed">The speed as shown, in metres a second.</param>
-    public static OtherKnown Of(Other? told, double speed) => told is null ? new() { Speed = speed } : new()
+    /// <param name="takesAim">Whether the aim that it tells of is still on by the window's own clock (<see cref="Fights.AimTold.IsOn"/>).</param>
+    public static OtherKnown Of(Other? told, double speed, bool takesAim = false) => told is null ? new() { Speed = speed } : new()
     {
         Speed = speed,
         Strolls = told.Strolls,
         IsDowned = told.Body == (byte)Gametest.Logic.BodyState.Downed,
         LocksOnYou = told.WarnPercent > 0,
+        TakesAim = takesAim,
+        TakesAimAtYou = takesAim && told.AimsAtYou,
         Step = told.WorkStep > 0 && told.WorkStep <= PersonDeeds.StepsOf(told.WorkJob).Count ? told.WorkStep - 1 : null,
         StepGoes = told.WorkGoes,
         IsRepair = told.WorkJob == (byte)JobKind.Repair,
@@ -119,6 +130,7 @@ public static class PersonDeeds
     public static PersonSeen OfOwn(in OwnKnown own)
     {
         var step = StepWorked(own);
+        var takesAim = own is { TakesAim: true, IsConnected: true, IsDowned: false, HandsBusy: false };
         return new PersonSeen
         {
             Speed = own.Speed,
@@ -127,8 +139,9 @@ public static class PersonDeeds
             Share = step is { } on ? ShareDone(own, on) : 0,
             Creeps = PersonBearing.SeemsToCreep(own.Speed, own.Strolls) || own.Creeps,
             Strolls = own.Strolls,
-            Ready = own.Marks && !own.HandsBusy,
-            Aims = own.Marks && !own.HandsBusy && own.Locks && PersonBearing.CanAim(own.Speed),
+            Ready = (own.Marks && !own.HandsBusy) || takesAim,
+            Aims = ((own.Marks && !own.HandsBusy && own.Locks) || takesAim) && PersonBearing.CanAim(own.Speed),
+            TakesAim = takesAim,
             Load = PersonBearing.Load(own.CarriedG),
             HandsBusy = own.HandsBusy,
             Hand = own.Hand,
@@ -163,8 +176,10 @@ public static class PersonDeeds
     {
         var step = own.IsConnected ? other.Step : null;
 
-        // Nobody fires from hands at work, so whoever locks on one with them has the weapon down. By what was told last, also when nothing more is told: nobody raises it because the server went.
-        var weaponIsUp = other is { LocksOnYou: true, Step: null, HoldsNoWeapon: false };
+        // Nobody fires from hands at work, so whoever locks on one or takes aim with them has the weapon down. By what was told last, also when nothing more is told: nobody raises it because the server went.
+        var handsAreFree = other is { Step: null, HoldsNoWeapon: false };
+        var takesAim = own.IsConnected && handsAreFree && other is { TakesAim: true, IsDowned: false };
+        var weaponIsUp = takesAim || (handsAreFree && other.LocksOnYou);
         return new()
         {
             Speed = other.Speed,
@@ -175,6 +190,8 @@ public static class PersonDeeds
             Strolls = other.Strolls,
             Ready = weaponIsUp,
             Aims = weaponIsUp && PersonBearing.CanAim(other.Speed),
+            TakesAim = takesAim,
+            MarksYou = other.LocksOnYou || (takesAim && other.TakesAimAtYou),
             HandsBusy = other.HoldsNoWeapon,
             Hand = other.Hand,
         };

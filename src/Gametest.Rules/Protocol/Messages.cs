@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 50;
+    public const int Version = 51;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -208,6 +208,15 @@ public sealed record Welcome(
 /// or its window is gone; which of the two is not told. As what it does, it is false to a client that does not see it, and
 /// always told between the servers. False from a sender from before one could log out.
 /// </para>
+/// <para>
+/// <paramref name="AimGoesAt"/> (Key 25) is the server turn in which the shot goes that this other takes aim for, and 0 while it takes
+/// none; so whoever comes to see it in the middle of its aim is told as much as whoever saw it begin. It says when the shot is to go
+/// and not that it went, which the shot itself tells (<see cref="ShotsTold"/>). <paramref name="AimsAtYou"/> (Key 26) is whether it is the
+/// receiver that this other has marked and aims at. As what it does, both are nothing to a client that does not see it, unless it is
+/// the one aimed at and neither anything solid nor land is between: that one is told both from however far away. Between the
+/// servers the turn is always told, and AimsAtYou is false: each receiver's own cell works it out from LockTarget. 0 and false from a
+/// sender from before the heavy shot.
+/// </para>
 /// </summary>
 [MessagePackObject]
 public sealed record Other(
@@ -235,7 +244,9 @@ public sealed record Other(
     [property: Key(21)] byte WorkJob = 0,
     [property: Key(22)] byte Hands = 0,
     [property: Key(23)] bool Strolls = false,
-    [property: Key(24)] bool Leaves = false);
+    [property: Key(24)] bool Leaves = false,
+    [property: Key(25)] uint AimGoesAt = 0,
+    [property: Key(26)] bool AimsAtYou = false);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
@@ -258,6 +269,8 @@ public sealed record WorldState(
 /// the signature is the receiver's own pace, ground and channel strengths behind them. A lost world state only loses
 /// the flash: the next one has the suit. <paramref name="Zone"/> is the zone the receiver stands in, a
 /// <c>Gametest.Logic.Outposts.Zone</c> as a byte, every turn; null in a world without zones.
+/// <paramref name="OnlyWalksTurns"/> is for how many turns more the receiver can only walk, since a shot slowed it, every turn; 0
+/// for one who goes as it likes.
 /// </summary>
 [MessagePackObject]
 public sealed record You(
@@ -266,7 +279,8 @@ public sealed record You(
     [property: Key(2)] byte HitDamage,
     [property: Key(3)] SensorNotice[]? Sensors = null,
     [property: Key(4)] OwnSignature? Signature = null,
-    [property: Key(5)] byte? Zone = null);
+    [property: Key(5)] byte? Zone = null,
+    [property: Key(6)] ushort OnlyWalksTurns = 0);
 
 /// <summary>
 /// What one sensor of the world noticed of the receiver at its last verdict: the sensor's id, and the channels it
@@ -314,7 +328,8 @@ public sealed record Positions(
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
 /// the same meaning as there; what the other does and holds is 0 from a server from before it. <paramref name="Leaves"/> is true
-/// for one who is leaving, and else null, as from a server from before it.
+/// for one who is leaving, and else null, as from a server from before it. An aim changes them twice, as it begins and
+/// as it ends, besides when he who aims marks another.
 /// </summary>
 [MessagePackObject]
 public sealed record Rarely(
@@ -328,7 +343,9 @@ public sealed record Rarely(
     [property: Key(7)] byte WorkJob = 0,
     [property: Key(8)] byte Hands = 0,
     [property: Key(9)] bool Strolls = false,
-    [property: Key(10)] bool? Leaves = null) : IMessage;
+    [property: Key(10)] bool? Leaves = null,
+    [property: Key(11)] uint AimGoesAt = 0,
+    [property: Key(12)] bool AimsAtYou = false) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the receiver's lock and mark on an other, and that other's

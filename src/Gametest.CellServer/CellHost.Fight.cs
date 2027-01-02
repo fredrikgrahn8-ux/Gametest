@@ -61,6 +61,18 @@ public sealed partial class CellHost
         {
             LogShot(told.Who, string.Empty, at, told.Ability, told.HarmTenths, told.Heft);
         }
+        else if (told.Kind == FightEventKind.Began)
+        {
+            log.WriteLine($"fight: player {told.Who} takes aim, goes in turn {told.Until}");
+        }
+        else if (told.Kind == FightEventKind.BeganOver)
+        {
+            log.WriteLine($"fight: player {told.Who} takes aim at player {told.At} instead, goes in turn {told.Until}");
+        }
+        else if (told.Kind is FightEventKind.Broke or FightEventKind.Stopped)
+        {
+            log.WriteLine($"fight: player {told.Who}'s aim is {(told.Kind == FightEventKind.Broke ? "broken" : "stopped")}");
+        }
     }
 
     // What the suit and the body have left is said as it is when the turn is over: of two who hit the same one in it both lines say
@@ -78,6 +90,7 @@ public sealed partial class CellHost
     private static string NameOf(FightAbility? ability) => ability switch
     {
         FightAbility.ControlledBurst => "Controlled Burst",
+        FightAbility.CoveringFire => "Covering Fire",
         _ => $"{ability}", // no other is open yet
     };
 

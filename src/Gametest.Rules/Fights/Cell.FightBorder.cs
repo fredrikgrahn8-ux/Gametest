@@ -5,14 +5,14 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules;
 
 // A fighter on his way: what goes along when a player is handed over or saved, and what he is made from where he is taken up. All
-// of a hand-over is taken as it is, but for the lock of one that goes again since the server it went to fell, or that was held too
-// long. A save is some turns old: its heat and its waits are cooled for the time since, and its lock is let go, for nobody saw those
-// turns. What a neighbour showed of him is newer than the save, so where the two say different things of his suit and body, the
+// of a hand-over is taken as it is, but for the lock and the aim of one that goes again since the server it went to fell, or that was held
+// too long. A save is some turns old: its heat and its waits are cooled for the time since, and its lock and its aim are let go, for
+// nobody saw those turns. What a neighbour showed of him is newer than the save, so where the two say different things of his suit and body, the
 // neighbour is believed.
 //
 // And two who fight across a border. Whoever stands on another server and is marked here is in the rules here too, as he is seen, for
 // the turn that is run and no longer. A hit on him is reckoned here and taken there: it goes to his server alone, some turns over,
-// and is taken once. One who is between two servers can be marked and not fired at.
+// and is taken once. One who is between two servers can be marked and not fired at, and an aim at him that is done just then is stopped.
 public sealed partial class Cell
 {
     // Those taken up from a save, or from a hand-over that went again, since the last run, whether they have marked somebody or not.
@@ -76,7 +76,10 @@ public sealed partial class Cell
         }
     }
 
-    /// <summary>The shots fired on other servers that hit somebody here in the last <see cref="RunFight"/>.</summary>
+    /// <summary>
+    /// The shots fired on other servers that hit somebody here in the last <see cref="RunFight"/>, each with the harm it did here, where
+    /// it is known how hot the one is who was hit.
+    /// </summary>
     /// <returns>The shots, until the next run.</returns>
     public IReadOnlyList<FightShot> ShotsFelt() => shotsFelt;
 
@@ -87,8 +90,48 @@ public sealed partial class Cell
     /// <returns>The shots, each once, until the next run.</returns>
     public IReadOnlyList<FightShot> ShotsNotTaken() => shotsNotTaken;
 
-    // All of a member's fighter that goes along; null without a fight.
-    private SavedFight? FightOf(int playerId) => fighters.TryGetValue(playerId, out var he) ? SavedFight.Of(he.Save()) : null;
+    // All of a member's fighter that goes along, and what the cell itself knows of it; null without a fight. Where an aim began and where
+    // one was put back to say nothing any more when a save is taken up.
+    private SavedFight? FightOf(int playerId, Member member, bool isHandedOver)
+    {
+        if (!fighters.TryGetValue(playerId, out var he))
+        {
+            return null;
+        }
+
+        var isSlowed = he.OnlyWalksUntil != 0 && member.Slowed.Until == he.OnlyWalksUntil;
+        var fight = SavedFight.Of(he.Save()) with { SlowedIn = isSlowed ? member.Slowed.In : 0 };
+        return !isHandedOver ? fight : fight with
+        {
+            AimBeganXCm = member.AimBeganAt?.XCm ?? 0,
+            AimBeganZCm = member.AimBeganAt?.ZCm ?? 0,
+            PutBack = Lately(member.PutBackToWalk),
+        };
+    }
+
+    // The rest of what came with a fighter, once he is one here: from which turn he is held to a walk, and where his aim began.
+    private void GoesOnFrom(int playerId, Member member, SavedFight? fight, bool letsAimGo)
+    {
+        if (fight is null || !fighters.TryGetValue(playerId, out var he))
+        {
+            return;
+        }
+
+        if (fight.SlowedIn != 0)
+        {
+            member.Slowed = (he.OnlyWalksUntil, Math.Min(fight.SlowedIn, Math.Max(Turn, he.Reckoned)));
+        }
+
+        (member.PutBackToWalk, member.HasWorked) = (fight.PutBack, fight.HasWorked);
+        if (letsAimGo)
+        {
+            he.LetAimGo();
+        }
+        else if (he.Aims is not null)
+        {
+            member.BringsAim(new(fight.AimBeganXCm, fight.AimBeganZCm, 0));
+        }
+    }
 
     // One who is cold, waits for nothing and has marked nobody, by what is known of how hurt he is; null without a fight.
     private FighterSaved? Cold(Condition known, int? bodyTenths = null)
@@ -240,8 +283,8 @@ public sealed partial class Cell
             }
             else if (members.TryGetValue(shot.At, out var member) && !InTown(member.State))
             {
-                fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, fightEvents);
-                shotsFelt.Add(shot);
+                var worth = fightTurn!.Take(turn, fighters[shot.At], shot.Who, shot.HarmTenths, (FightAbility)shot.Ability, fightEvents);
+                shotsFelt.Add(shot with { HarmTenths = worth });
                 var seen = shot with { HarmTenths = 0, Heft = stands[shot.At].Left > 0 ? shot.Heft : (byte)0 };
                 shotsToTell.Add(seen);
                 GoesPast(seen, SoundOf(KeyOf(seen)) is { } sound ? new(sound.XCm, sound.ZCm, 0) : member.State, member.State);
@@ -279,5 +322,17 @@ public sealed partial class Cell
         }
 
         return bridges.TryGetValue(playerId, out var bridge) ? bridge.Place : (byte)0;
+    }
+
+    // What the bridge of one who is on his way keeps of his fight: until when he aims and whom he has marked then, which is not always the
+    // one he began it at, for those who see him; how he is held to a walk, which goes on from his last run here; and whether his hands have
+    // worked since that run. Once his hand-over is sent the other server holds him to it.
+    private readonly record struct BridgeFight(uint AimGoesAt, int Marked, (uint Until, uint In) Slowed, WalkPutBack? PutBack, bool HasWorked, bool IsSent)
+    {
+        public static BridgeFight Of(SavedFight? fight) => fight is null ? default
+            : new(fight.GoesAt, fight.Aims == 0 ? 0 : fight.Marked, (fight.OnlyWalksUntil, fight.SlowedIn), fight.PutBack, false, false);
+
+        // Also for a while after it is over, for he may have been put back over there.
+        public bool IsSentSlowed(uint turn) => IsSent && Slowed.Until != 0 && turn < Slowed.Until + WalkPutBackEveryTurns;
     }
 }

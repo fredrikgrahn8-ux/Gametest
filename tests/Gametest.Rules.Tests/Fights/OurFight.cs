@@ -31,7 +31,7 @@ internal static class OurFight
           },
           "abilities": {
             "controlledBurst": { "kind": "action", "harm": 21, "heat": 9, "recoverySeconds": 0 },
-            "coveringFire": { "kind": "heavy", "aimSeconds": 0.6, "harm": 100, "heat": 25, "recoverySeconds": 5.5 },
+            "coveringFire": { "kind": "heavy", "aimSeconds": 0.6, "harm": 100, "heat": 25, "recoverySeconds": 5.5, "onlyWalksSeconds": 1.5, "onlyWalksRestSeconds": 1.5 },
             "coolingPulse": { "kind": "reply", "harm": 0, "heat": -20, "recoverySeconds": 9, "goesWhenOverheated": true }
           }
         }

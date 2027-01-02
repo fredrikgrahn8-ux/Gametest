@@ -80,7 +80,9 @@ public static class FightFile
                 Tenths(said.Harm, $"{name}.harm"),
                 Hundredths(said.Heat, $"{name}.heat"),
                 Turns(said.RecoverySeconds, $"{name}.recoverySeconds"),
-                said.GoesWhenOverheated);
+                said.GoesWhenOverheated,
+                Turns(said.OnlyWalksSeconds, $"{name}.onlyWalksSeconds"),
+                Turns(said.OnlyWalksRestSeconds, $"{name}.onlyWalksRestSeconds"));
         }
         catch (ArgumentOutOfRangeException e)
         {
@@ -130,5 +132,7 @@ public static class FightFile
 
     private sealed record SaidAbilities(SaidAbility ControlledBurst, SaidAbility CoveringFire, SaidAbility CoolingPulse);
 
-    private sealed record SaidAbility(string Kind, decimal Harm, decimal Heat, decimal RecoverySeconds, decimal AimSeconds = 0, bool GoesWhenOverheated = false);
+    private sealed record SaidAbility(
+        string Kind, decimal Harm, decimal Heat, decimal RecoverySeconds, decimal AimSeconds = 0, bool GoesWhenOverheated = false,
+        decimal OnlyWalksSeconds = 0, decimal OnlyWalksRestSeconds = 0);
 }

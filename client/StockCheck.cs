@@ -7,7 +7,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The start option <c>--stock-check</c>, headless and with <c>--fixed-fps 60</c>: how deep the weapon's stock is in what each of the two people has on, in every suit that is worn in a match, with each weapon that the match hands
-/// out, and in each of the ways that they let it down; and with the weapon ready when they start and when they stop, and at the eye when the mark is high up or far down. They are the match's own (<see cref="PersonFigure"/>), and are read as they are drawn, after the skeleton's last modifier; what they wear is bent by the bones as the graphics
+/// out, and in each of the ways that they let it down; and with the weapon ready when they start and when they stop, and at the eye when the mark is high up or far down, and when they brace for a heavy shot. They are the match's own (<see cref="PersonFigure"/>), and are read as they are drawn, after the skeleton's last modifier; what they wear is bent by the bones as the graphics
 /// card bends it. What is stiff and what is soft are measured by themselves: a stock may be pressed into cloth, and into a plate it may not. On the trunk it is asked how deep the stock is (<see cref="PlateDepth"/>,
 /// <see cref="StockDepth"/>); and of the plates, the forearms and the head, which the stock has beside it and not before it, how far the one goes on behind what it cuts of the other (<see cref="StockCut"/>). A cheek is meant to lie on the
 /// stock: there it is asked how deep its cloth is in it, and whether it comes out on the stock's right side; how the cheek looks is for the eye. It prints a line for each, then <c>stock-check: ok</c> and quits with 0 if nothing is deeper in
@@ -61,6 +61,7 @@ internal sealed partial class StockCheck : Node
         new("stand-rest", 0, false, false, false), new("raising", 0, false, true, true, true), new("lowering", 0, false, false, false, true), new("stroll-rest", 1.7, true, false, false), new("jog-rest", 5, false, false, false),
         new("stand-ready", 0, false, true, false), new("jog-ready", 5, false, true, false), new("stand-aim", 0, false, true, true), new("creep-aim", 1.5, false, true, true),
         new("jog-aim", 5, false, true, true), new("stand-aim-up", 0, false, true, true) { Up = Steep }, new("stand-aim-down", 0, false, true, true) { Up = -Steep }, new("jog-aim-up", 5, false, true, true) { Up = Steep }, new("jog-aim-down", 5, false, true, true) { Up = -Steep },
+        new("take-aim", 0, false, true, true) { TakesAim = true }, new("take-aim-up", 0, false, true, true) { TakesAim = true, Up = Steep }, new("take-aim-down", 0, false, true, true) { TakesAim = true, Up = -Steep },
     ];
 
     // Whoever has the weapon ready starts, and stops in each part of a step: ahead, to both sides and backward.
@@ -112,6 +113,9 @@ internal sealed partial class StockCheck : Node
 
         /// <summary>Which way he goes, in degrees to the right of where he faces.</summary>
         public double Way { get; init; }
+
+        /// <summary>Whether he takes aim for a heavy shot, and braces for it.</summary>
+        public bool TakesAim { get; init; }
 
         /// <summary>How fast he went before, and for how many pictures, which are not measured. A row that has this is a start or a stop.</summary>
         public (double Speed, int Pictures)? After { get; init; }
@@ -219,6 +223,7 @@ internal sealed partial class StockCheck : Node
             Creeps = PersonBearing.SeemsToCreep(speed, row.Strolls),
             Ready = row.Ready,
             Aims = row.Aims,
+            TakesAim = row.TakesAim,
             Hand = InHand.Weapon,
         };
         foreach (var person in people)

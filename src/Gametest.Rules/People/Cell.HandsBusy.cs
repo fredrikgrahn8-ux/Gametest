@@ -22,9 +22,27 @@ public sealed partial class Cell
         HoldsTheWork(member) || safelyHand == playerId || member.Beside != BesideKind.None;
 
     // Also at a silo that is finished: it is the work that must be let go, so whoever still holds it as the last step ends fires nothing yet.
-    private bool HoldsTheWork(Member member) =>
-        Silo && member.Working && IsHeard(member) && Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
+    private bool HoldsTheWork(Member member) => IsHeard(member) && WorksAt(member.Working, member.State);
+
+    private bool WorksAt(bool works, State at) => Silo && works && Gametest.Logic.Work.Silo.InReach(at.XCm, at.ZCm);
+
+    // A state says that it works, or it has opened the silo or takes ore out of it. That is remembered until the fight is run (LetAimsGoAtWork), for two or three
+    // states come in a turn. Whoever begins it with a press on a heavy waiting has let go of the press too (LetsGoOfAHeavy).
+    private void HasPutItsHandsTo(int playerId, Member member, bool anew)
+    {
+        member.HasWorked = true;
+        if (anew)
+        {
+            LetsGoOfAHeavy(playerId);
+        }
+    }
 
     // Whether a member's last state is new enough for its hold to count: a frozen or lost client does not keep working.
     private bool IsHeard(Member member) => !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+
+    private sealed partial class Member
+    {
+        /// <summary>Whether its hands have been at work or in something at any time since the last run of the fight, as <see cref="MostMoved"/> has its steps.</summary>
+        public bool HasWorked { get; set; }
+    }
 }

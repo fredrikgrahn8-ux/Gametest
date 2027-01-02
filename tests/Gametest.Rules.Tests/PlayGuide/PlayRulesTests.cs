@@ -241,6 +241,11 @@ public class PlayRulesTests
         Assert.True(new InputMap(string.Empty, "PhysicalKeycode: Key.F4 }").Has("F4"));
     }
 
+    // N is read by the match itself and stands in no input map.
+    [Fact]
+    public void TheKeyOfTheWindowThatIsHeardIsKnown() =>
+        Assert.Empty(PlayRules.Check(PlaySample.With(t => t.Steps()[Look]!["do"] = "tryck [N]."), PlaySample.Files));
+
     [Fact]
     public void AStartOfTheGameEndsWithHowToClose() =>
         Broken("does not end with the shared steps \"close\"", t => t.Steps().RemoveAt(Close));

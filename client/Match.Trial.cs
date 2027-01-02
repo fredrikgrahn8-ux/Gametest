@@ -21,8 +21,14 @@ public partial class Match
     // The own body follows at once, and does not wait for the next word of how it is.
     private void TakeTrial(TrialNow told)
     {
+        var wasWhole = trial.State == TrialState.Whole;
         says.Take(told, trial, (long)Time.GetTicksMsec());
         downed = trial.Lies(lastYou?.Body == (byte)Gametest.Logic.BodyState.Downed);
+        if (!wasWhole && trial.State == TrialState.Whole)
+        {
+            fight?.MadeWhole();
+        }
+
         GD.Print($"match: trial: {trial.State}, {told.TurnsLeft} turns left");
         screenAtMs = 0;
     }

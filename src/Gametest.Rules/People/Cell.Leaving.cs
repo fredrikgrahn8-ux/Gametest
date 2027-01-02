@@ -39,7 +39,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// A member asks to log out, or to stay. The clock starts at the ask, and what it pressed in a fight and waits is refused
-    /// (<see cref="Press"/>); asked again while it counts, it goes on as it was.
+    /// (<see cref="Press"/>), and an aim it took is let go of; asked again while it counts, it goes on as it was.
     /// Ignored without <see cref="LogOut"/>, for one who is down or whose window is gone, and for one who is not a member.
     /// </summary>
     /// <param name="playerId">The player.</param>
@@ -101,7 +101,8 @@ public sealed partial class Cell
     /// <summary>
     /// The player has a window again, or a newer one than it had. The body is the same as it stands now, with all it has: a logout
     /// that counts is broken off, and all that it was told is told again. The new window counts its turns and its presses from
-    /// the start, and what was pressed in a fight at the one before (<see cref="Press"/>) and waits is forgotten.
+    /// the start, and what was pressed in a fight at the one before (<see cref="Press"/>) and waits is forgotten. An aim is let go of, at no cost,
+    /// and the new window is not told that it ended.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <returns>False when there is no such member here; also for one that is expected and not taken up yet.</returns>
@@ -114,6 +115,7 @@ public sealed partial class Cell
 
         member.Return(Turn, Outpost);
         ForgetPresses(playerId);
+        LetsAimGo(playerId);
         takeUpBackpacks.Add((playerId, BackpackOf(playerId)!));
         return true;
     }
@@ -404,7 +406,7 @@ public sealed partial class Cell
         {
             Away = false;
             Stay();
-            (LastTurn, HeardTurn, Previous, SaysItLiesAt) = (null, null, null, null);
+            (LastTurn, HeardTurn, Previous, SaysItLiesAt, PutBackToWalk) = (null, null, null, null, null);
             Working = false;
             HeardAt = turn;
             SetPress(0, spent: false);

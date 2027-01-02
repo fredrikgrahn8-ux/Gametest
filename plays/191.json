@@ -1,0 +1,1004 @@
+{
+  "title": {
+    "sv": "Den första striden",
+    "en": "The first fight"
+  },
+  "intro": "Det här är kvällen då striden provas på riktigt. Den har två delar i samma omgång. *Kroppen*: när du joggar åt sidan följer axlarna med, och du siktar medan du joggar. *Det tunga skottet*: [2] siktar i drygt en sekund innan en lång salva går, den andra ser, hör och läser det, och den som träffas kan bara gå i tre sekunder. Det är 16 meningar i två starter, ungefär femtio minuter. Meningarna har samma nummer som på GitHub, men frågorna kommer i den ordning du spelar: därför är den första du får mening 12. Den *andra* starten är den viktigaste: blir du trött, ta en paus emellan, men hoppa inte över den. En person räcker: du styr båda fönstren. Har du en vän vid en dator till blir mening 11 på riktigt, men det behövs inte. *Tre saker är som de är tänkta just nu, inte fel, och det är du som dömer dem*: den som kliver ut ur skyddet sent i siktet träffas nästan utan ett ord. Siktet börjar om när en ny person markeras. Och {Whole again} avbryter ett sikte utan att den som siktar får veta det.",
+  "unlocks": "Efter det här stannar jag. Du säger hur det kändes, och tiderna kan ändras en gång utan att något byggs om: hur länge man bara kan gå, hur långt siktet är, pausen och hur fort procenten växer. Sedan kan kroppen mergas, och därefter den här. Motståndaren och skyddet bakom bilen byggs inte vidare förrän du har svarat.",
+  "english": "*Key 2 takes aim for 1.2 seconds, which the other sees, hears and reads; whoever the long burst hits can only walk for three seconds; and one aims at a jog with a body that shares the turn.* Two starts, about fifty minutes. One person plays both windows. The body, which this stands on, is played with it.",
+  "system": "Windows",
+  "machine": "Windows (Ryzen 5 5600G)",
+  "who": "the first evening of the fight (#$PR, with the body under it)",
+  "sentenceFiles": [
+    "sentences/two-shots.feature",
+    "sentences/steps-all-ways.feature",
+    "sentences/body-turn.feature"
+  ],
+  "newLooks": [
+    {
+      "what": "the body shares the turn: hips first, then chest and shoulders, with a lean into a start, a stop and a curve",
+      "askedAgainAt": "G9"
+    },
+    {
+      "what": "the stance of whoever takes aim for the long burst, a quarter of a metre lower and with the feet apart",
+      "askedAgainAt": "G9"
+    },
+    {
+      "what": "the tone that rises while somebody takes aim at you",
+      "askedAgainAt": "Q8"
+    },
+    {
+      "what": "the words \"takes aim\" with the time left, and \"you can only walk\" by the suit",
+      "askedAgainAt": "F28"
+    }
+  ],
+  "feel": "a is one second enough to do something, and what did you do / b the warning falls silent behind the car, and one can step out at the last moment and be hit / c letting the mark go and marking the same one again begins the aim over, with a new wait: right, or in the way / d is it seen at 20 m that the other takes aim, or do the words alone tell it; would a knee help / e the tone: warns, or disturbs / f three seconds of walk: too long, too short / g your own shot: seen, also over the right shoulder and at a jog; does the flash beside the muzzle disturb / h whoever flees at a jog goes backward: odd / i the keys' words push out what is heard while somebody is marked: anything missed / j pause, aim, lock, the pale piece, the sparks, 1 to 5; did it run smoothly",
+  "untried": [
+    {
+      "id": "window-click",
+      "what": {
+        "sv": "klicket som bara byter fönster",
+        "en": "the click that only changes window"
+      }
+    },
+    {
+      "id": "other-window-heard",
+      "what": {
+        "sv": "[N], som låter det fönster du inte styr höras",
+        "en": "[N], which lets the window you do not play be the one that is heard"
+      }
+    },
+    {
+      "id": "body",
+      "what": {
+        "sv": "hur jämnt kroppen vrids på din dator",
+        "en": "how smoothly the body turns on your computer"
+      }
+    }
+  ],
+  "before": {
+    "minutes": 2,
+    "note": "Det första fönstret heter @Vänster och det andra @Höger. Meningarna säger spelare 1 och spelare 2: spelare 1 är personen i @Vänster och spelare 2 är personen i @Höger. [F1] byter vilket du styr. *Flytta alltid med pilen till det fönster du ska styra*: musen gäller det fönster pilen är över, och det första klicket i ett nytt fönster byter bara fönster. *Klicka* på en person för att markera den, [Esc] släpper den. *Dra med höger* musknapp vänder dig, *dra med vänster* vrider bara bilden. Gå med [W] [A] [S] [D]. Du joggar från början. [1] är det snabba skottet och [2] det tunga. De står på en rad nere till höger. [1] är orange när den är redo, och båda räknar ner när de inte är det. Det går aldrig att skjuta av misstag på den du inte har markerat. Använd [N] för ljudet och *inte* [M]. *Tryck inte* [T]: då börjar personen i det andra fönstret följa efter din person av sig själv, och det förstör stegen här. Fönstret du inte styr ritar med flit färre bilder, så döm rörelser i det du styr, om jag inte säger något annat.",
+    "steps": [
+      {
+        "in": "page",
+        "do": "stäng webbläsaren och andra tunga program på datorn, och ha den här sidan på telefonen om du kan. Raderna i de mörka rutorna körs på Windows-datorn: läser du på telefonen skriver du dem för hand. Vill du hellre kopiera: öppna webbläsaren på datorn igen, kopiera raden och stäng den sedan. Sätt på ljudet, helst i hörlurar.",
+        "until": "De två spelfönstren tar ungefär 7 GB minne tillsammans."
+      },
+      {
+        "in": "powershell",
+        "do": "öppna ett *nytt* PowerShell-fönster från startmenyn, och kör raden.",
+        "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare.",
+        "run": "$env:GAMETEST_SERVER"
+      }
+    ]
+  },
+  "ifStuck": "Kommer ingen salva när du trycker [2]: stå still, vänta tills [2] inte räknar, och se till att den andra syns och är markerad. Efter ett fall: tryck inte [2] förrän det har stått {Whole again} i båda, annars avbryts siktet utan ett ord. Den som faller står upp igen där den började, femtio meter från bilen: gå tillbaka. Är det tyst: tryck [N]. Bli inte orolig om vindbojen är tyst i nio sekunder efteråt. Kom {Log out} när du inte ville det: tryck [Esc] igen, och håll inte [E] så länge det syns. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör *startens rad* igen. Starten börjar om från början, men det du redan har svarat står kvar. Står det {The server is silent} i mer än en halv minut: gör likadant. Står det {busy} i PowerShell: vänta en minut och kör raden igen. Står det {not ready} eller {refused}: kopiera hela PowerShell-fönstret till mig i chatten. Händer inget när du klickar på krysset: klicka en gång i fönstret och tryck [Alt]+[F4].",
+  "starts": [
+    {
+      "title": {
+        "sv": "kroppen, bilen och det snabba skottet",
+        "en": "the body, the car and the quick shot"
+      },
+      "minutes": 25,
+      "preset": "fight-car",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-31",
+          "by": "AI, with a script that pressed the keys and moved the mouse"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Kroppen i jogg, 5 min",
+          "first": "joggar, stannar och svänger",
+          "second": "står stilla",
+          "you": "[W] [A] [D], och dra med höger musknapp"
+        },
+        {
+          "what": "Bilen, 5 min",
+          "first": "står och tittar",
+          "second": "går bakom bromsskon och bakom en hög låda",
+          "you": "[F1], [W] [A] [D]"
+        },
+        {
+          "what": "Sikta i jogg, 5 min",
+          "first": "joggar åt sidan med den andra markerad",
+          "second": "gör sedan likadant",
+          "you": "klicka, [D] [A], [N], [F1]"
+        },
+        {
+          "what": "Det snabba skottet, 6 min",
+          "first": "skjuter tills den andra faller",
+          "second": "står stilla och faller",
+          "you": "skjut, varje gång det går"
+        },
+        {
+          "what": "Efter fallet, 1 min",
+          "first": "står stilla",
+          "second": "står upp igen",
+          "you": "rör inget"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Står det {Wait for CI to pass}: säg till mig i chatten.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills du ser landet i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "first",
+          "do": "klicka *en gång* på marken i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska stå överst i @Höger. Står den kvar i @Vänster: klicka en gång till.",
+          "click": true,
+          "relies": [
+            "window-click"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [W] i två sekunder och släpp. Håll sedan [D] i några sekunder och släpp, och [A] lika länge och släpp. Titta på din person bakifrån. Gör om det ett par gånger.",
+          "until": "*Höfterna och benen* vänds först, dit han går. *Bröstet och axlarna* följer med en bit, och *huvudet* är kvar framåt.",
+          "up": [
+            "W",
+            "D",
+            "A"
+          ],
+          "shows": [
+            12,
+            13
+          ],
+          "relies": [
+            "body"
+          ],
+          "looksWrong": "fötterna glider i ungefär en kvarts sekund när han sätter av och när han stannar. Det vet jag om."
+        },
+        {
+          "ask": 12
+        },
+        {
+          "ask": 13
+        },
+        {
+          "in": "first",
+          "do": "stå still. Håll [W] i två sekunder och släpp. Gör det några gånger, och titta när han sätter av och när han stannar.",
+          "until": "Han lutar sig framåt när han sätter av, och bakåt när han stannar.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            14
+          ],
+          "relies": [
+            "body"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "håll [W], och dra samtidigt åt sidan med *höger* musknapp, så att han joggar i en båge. Släpp allt.",
+          "until": "Han lutar sig inåt i bågen. Med vänster musknapp vrids bara bilden, och då blir det ingen båge.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            14
+          ],
+          "relies": [
+            "body"
+          ]
+        },
+        {
+          "ask": 14
+        },
+        {
+          "in": "first",
+          "do": "titta på bilen rakt fram. Den är tretton grå lådor: två *höga*, som är bilens halvor, och låga runt om. Den låga som står mitt emellan de två höga kallar jag *bromsskon*. Gå till den första låga lådan du möter, lite till vänster, och ställ dig till höger om den med ansiktet mot bilen.",
+          "until": "Du har den låga lådan tätt till vänster om dig, och en av de höga ungefär tjugo meter fram, till höger.",
+          "up": [
+            "W",
+            "A",
+            "D"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Höger. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "gå till bilen från andra hållet, till *bromsskon*, den låga mitt emellan de två höga. Ställ dig tätt bakom den, så att den står mellan dig och @Vänster. Gå sedan rakt in i den.",
+          "until": "I @Vänster syns din person från midjan och upp, över bromsskon. Du kommer inte igenom den.",
+          "up": [
+            "W",
+            "A",
+            "D"
+          ],
+          "shows": [
+            1
+          ],
+          "looksWrong": "på det här hållet är personen liten i @Vänster. Är den skymd av din egen person där: gå ett steg åt sidan."
+        },
+        {
+          "in": "second",
+          "do": "gå bakom den höga lådan till vänster om dig, så att den står mellan dig och @Vänster. Gå rakt in i den också.",
+          "until": "I @Vänster syns du inte alls, och du kommer inte igenom. Syns du: gå lite till åt sidan.",
+          "up": [
+            "W",
+            "A",
+            "D"
+          ],
+          "shows": [
+            1
+          ]
+        },
+        {
+          "ask": 1
+        },
+        {
+          "in": "second",
+          "do": "gå ut igen till den höga lådans hörn, på den sida där bromsskon står, och vänd dig mot @Vänster med höger musknapp.",
+          "until": "Du ser den höga lådans hörn till vänster om dig. I @Vänster syns hela din person bredvid den höga lådan. Där ska den stå i resten av starten, ungefär tjugo meter från @Vänster.",
+          "up": [
+            "W",
+            "A",
+            "D",
+            "S"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "klicka på den andra personen, *en* gång och utan att röra musen. Vänta tills siffran vid personen är över 50.",
+          "until": "Fyra hörn kommer runt personen, med en procentsiffra som växer. Kom de inte: klicka igen. Skyms personen av din egen: gå ett steg i sidled."
+        },
+        {
+          "in": "first",
+          "do": "håll [D] i två sekunder, sedan [A] lika länge, och sist kort [S] och kort [W]. Titta på din person. Skjut inte.",
+          "until": "Han har vapnet vid ögat hela tiden, med båda händerna på det, och det pekar på den andra. Benen kliver dit han går.",
+          "up": [
+            "D",
+            "A",
+            "W",
+            "S"
+          ],
+          "shows": [
+            15
+          ],
+          "relies": [
+            "body"
+          ],
+          "looksWrong": "till vänster står den låga lådan i vägen. Gå därför åt höger först."
+        },
+        {
+          "ask": 15
+        },
+        {
+          "in": "first",
+          "do": "tryck [N] *en* gång. Då ritas båda fönstren lika ofta, och bara det fönster du *inte* styr hörs.",
+          "until": "I @Höger ska det stå {This window is heard}. Står det inte det: tryck [N] en gång till. Rör inte volymen i fönstren.",
+          "relies": [
+            "other-window-heard"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Höger. Nu styr du @Höger, och det är @Vänster som hörs.",
+          "until": "Orden {This window is heard} ska nu stå i @Vänster.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "klicka på personen från @Vänster, *en* gång. Vänta tills siffran är över 50. Håll sedan [D] i en sekund och släpp, och [A] lika länge och släpp. Gör det några gånger, och titta hela tiden i @Vänster.",
+          "until": "I @Vänster ser du den andra sikta, vrida sig och luta sig, som din egen person gjorde nyss.",
+          "up": [
+            "D",
+            "A"
+          ],
+          "shows": [
+            16
+          ],
+          "relies": [
+            "body"
+          ]
+        },
+        {
+          "ask": 16
+        },
+        {
+          "in": "second",
+          "do": "tryck [N] en gång, så att fönstret du styr hörs igen. Tryck sedan [Esc] *en* gång, så att den markerade släpps.",
+          "until": "Orden {This window is heard} är borta i @Vänster, och hörnen är borta i @Höger."
+        },
+        {
+          "in": "second",
+          "do": "har du hamnat vid sidan: gå tillbaka till den höga lådans hörn.",
+          "until": "Du ser den höga lådans hörn till vänster om dig. I @Vänster syns hela din person bredvid den höga lådan.",
+          "up": [
+            "W",
+            "A",
+            "D",
+            "S"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "stå still. Är den andra inte markerad: klicka på personen en gång. Vänta tills det står {100 %}, och tryck [1] *en* gång.",
+          "until": "Elden vid mynningen och strecket kommer i samma stund som du trycker, och det smäller. Mening 4 här nedanför säger *sidan*: det är provsidan Tio knappar, där du provade knapparna innan de fanns i spelet.",
+          "shows": [
+            4
+          ],
+          "numbers": "shots"
+        },
+        {
+          "ask": 4
+        },
+        {
+          "in": "first",
+          "do": "titta i @Höger, på raden {Suit} nere till vänster. Tryck [1] fem gånger, en gång varje gång [1] nere till höger i @Vänster blir *orange* igen.",
+          "until": "Talet efter {Suit} faller vid *varje* tryck, med mellan 5 och 11. Ibland är det en skråma och ibland en träff som biter: det ska både synas och höras på den andra. Har du bara fått den ena sorten: skjut några till. På raden {Suit} står också ett streck. Efter en träff är en bit av det blekare i en halv sekund och krymper bort. Titta på den biten, och på gnistorna på personen: du får frågan om dem sist i start 2.",
+          "shows": [
+            5
+          ],
+          "numbers": "shots"
+        },
+        {
+          "ask": 5
+        },
+        {
+          "in": "first",
+          "do": "fortsätt med [1], varje gång den är orange, tills den andra faller. Titta i @Höger hela tiden, och räkna ungefär hur många skott det blir, de första sex också.",
+          "until": "Det ska bli minst tio skott. När dräkten är slut står det {damaged} bredvid {Suit} i @Höger, och några skott senare faller personen, med ett eget ljud för varje. Då står det {You are down} överst: det är vad meningen kallar {downed}. Rör sedan inget.",
+          "shows": [
+            6,
+            2
+          ],
+          "numbers": "shots"
+        },
+        {
+          "in": "both",
+          "do": "titta i @Höger, i tio sekunder.",
+          "until": "Det står {You are down} och vad som träffade. Efter ungefär sex sekunder står personen upp igen med allt på sig, där den började, femtio meter bort. Några sekunder senare står det {Whole again} i båda.",
+          "shows": [
+            2
+          ]
+        },
+        {
+          "ask": 6
+        },
+        {
+          "ask": 2
+        },
+        {
+          "in": "both",
+          "do": "rör inget i en halv minut.",
+          "until": "Ingenting händer. Ni står kvar långt ifrån varandra, hela båda två.",
+          "shows": [
+            3
+          ]
+        },
+        {
+          "ask": 3
+        },
+        {
+          "use": "cross"
+        }
+      ]
+    },
+    {
+      "title": {
+        "sv": "det tunga skottet, och att komma undan",
+        "en": "the heavy shot, and getting away"
+      },
+      "minutes": 25,
+      "preset": "fight-car",
+      "tried": [
+        {
+          "system": "Linux",
+          "date": "2026-12-31",
+          "by": "AI, with a script that pressed the keys and moved the mouse"
+        }
+      ],
+      "overview": [
+        {
+          "what": "Hör och se skotten, 5 min",
+          "first": "skjuter det snabba och sedan det tunga",
+          "second": "står stilla, och hörs",
+          "you": "[N], och skjut"
+        },
+        {
+          "what": "Ett steg, 1 min",
+          "first": "siktar och tar ett steg",
+          "second": "står stilla",
+          "you": "skjut, [D]"
+        },
+        {
+          "what": "Bara gå, 3 min",
+          "first": "siktar",
+          "second": "joggar, träffas och går",
+          "you": "skjut, [F1], håll [W]"
+        },
+        {
+          "what": "Kom undan, 9 min",
+          "first": "siktar, fem gånger",
+          "second": "gör vad du vill för att klara dig",
+          "you": "skjut, [F1], [A] [D]"
+        },
+        {
+          "what": "Till sist, 4 min",
+          "first": "siktar om, och tittar på sina egna skott",
+          "second": "står stilla",
+          "you": "[Esc], [V], [D]"
+        }
+      ],
+      "steps": [
+        {
+          "in": "powershell",
+          "do": "klistra in raden och tryck [Enter].",
+          "until": "Vänta tills spelets meny syns. Står det {Wait for CI to pass}: säg till mig i chatten.",
+          "run": "$PLAY"
+        },
+        {
+          "in": "first",
+          "do": "i menyn, det enda fönstret än så länge: klicka på en tom yta i den, inte på en knapp, och tryck [Enter].",
+          "until": "Vänta tills båda fönstren står bredvid varandra.",
+          "looksWrong": "det står alltid {preset: across-the-border} i menyn, vilken start du än kör. Det är en fast text, och rätt start körs ändå."
+        },
+        {
+          "in": "both",
+          "do": "titta. Det står {Getting the highland ready} i båda. Rör inget.",
+          "until": "Vänta tills du ser landet i båda. Det kan ta en och en halv minut. Försvinner ett av fönstren: stäng det som är kvar, vänta tills PowerShell svarar och kör startens rad igen."
+        },
+        {
+          "in": "first",
+          "do": "klicka *en gång* på marken i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska stå överst i @Höger. Står den kvar i @Vänster: klicka en gång till.",
+          "click": true,
+          "relies": [
+            "window-click"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "titta på bilen rakt fram. Den är tretton grå lådor: två *höga*, som är bilens halvor, och låga runt om. Den låga som står mitt emellan de två höga kallar jag *bromsskon*. Gå till den första låga lådan du möter, lite till vänster, och ställ dig till höger om den med ansiktet mot bilen.",
+          "until": "Du har den låga lådan tätt till vänster om dig, och en av de höga ungefär tjugo meter fram, till höger.",
+          "up": [
+            "W",
+            "A",
+            "D"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Höger. Nu styr du @Höger.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Vänster.",
+          "to": "second"
+        },
+        {
+          "in": "second",
+          "do": "gå till bilen från andra hållet, till den höga lådans hörn, den höga som ligger till *vänster* om dig när du kommer. Ställ dig på den sida där bromsskon står, och vänd dig mot @Vänster med höger musknapp.",
+          "until": "Du ser den höga lådans hörn till vänster om dig. I @Vänster syns hela din person bredvid den höga lådan. Där ska den stå, ungefär tjugo meter från @Vänster.",
+          "up": [
+            "W",
+            "A",
+            "D",
+            "S"
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "tryck [N] *en* gång. Nu hörs bara @Höger.",
+          "until": "I @Höger ska det stå {This window is heard}. Hör du ingenting därifrån: tryck [N] två gånger till. Vindbojen kan vara tyst upp till nio sekunder efteråt. Rör inte volymen.",
+          "relies": [
+            "other-window-heard"
+          ]
+        },
+        {
+          "in": "first",
+          "do": "klicka på den andra personen, och vänta tills det står {100 %}. Titta och lyssna sedan på @Höger, och tryck [1] *en* gång.",
+          "until": "I @Höger smäller det därifrån @Vänster står, i samma stund som du ser elden.",
+          "shows": [
+            7
+          ],
+          "numbers": "shots",
+          "looksWrong": "elden i @Höger kan falla mellan två bilder och inte synas. Skjut då en gång till."
+        },
+        {
+          "ask": 7
+        },
+        {
+          "in": "first",
+          "do": "vänta tills det står {100 %} och [2] inte räknar. Titta och lyssna på @Höger, och tryck [2] *en* gång. Rör inga andra knappar på tre sekunder.",
+          "until": "I @Höger sjunker den andra ihop lite och riktar vapnet mot dig, en ton stiger, och det står {Player 1 takes aim}. Drygt en sekund senare kommer den långa salvan.",
+          "shows": [
+            8
+          ],
+          "numbers": "shots",
+          "looksWrong": "du ser inte i @Vänster hur långt siktet har kommit. Talet vid [2] säger när du kan trycka nästa gång. Blev du osäker: gör om det *en* gång, inte fler."
+        },
+        {
+          "ask": 8
+        },
+        {
+          "in": "first",
+          "do": "tryck [N] *en* gång, så att fönstret du styr hörs igen.",
+          "until": "Orden {This window is heard} är borta i @Höger."
+        },
+        {
+          "in": "first",
+          "do": "vänta tills [2] inte räknar längre. Tryck [2], och ta *ett steg* med [D] innan salvan kommer.",
+          "until": "Ingen salva kommer, och det står {You moved}. Efter ungefär fyra sekunder går [2] att trycka igen, i stället för sju.",
+          "up": [
+            "D"
+          ],
+          "shows": [
+            9
+          ],
+          "numbers": "shots"
+        },
+        {
+          "ask": 9
+        },
+        {
+          "in": "first",
+          "do": "nu ska den andra jogga när salvan träffar. *Läs det här steget och nästa innan du börjar*. Vänta tills [2] inte räknar och det står {100 %}. Tryck [2], och *direkt därefter* [F1].",
+          "until": "I @Höger står det {Player 1 takes aim}. Har den redan räknat ner: gör nästa steg ändå.",
+          "to": "second",
+          "numbers": "shots"
+        },
+        {
+          "in": "second",
+          "do": "håll genast [W], så att personen joggar mot @Vänster, och håll kvar tills den joggar igen efter träffen, ungefär fem sekunder. Släpp.",
+          "until": "Personen joggar tills salvan träffar. Sedan står det {you can only walk} vid {Suit}, och personen kan bara gå, i ungefär tre sekunder. Därefter joggar den igen. Missade du det: gör om de två stegen när [2] går att trycka igen.",
+          "up": [
+            "W"
+          ],
+          "shows": [
+            10
+          ],
+          "numbers": "shots"
+        },
+        {
+          "ask": 10
+        },
+        {
+          "in": "second",
+          "do": "jogga tillbaka *baklänges* med [S], till den höga lådans hörn. Ställ dig den här gången *tätt intill hörnet*: i @Vänster ska det bara vara en smal springa mellan personen och lådan. Prova en gång: håll [A] i en halv sekund, och gå tillbaka med [D].",
+          "until": "Med [A] försvinner personen i @Vänster, och med [D] syns den igen. Räckte det inte: gå lite närmare hörnet. Står du längre ut hinner du inte bakom i tid.",
+          "up": [
+            "S",
+            "A",
+            "D",
+            "W"
+          ],
+          "shows": [
+            11
+          ]
+        },
+        {
+          "in": "second",
+          "do": "tryck [F1]. Flytta sedan pilen in i @Vänster. Nu styr du @Vänster.",
+          "until": "Meningen {This window has no keys} ska nu stå i @Höger.",
+          "to": "first"
+        },
+        {
+          "in": "first",
+          "do": "nu gäller det att komma undan. *Läs det här steget och nästa innan du börjar*. Klicka på den andra om personen inte är markerad. Vänta tills [2] inte räknar och det står {100 %}. Tryck [2], och *direkt därefter* [F1]. Ha fingret redo.",
+          "until": "I @Höger står det {Player 1 takes aim}, och tonen stiger.",
+          "to": "second",
+          "shows": [
+            11
+          ],
+          "numbers": "shots"
+        },
+        {
+          "in": "second",
+          "do": "gör *vad du vill* för att klara dig: gå bakom lådan, gå ut igen, eller vad du kommer på.",
+          "until": "Är du bakom lådan när salvan skulle gå kommer den inte. Blev du träffad: tänk efter hur långt du hann.",
+          "up": [
+            "W",
+            "A",
+            "S",
+            "D"
+          ],
+          "shows": [
+            11
+          ],
+          "looksWrong": "bytet med [F1] äter en del av sekunden. Hinner du ändå är svaret ja. Hinner du inte: skriv hur långt du kom. En ny träff just när du redan bara kan gå gör inte gången längre."
+        },
+        {
+          "in": "second",
+          "do": "gå ut igen så att du syns i @Vänster, och tryck [F1]. Gör sedan om de två stegen före det här, *fyra gånger till*. Titta någon gång bara på *personen* i @Vänsters håll, inte på orden. Prova minst en gång att gå *bakom* lådan och *genast* kliva ut igen.",
+          "until": "Bakom lådan tystnar varningen. Är du ute igen när salvan går blir du träffad, nästan utan varning. Väntar du bakom lådan kommer den inte. Efter fyra eller fem träffar faller du: vänta då tills det har stått {Whole again} i båda, och gå tillbaka till hörnet innan du fortsätter.",
+          "up": [
+            "W",
+            "A",
+            "S",
+            "D"
+          ],
+          "to": "first",
+          "shows": [
+            11
+          ],
+          "numbers": "shots",
+          "looksWrong": "har personen varit borta bakom lådan i mer än fem sekunder släpps markeringen. Klicka på den igen."
+        },
+        {
+          "ask": 11
+        },
+        {
+          "in": "page",
+          "do": "skriv sex svar i rutan längst ner. *a*: räcker en sekund för att göra något, och vad gjorde du? *b*: bakom bilen tystnar varningen, och du kan kliva ut i sista stund och bli träffad. Hur kändes det? *d*: såg du på tjugo meter att den andra siktade, eller sa bara orden det? Skulle det hjälpa om den som siktar gick ner på ett knä? *e*: varnar tonen, eller stör den? *f*: är tre sekunders gång för långt eller för kort? *h*: när du joggade tillbaka gick personen baklänges. Ser det konstigt ut?",
+          "until": "*a* och *b* är de viktigaste svaren på hela sidan. Skriv till exempel: d bara orden, knä ja, e varnar, f lagom."
+        },
+        {
+          "in": "first",
+          "do": "klicka en gång på marken i @Vänster, så att fönstret tar emot tangenterna igen. Klicka på den andra personen, och vänta tills [2] inte räknar. Tryck [2], tryck *direkt* [Esc] en gång, och klicka på *samma* person igen.",
+          "until": "Siktet börjar om från början. Salvan kommer drygt en sekund efter ditt klick, och inte efter ditt tryck. Kom {Log out} blev det två tryck på [Esc]: tryck [Esc] igen.",
+          "click": true,
+          "numbers": "shots",
+          "looksWrong": "här finns bara en att klicka på. Med två blir det likadant: klickar du på en annan mitt i siktet börjar det om på den."
+        },
+        {
+          "in": "first",
+          "do": "titta på ditt eget skott. Tryck [1] några gånger, en gång när den är orange. Tryck [V], så att kameran byter axel, och skjut några till. Håll sedan [D], och skjut medan du joggar åt sidan.",
+          "until": "Du ser elden och strecket varje gång, också över den andra axeln och medan du joggar. Faller den andra: vänta på {Whole again}, och nöj dig med det du såg.",
+          "up": [
+            "D"
+          ],
+          "numbers": "shots",
+          "looksWrong": "elden sitter lite vid sidan av mynningen. Det är med flit, annars hade din egen person skymt den."
+        },
+        {
+          "use": "cross"
+        },
+        {
+          "in": "page",
+          "do": "skriv de fyra som är kvar i rutan. *c*: när du släppte markeringen med Esc och markerade samma person igen började siktet om, med en ny väntan. Är det rätt, eller i vägen? *g*: ser du ditt eget skott, också över andra axeln och när du joggar åt sidan, och stör elden bredvid mynningen? *i*: medan någon är markerad tränger knapparnas ord undan det som hörs. Saknade du något? *j*: pausen mellan skotten, siktets längd, hur fort procenten växer, den bleka biten i {Suit} och gnistorna: 1 till 5, där 5 är bäst. Flöt spelet jämnt?",
+          "until": "Skriv till exempel: c rätt, g ja, stör inte, i nej, j 4, flöt."
+        }
+      ]
+    }
+  ],
+  "sentences": [
+    {
+      "title": {
+        "sv": "Bromsskon är låg och en halva är hög",
+        "en": "The brake shoe is low and a half is high"
+      },
+      "given": {
+        "sv": "starten fight-car, en spelare på var sida om bromsskon i mitten",
+        "en": "the preset fight-car, one player on each side of the brake shoe in the middle"
+      },
+      "when": {
+        "sv": "spelare 2 först står bakom bromsskon, och sedan går bakom en av de två halvorna",
+        "en": "player 2 first stands behind the brake shoe, and then walks behind one of the two halves"
+      },
+      "then": {
+        "sv": "spelare 1 ser spelare 2 över bromsskon, och inte alls genom halvan, och ingen av dem kan gå igenom dem",
+        "en": "player 1 sees player 2 over the brake shoe, and not at all through the half, and neither can walk through them"
+      }
+    },
+    {
+      "title": {
+        "sv": "Att falla kostar ingenting här",
+        "en": "A fall costs nothing here"
+      },
+      "given": {
+        "sv": "starten fight-car",
+        "en": "the preset fight-car"
+      },
+      "when": {
+        "sv": "spelare 1 skjuter tills spelare 2 faller",
+        "en": "player 1 fires until player 2 falls"
+      },
+      "then": {
+        "sv": "spelare 2:s skärm säger vad som träffade, spelare 2 står upp vid kanten av platsen efter ungefär sex sekunder med allt på sig, och lite senare är båda hela",
+        "en": "player 2's screen says what hit, player 2 stands up at the edge of the place after about six seconds with everything still on, and a little later both are whole"
+      }
+    },
+    {
+      "title": {
+        "sv": "Nästa strid väntar på mig",
+        "en": "The next fight waits for me"
+      },
+      "given": {
+        "sv": "båda är hela igen efter ett fall",
+        "en": "both whole again after a fall"
+      },
+      "when": {
+        "sv": "ingen går in",
+        "en": "nobody walks in"
+      },
+      "then": {
+        "sv": "det är lugnt, så länge vi vill",
+        "en": "it stays quiet, for as long as we like"
+      }
+    },
+    {
+      "title": {
+        "sv": "Trycket får svar direkt",
+        "en": "The press is answered at once"
+      },
+      "given": {
+        "sv": "spelare 2 är låst till 100 % på 20 meter, i det öppna",
+        "en": "player 2 locked to 100 % at 20 metres, in the open"
+      },
+      "when": {
+        "sv": "spelare 1 trycker [1]",
+        "en": "player 1 presses [1]"
+      },
+      "then": {
+        "sv": "elden och strecket kommer när jag trycker, och det känns lika snabbt som på sidan",
+        "en": "the flash and the tracer come as I press, and it feels as quick as on the page"
+      }
+    },
+    {
+      "title": {
+        "sv": "Två träffar är inte lika",
+        "en": "Two hits are not the same"
+      },
+      "given": {
+        "sv": "spelare 2 är låst till 100 % på 20 meter, i det öppna och med hel dräkt",
+        "en": "player 2 locked to 100 % at 20 metres, in the open and with a whole suit"
+      },
+      "when": {
+        "sv": "spelare 1 trycker [1] fem gånger, varje gång så fort knappen lyser",
+        "en": "player 1 presses [1] five times, each time as soon as the key is lit"
+      },
+      "then": {
+        "sv": "spelare 2:s dräkt går ner vid varje tryck, med 5 till 11 av 100, och jag ser och hör skillnad på en skråma och en träff som biter",
+        "en": "player 2's suit goes down at every press, by 5 to 11 of 100, and I see and hear a graze from a hit that bites"
+      }
+    },
+    {
+      "title": {
+        "sv": "Dräkten räcker en hel strid, och sedan träffas kroppen",
+        "en": "The suit lasts a whole fight, and then the body is hit"
+      },
+      "given": {
+        "sv": "spelare 2 är låst till 100 % på 20 meter, i det öppna, och svarar inte",
+        "en": "player 2 locked to 100 % at 20 metres, in the open, who does not answer"
+      },
+      "when": {
+        "sv": "spelare 1 skjuter med bara [1] tills spelare 2 faller",
+        "en": "player 1 fires with [1] alone until player 2 falls"
+      },
+      "then": {
+        "sv": "det tar minst tio skott, och spelare 2:s skärm säger {damaged} när dräkten är slut och {downed} när kroppen är det, med ett eget ljud för varje",
+        "en": "it takes at least ten shots, and player 2's screen says {damaged} when the suit is spent and {downed} when the body is, each with a sound of its own"
+      }
+    },
+    {
+      "title": {
+        "sv": "Skottet hörs där det sköts",
+        "en": "The shot is heard where it was fired"
+      },
+      "given": {
+        "sv": "spelare 2 ser spelare 1 på 20 meter",
+        "en": "player 2 sees player 1 at 20 metres"
+      },
+      "when": {
+        "sv": "spelare 1 trycker [1]",
+        "en": "player 1 presses [1]"
+      },
+      "then": {
+        "sv": "spelare 2 hör skottet från det håll där spelare 1 står, tillsammans med elden",
+        "en": "player 2 hears the shot from where player 1 stands, together with the flash"
+      }
+    },
+    {
+      "title": {
+        "sv": "Det tunga skottet syns innan det kommer",
+        "en": "The heavy shot is seen before it comes"
+      },
+      "given": {
+        "sv": "båda ser varandra på 20 meter",
+        "en": "both see each other at 20 metres"
+      },
+      "when": {
+        "sv": "spelare 1 trycker [2]",
+        "en": "player 1 presses [2]"
+      },
+      "then": {
+        "sv": "spelare 2 ser spelare 1 sjunka ner i ställningen med pipan mot spelare 2, hör en ton som stiger, läser {takes aim}, och ungefär en sekund senare kommer den långa salvan",
+        "en": "player 2 sees player 1 sink into the stance with the barrel at player 2, hears a rising tone, reads {takes aim}, and about a second later the long burst comes"
+      }
+    },
+    {
+      "title": {
+        "sv": "Ett steg avbryter det",
+        "en": "A step breaks it"
+      },
+      "given": {
+        "sv": "spelare 1 har tryckt [2] och siktar",
+        "en": "player 1 has pressed [2] and is taking aim"
+      },
+      "when": {
+        "sv": "spelare 1 tar ett steg före salvan",
+        "en": "player 1 takes a step before the burst"
+      },
+      "then": {
+        "sv": "ingen salva kommer, och [2] lyser igen efter ungefär halva den vanliga tiden",
+        "en": "no burst comes, and key [2] is lit again in about half the usual time"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den som träffas av salvan kan bara gå",
+        "en": "Whoever is hit by the burst can only walk"
+      },
+      "given": {
+        "sv": "spelare 2 joggar",
+        "en": "player 2 jogs"
+      },
+      "when": {
+        "sv": "spelare 1:s salva träffar",
+        "en": "player 1's burst hits"
+      },
+      "then": {
+        "sv": "spelare 2 kan bara gå i ungefär tre sekunder, och joggar sedan igen",
+        "en": "player 2 can only walk for about three seconds, and then jogs again"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag hinner svara",
+        "en": "I have time to answer"
+      },
+      "given": {
+        "sv": "båda strider på allvar",
+        "en": "both fight in earnest"
+      },
+      "when": {
+        "sv": "jag ser att den andra har stannat för att sikta",
+        "en": "I see that the other has stopped to take aim"
+      },
+      "then": {
+        "sv": "jag hinner göra något åt det innan salvan kommer",
+        "en": "I have time to do something about it before the burst comes"
+      }
+    },
+    {
+      "title": {
+        "sv": "Benen går åt sidan",
+        "en": "The legs go sideways"
+      },
+      "given": {
+        "sv": "en person som joggar, sedd bakifrån",
+        "en": "a person at the jog, seen from behind"
+      },
+      "when": {
+        "sv": "jag håller [D], och sedan [A]",
+        "en": "I hold [D], and then [A]"
+      },
+      "then": {
+        "sv": "höfter och ben är vända dit han går och fötterna kliver åt det hållet, och bröstet följer med en bit med vapnet som han har sänkt, medan huvudet är kvar framåt",
+        "en": "hips and legs are turned to where he goes and the feet step that way, and the chest follows some of the way with the weapon he has let down, while the head stays ahead"
+      }
+    },
+    {
+      "title": {
+        "sv": "Axlarna följer med",
+        "en": "The shoulders come along"
+      },
+      "given": {
+        "sv": "en person som joggar, sedd bakifrån, med ingen markerad",
+        "en": "a person at the jog, seen from behind, with nobody marked"
+      },
+      "when": {
+        "sv": "jag håller [D], och sedan [A]",
+        "en": "I hold [D], and then [A]"
+      },
+      "then": {
+        "sv": "höfterna vänds först och axlarna följer med en bit, och han ser ut som en enda kropp och inte som ben under en stel rygg",
+        "en": "the hips turn first and the shoulders follow some of the way, and he looks like one body and not like legs under a stiff back"
+      }
+    },
+    {
+      "title": {
+        "sv": "Han lutar sig in i det",
+        "en": "He leans into it"
+      },
+      "given": {
+        "sv": "samma person, stående",
+        "en": "the same person, standing"
+      },
+      "when": {
+        "sv": "jag joggar framåt, släpper, och sedan joggar i en båge med musen",
+        "en": "I jog ahead, let go, and then jog in a curve with the mouse"
+      },
+      "then": {
+        "sv": "han lutar sig framåt när han sätter av, bakåt när han stannar och inåt i bågen, och aldrig så att han ser ut att falla",
+        "en": "he leans forward as he starts, back as he stops, and inward in the curve, and never so that he seems to fall"
+      }
+    },
+    {
+      "title": {
+        "sv": "Jag siktar i jogg",
+        "en": "I aim at a jog"
+      },
+      "given": {
+        "sv": "den andra är markerad och mitt sikte på den har börjat",
+        "en": "the other is marked and my aim on him has begun"
+      },
+      "when": {
+        "sv": "jag joggar med [D], [A], [W] och [S]",
+        "en": "I jog with [D], [A], [W] and [S]"
+      },
+      "then": {
+        "sv": "vapnet är vid ögat hela tiden och pekar på den andra, med båda händerna på det, medan benen kliver dit jag går",
+        "en": "the weapon is at the eye all the time and points at him, with both hands on it, while the legs step the way I go"
+      }
+    },
+    {
+      "title": {
+        "sv": "Den andra gör likadant",
+        "en": "The other does the same"
+      },
+      "given": {
+        "sv": "båda fönstren, och den andra har mig markerad",
+        "en": "both windows, and the other has me marked"
+      },
+      "when": {
+        "sv": "den andra joggar åt sidan och stannar",
+        "en": "the other jogs to the side and stops"
+      },
+      "then": {
+        "sv": "jag ser den andra sikta, vrida sig och luta sig precis som jag ser min egen person göra",
+        "en": "I see him aim, turn and lean just as I see my own person do"
+      }
+    }
+  ],
+  "whenAllHold": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som en kommentar i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR)."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*. Jag läser svaret och ger dig det du ska lägga in på main: en ändrad rad i en av meningsfilerna, och en ny meningsfil. Sedan säger jag till när det går att merga, och i vilken ordning. *Merga inget innan dess*."
+    }
+  ],
+  "whenOneDoesNot": [
+    {
+      "in": "github",
+      "do": "klistra in svaret som det är i [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR). *Merga inte*."
+    },
+    {
+      "in": "chat",
+      "do": "skriv *klart*, så tittar jag på det."
+    }
+  ]
+}

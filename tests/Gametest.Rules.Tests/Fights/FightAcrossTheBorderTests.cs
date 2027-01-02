@@ -9,7 +9,7 @@ namespace Gametest.Rules.Tests.Fights;
 // Two cell servers and a fight between them: each hit counts once or, when its target moved on in the same moment, not at all, and
 // whoever changes server is not fired at meanwhile. The figures are the tests' own: a suit of 100, a body of 30, a pause of 0.7 s, 31 a
 // burst with no chance in it, and a press is kept for 4 turns.
-public class FightAcrossTheBorderTests
+public partial class FightAcrossTheBorderTests
 {
     private const ulong Seed = TwoServers.Seed;
     private const byte Burst = (byte)FightAbility.ControlledBurst;
@@ -743,9 +743,9 @@ public class FightAcrossTheBorderTests
     }
 
     // Player 1 has a full lock on player 2, across the border.
-    private static TwoServers Locked()
+    private static TwoServers Locked(FightFigures? figures = null)
     {
-        var world = Beside();
+        var world = Beside(figures);
         Assert.Equal(Two, world[West].Mark(One, world.Turn));
         world.Run(FullOnStill);
         Assert.Equal((Two, FightLock.Full), (world[West].FighterOf(One)!.Marked, world[West].FighterOf(One)!.Lock));

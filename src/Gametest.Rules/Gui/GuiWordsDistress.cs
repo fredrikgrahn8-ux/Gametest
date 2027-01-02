@@ -74,6 +74,7 @@ public static partial class GuiWords
     {
         TrialHit.AimedShot => "an aimed shot" + From(by),
         TrialHit.ControlledBurst => "a controlled burst" + From(by),
+        TrialHit.CoveringFire => "covering fire" + From(by),
         _ => null,
     };
 

@@ -11,6 +11,7 @@ namespace Gametest.Rules.Tests.Fights;
 public class ShotsShownTests
 {
     private const FightAbility Burst = FightAbility.ControlledBurst;
+    private const FightAbility Long = FightAbility.CoveringFire;
     private const int Me = 1;
     private const int Him = 2;
 
@@ -18,7 +19,7 @@ public class ShotsShownTests
 
     private static PressShown No(byte number, FightRefusal why = FightRefusal.Runs) => new(number, Burst, false, why);
 
-    private static ToldShot Shot(int shooter, int target, FightHeft heft = FightHeft.Hit, byte ago = 0) => new(shooter, target, (byte)Burst, (byte)heft, ago);
+    private static ToldShot Shot(int shooter, int target, FightHeft heft = FightHeft.Hit, byte ago = 0, FightAbility ability = Burst) => new(shooter, target, (byte)ability, (byte)heft, ago);
 
     private static ShotsTold Told(uint turn, params ToldShot[] shots) => new(turn, shots);
 
@@ -307,6 +308,77 @@ public class ShotsShownTests
     {
         Assert.Equal((3, 70, 80, 50), (ShotsShown.Rounds, ShotsShown.RoundMs, ShotsShown.FlightMs, ShotsShown.FlashMs));
         Assert.Equal(220, ShotsShown.LandsMs);
+        Assert.Equal((3, 220), (ShotsShown.RoundsOf(Burst), ShotsShown.FiresMs(Burst)));
+    }
+
+    [Fact]
+    public void ALongBurstIsNineRounds()
+    {
+        Assert.Equal((9, 9), (ShotsShown.RoundsOf(Long), ShotsShown.MostRounds));
+        Assert.All(Enum.GetValues<FightAbility>(), a => Assert.InRange(ShotsShown.RoundsOf(a), 1, ShotsShown.MostRounds));
+        Assert.Equal(640, ShotsShown.FiresMs(Long));
+        Assert.Equal((false, true), ShotWay.Round(ShotsShown.FiresMs(Long) - 1 - (8 * ShotsShown.RoundMs), hasMuzzle: true, hasTarget: true));
+        Assert.Equal((false, false), ShotWay.Round(ShotsShown.FiresMs(Long) - (8 * ShotsShown.RoundMs), hasMuzzle: true, hasTarget: true));
+
+        Assert.Equal(640, Lasts(null));
+        Assert.Equal(820, Lasts(FightHeft.Bite));
+
+        // The rounds go on when the short sparks are out.
+        Assert.Equal(640, Lasts(FightHeft.Hit));
+        Assert.True(Lasts(FightHeft.Bite) < ShotsShown.ShownMs);
+        Assert.Equal([Him], ShotsShown.Drawn([Of(Long, null)], 639, Me, _ => 1, _ => 1, _ => false).Select(s => s.Shooter));
+
+        static int Lasts(FightHeft? heft) => ShotsShown.Lasts(Of(Long, heft), _ => false);
+        static ShotSeenNow Of(FightAbility ability, FightHeft? heft) => new(Him, 3, 0, true, heft, 1, ability);
+    }
+
+    [Fact]
+    public void WhatItDidIsSeenAsTheThirdRoundLands()
+    {
+        Assert.Equal(ShotsShown.LandsMs, (2 * ShotsShown.RoundMs) + ShotsShown.FlightMs);
+        Assert.Equal(ShotsShown.LandsMs + ShotsShown.BiteMs, ShotsShown.Lasts(new(Him, 3, 0, true, FightHeft.Bite, 1), _ => false));
+        Assert.Equal(ShotsShown.LandsMs + ShotsShown.BiteMs, ShotsShown.Lasts(new(Him, 3, 0, true, FightHeft.Bite, 1, Long), _ => false));
+
+        // The picture asks for that, and not for the last round.
+        var view = ClientProject.RepoFile("client", "ShotView.cs");
+        Assert.Contains("round < ShotsShown.RoundsOf(shot.Ability)", view, StringComparison.Ordinal);
+        Assert.Contains("var landed = ageMs - (shot.Fires ? ShotsShown.LandsMs : 0);", view, StringComparison.Ordinal);
+        Assert.Contains("place.Ways[ShotsShown.Rounds - 1].From", view, StringComparison.Ordinal);
+        Assert.Contains("new Way[ShotsShown.MostRounds]", view, StringComparison.Ordinal);
+    }
+
+    // None is seen that never went: nothing is shown of it at the press.
+    [Fact]
+    public void TheOwnLongBurstIsShownWhenItIsTold()
+    {
+        var shots = new ShotsShown();
+        shots.Own(Went(1), Me, Him, 1_000);
+        shots.Take(Told(50, Shot(Me, Him, FightHeft.Hit, ability: Long)), Me, 1_050);
+        var now = Assert.Single(shots.Now(1_050), s => s.Ability == Long);
+        Assert.Equal((Me, Him, 1_050, true, FightHeft.Hit), (now.Shooter, now.Target, now.AtMs, now.Fires, now.Heft));
+
+        // The light one before it waits for its own.
+        shots.Take(Told(51, Shot(Me, Him, FightHeft.Graze)), Me, 1_060);
+        Assert.Contains((Me, Him, 1_000 + ShotsShown.LandsMs, false, FightHeft.Graze), Seen(shots, 1_000 + ShotsShown.LandsMs));
+
+        // And once, whoever tells of it again.
+        shots.Take(Told(52, Shot(Me, Him, FightHeft.Hit, ago: 2, ability: Long)), Me, 1_250);
+        Assert.Equal(3, shots.Now(1_250).Count);
+
+        // Another's is as long; one that did nothing is seen all the same.
+        shots.Take(Told(90, Shot(Him, Me, FightHeft.None, ability: Long), Shot(Me, Him, FightHeft.None, ability: Long)), Me, 5_000);
+        Assert.Equal([(Him, true, null, Long), (Me, true, null, Long)], shots.Now(5_000).Select(s => (s.Shooter, s.Fires, s.Heft, s.Ability)));
+    }
+
+    // Whoever fires it stands as he aimed until the last round is out: the aim itself is over when it goes.
+    [Fact]
+    public void WhoFiresALongBurstFiresUntilTheLastRound()
+    {
+        var shots = new ShotsShown();
+        shots.Take(Told(50, Shot(Him, 3, FightHeft.None, ability: Long), Shot(4, 3)), Me, 1_000);
+        Assert.Equal([3, 3, null], new long[] { 1_000, 1_000 + (8 * ShotsShown.RoundMs), 1_000 + (8 * ShotsShown.RoundMs) + ShotsShown.FlashMs }.Select(ms => shots.FiresLongAt(Him, ms)));
+        Assert.Null(shots.FiresLongAt(4, 1_000));
+        Assert.Null(shots.FiresLongAt(3, 1_000));
     }
 
     // The first of what stands between is where it ends, as a share of the straight line.

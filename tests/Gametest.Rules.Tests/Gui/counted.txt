@@ -106,6 +106,7 @@ still "to them" | Player # took the order, and is paid. The counter pays you.
 how | Press [E] again to deliver to it.
 still "F3 says what" | Press [F#] to read what.
 still "F3 says why" | Press [F#] to read why.
+gone "the same stands in its place in few words: where the keys are, and where the sound" | Press [F1] in the other window, or click. This window is heard. [N] in the other window turns that off.
 still "starts it over" | Press [K] again to take it over: it starts over.
 how | Press [K] to try again later.
 how | Press a number. [E] closes it.

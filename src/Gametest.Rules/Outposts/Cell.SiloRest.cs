@@ -71,6 +71,8 @@ public sealed partial class Cell
         }
 
         var ore = Math.Min(asked < 1 ? SiloOre : Math.Min(asked, SiloOre), room);
+        // Hands put to the silo end an aim, also of one who has not opened it.
+        HasPutItsHandsTo(playerId, member, anew: true);
         var booking = ThingBookings.FetchOre(playerId, ore, SiloOre, by, turn);
         fetches[booking.Key] = new(playerId, ore, SiloOre - ore, OreGoes.FromSilo, siloHeld);
         return (booking, null);

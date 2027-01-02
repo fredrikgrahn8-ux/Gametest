@@ -89,7 +89,7 @@ internal sealed partial class GuiLayout
             Bag(bag, top, bag[0] == alone);
         }
 
-        // An ability that says much with Alt held reaches over to it in a narrow window.
+        // In a narrow window a row of two that wait reaches in to the suit's words, which stand over it then; and so does an ability that says much with Alt held.
         Self(Of(GuiKind.Self));
         KeepOff(GuiPart.Self, GuiPart.Abilities);
         Steps(Of(GuiKind.Steps));
@@ -143,20 +143,25 @@ internal sealed partial class GuiLayout
 
     private float TopOf(GuiPart part, float orElse) => marks.Where(m => m.Part == part).Select(m => m.Box.Position.Y).DefaultIfEmpty(orElse).Min();
 
-    // Moves a part up until none of it stands on or beside the other.
+    // Moves a part up until none of it stands on or beside the other: off the lowest of it can be onto the next.
     private void KeepOff(GuiPart part, GuiPart other)
     {
         var others = marks.Where(m => m.Part == other).Select(m => m.Box.Grow(sizes.PartGap)).ToList();
-        var over = marks.Where(m => m.Part == part)
-            .SelectMany(m => others.Where(o => o.Intersects(m.Box)).Select(o => m.Box.End.Y - o.Position.Y))
-            .DefaultIfEmpty(0).Max();
-        for (var i = 0; i < marks.Count && over > 0; i++)
+        for (var over = TooLow(); over > 0; over = TooLow())
         {
-            if (marks[i].Part == part)
+            var up = new Vector2(0, MathF.Ceiling(over));
+            for (var i = 0; i < marks.Count; i++)
             {
-                marks[i] = marks[i] with { Box = marks[i].Box with { Position = marks[i].Box.Position - new Vector2(0, MathF.Ceiling(over)) } };
+                if (marks[i].Part == part)
+                {
+                    marks[i] = marks[i] with { Box = marks[i].Box with { Position = marks[i].Box.Position - up } };
+                }
             }
         }
+
+        float TooLow() => marks.Where(m => m.Part == part)
+            .SelectMany(m => others.Where(o => o.Intersects(m.Box)).Select(o => m.Box.End.Y - o.Position.Y))
+            .DefaultIfEmpty(0).Max();
     }
 
     // Four corners round the target: they reach for each other as the lock fills, and meet when it is full.

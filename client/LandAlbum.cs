@@ -480,7 +480,7 @@ internal sealed partial class LandAlbum : Node3D
         })]);
         for (var i = 0; i < others.Length; i++)
         {
-            (others[i].Seen, others[i].Marks) = (seen[i], seen[i].Ready ? own : null);
+            (others[i].Seen, others[i].Marks) = (seen[i], seen[i].MarksYou ? own : null);
             LieDown(others[i]);
         }
 

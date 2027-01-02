@@ -72,6 +72,7 @@ internal sealed partial class PersonFigure : Node3D
     private float stoodFor;
     private float lean;
     private float steadied;
+    private float braced;
     private double goesTo;
     private float turned;
     private (ulong Who, Vector3 There, float Own)? aimedAt;
@@ -368,7 +369,7 @@ internal sealed partial class PersonFigure : Node3D
 
             aims = (around.Marked, there, own);
         }
-        else if ((now.Aims || now.Ready) && around.Near is { } other)
+        else if ((now.Aims || now.Ready) && around.Marked != 0 && around.Near is { } other)
         {
             var to = other - GlobalPosition;
             wanted = ToTheLeft(to, own);
@@ -478,7 +479,13 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The back, the hips, the shoulders and the head.</summary>
     private void Bear(float step)
     {
-        var down = PersonBearing.HipsDown(now.Speed, now.Creeps, now.Load);
+        var rise = 0f;
+        foreach (var sole in body.Stance!.Soles)
+        {
+            rise = Math.Max(rise, new Vector2(sole.Up.X, sole.Up.Z).Length() / Math.Max(sole.Up.Y, 0.1f));
+        }
+
+        var down = PersonBearing.HipsDown(now.Speed, now.Creeps, now.Load, now.TakesAim, rise);
         var wanted = (float)PersonBearing.Lean(now.Speed, now.Creeps, now.Load, now.Way);
         var stooped = Mathf.Sin(Mathf.Pi * stoop);
         var free = Math.Max(works, palms);
@@ -500,8 +507,9 @@ internal sealed partial class PersonFigure : Node3D
             leans.Rest(step);
         }
 
+        braced = Mathf.Lerp(braced, now.TakesAim ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-10 * step));
         steadied = Mathf.Lerp(steadied, now.Aims ? 1 : 0, isPlaced ? 1 : 1 - Mathf.Exp(-6 * step));
-        body.Stance!.HipsDown = (float)down;
+        (body.Stance.HipsDown, body.Stance.Braces) = ((float)down, now.TakesAim ? (float)PersonBearing.BracesOn(rise) : 0);
         body.Stance.Leans = (float)PersonBearing.Weight(stoodFor, chance);
 
         // Who stands for long looks about; who sees somebody near looks there for a while; and who works looks at the work.
@@ -523,8 +531,8 @@ internal sealed partial class PersonFigure : Node3D
 
         var shrug = (now.Rain ? 9 : 0) + (5 * (float)now.Cold) + (now.Deed == Deed.Lifts ? 6 : 0) + (3 * (float)now.Load);
         var more = lean + (34 * stooped) - (11 * flinch);
-        // Who aims leans little for his pace and his load, and comes to that over a moment; what he leans into a change is held by its own rule, and is added after it. The head goes down between the shoulders in the rain.
-        weapon.Bearing = (Mathf.Lerp(more, Math.Min(more, 4), steadied) + (float)leans.Ahead, (float)leans.Right, (float)left, (float)up - (now.Rain ? 7 : 0), shrug);
+        // Who aims leans little for his pace and his load, and comes to that over a moment; for a heavy shot he leans into it. What he leans into a change is held by its own rule, and is added after it. The head goes down between the shoulders in the rain.
+        weapon.Bearing = (Mathf.Lerp(more, Math.Min(more, 4) + ((float)PersonBearing.AimsLean * braced), steadied) + (float)leans.Ahead, (float)leans.Right, (float)left, (float)up - (now.Rain ? 7 : 0), shrug);
         weapon.LeansInto = ((float)leans.Ahead, (float)leans.Right);
         reach.Shrug = shrug;
         reach.Looks = ((float)left, (float)up - (now.Rain ? 7 : 0));

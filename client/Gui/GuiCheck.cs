@@ -13,7 +13,9 @@ namespace Gametest.Client.Gui;
 /// the numbers' file and in one of two windows side by side; and so are some crowded moments that the twelve leave out,
 /// with the longest words, and in some of the windows those that the match brings (<see cref="GuiStates.InTheMatch"/>). One line is
 /// printed for each, with <c>ok</c> or what breaks which number; it quits with 1 when anything does.
-/// <c>--gui-size=1920x1080</c> measures one size only and <c>--gui-out=&lt;folder&gt;</c> keeps the pictures. The numbers are
+/// <c>--gui-size=1920x1080</c> measures one size only and <c>--gui-out=&lt;folder&gt;</c> keeps the pictures.
+/// <c>--gui-half=1/2</c> and <c>--gui-half=2/2</c> do every other measuring each, and together what is done without it
+/// (<see cref="GuiHalf"/>). The numbers are
 /// <c>thresholds/gui.json</c>, or the tests' copy until that file is there; so it runs from the repository, and it needs
 /// a display.
 /// </summary>
@@ -31,6 +33,7 @@ public partial class GuiCheck : Node
     private const string Option = "--gui-check";
     private const string SizePrefix = "--gui-size=";
     private const string OutPrefix = "--gui-out=";
+    private const string HalfPrefix = "--gui-half=";
     private const string TheBag = "the open bag";
 
     // Empty squares that what is held is held over, in the bag and beside it.
@@ -155,6 +158,7 @@ public partial class GuiCheck : Node
     private readonly ColorRect plain = new();
     private SubViewport viewport = null!;
     private GuiLimits limits = null!;
+    private GuiHalf half = null!;
     private string? outFolder;
     private int broken;
 
@@ -207,6 +211,7 @@ public partial class GuiCheck : Node
 
         limits = ReadLimits();
         outFolder = Argument(OutPrefix);
+        half = GuiHalf.Of(Argument(HalfPrefix));
         var asked = Argument(SizePrefix);
         viewport = new SubViewport { RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
         AddChild(viewport);
@@ -216,21 +221,11 @@ public partial class GuiCheck : Node
             control.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         }
 
-        Ask(
-            [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
-            Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
-        await NoGhosts();
-        await WhatIsHeldKeepsItsSquare();
-        await PointerReachesAll();
-        await NoButtonLiesWhereTheDragEnded();
-        await WhatIsBesideTheQuestionIsStillRead();
-        PointerHasItsShape();
-        await TheNameIsBesideThePointer();
-        await WhatHangsIsInTheWindow();
-        await TheWindowStandsStillWhileOneTypes();
-        await CornersAreRoundWhatIsMarked();
-        await TheCardLeavesTwoCorners();
-        await NamesAreClearOfTheFrame();
+        if (half.AsksOnce)
+        {
+            await AskedOnce();
+        }
+
         IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
         foreach (var size in windows.Select(ReadSize))
         {
@@ -260,6 +255,31 @@ public partial class GuiCheck : Node
         {
             await FourInARowIsMeasured();
         }
+
+        if (half.Said is { } said)
+        {
+            GD.Print($"gui: {said}");
+        }
+    }
+
+    // What is not of one moment in one window.
+    private async Task AskedOnce()
+    {
+        Ask(
+            [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
+            Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
+        await NoGhosts();
+        await WhatIsHeldKeepsItsSquare();
+        await PointerReachesAll();
+        await NoButtonLiesWhereTheDragEnded();
+        await WhatIsBesideTheQuestionIsStillRead();
+        PointerHasItsShape();
+        await TheNameIsBesideThePointer();
+        await WhatHangsIsInTheWindow();
+        await TheWindowStandsStillWhileOneTypes();
+        await CornersAreRoundWhatIsMarked();
+        await TheCardLeavesTwoCorners();
+        await NamesAreClearOfTheFrame();
     }
 
     // Only what stands in the bag's place is laid out in another way there.
@@ -780,6 +800,11 @@ public partial class GuiCheck : Node
 
     private async Task MeasureOne(Vector2I size, string name, int moment, GuiState state, Told told)
     {
+        if (!half.TakesNext())
+        {
+            return;
+        }
+
         var alt = told == Told.Alt || GuiStates.All[moment].More;
         var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);

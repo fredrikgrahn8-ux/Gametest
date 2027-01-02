@@ -10,7 +10,7 @@ namespace Gametest.Rules.Tests.Fights;
 
 // A press in the cell, from the message to its answer: it goes, waits a little, or is refused, and the one who pressed is told which
 // in the turn it is decided. The figures are the tests' own (OurFight): a pause of 10 turns, and a press is kept for 4.
-public class CellFightPressTests
+public partial class CellFightPressTests
 {
     private const byte Burst = (byte)FightAbility.ControlledBurst;
     private const int One = 1;
@@ -19,7 +19,7 @@ public class CellFightPressTests
     private const uint Pause = 10;
     private const uint Kept = 4;
 
-    // So many turns one who presses at a run has, to be seen to run no more.
+    // So many turns one who presses at a run has, to be seen to run no more, and one who takes aim to be seen to stand.
     private const uint Stops = 3;
 
     // A lock on one who stands still and has not fired is full after so many turns.
@@ -113,8 +113,9 @@ public class CellFightPressTests
     [InlineData("runs", Burst, FightRefusal.Runs)]
     [InlineData("nobody marked", Burst, FightRefusal.NobodyMarked)]
     [InlineData("down", Burst, FightRefusal.Down)]
+    [InlineData("nobody marked", Heavy, FightRefusal.NobodyMarked)]
+    [InlineData("down", Heavy, FightRefusal.Down)]
     [InlineData("ready", (byte)0, FightRefusal.NoSuchAbility)]
-    [InlineData("ready", (byte)FightAbility.CoveringFire, FightRefusal.NoSuchAbility)]
     [InlineData("ready", (byte)FightAbility.CoolingPulse, FightRefusal.NoSuchAbility)]
     [InlineData("ready", (byte)200, FightRefusal.NoSuchAbility)]
     public void ARefusedPressSaysWhy(string he, byte ability, FightRefusal why)
@@ -235,7 +236,7 @@ public class CellFightPressTests
                 cell.AskLogOut(One, on: true);
                 break;
             case "is shot down":
-                new FightTurn(Ours, 1).Take(turn, cell.FighterOf(One)!, 99, 90_000, []);
+                new FightTurn(Ours, 1).Take(turn, cell.FighterOf(One)!, 99, 90_000, FightAbility.ControlledBurst, []);
                 break;
             case "closes the window":
                 Assert.True(cell.WindowLeft(One));
@@ -272,7 +273,7 @@ public class CellFightPressTests
         Assert.True(cell.ClearMark(One));
 
         Assert.Equal([(One, No(2, FightRefusal.NobodyMarked, Pause - 1))], Presses(cell, turn + 1, One, 2));
-        cell.Press(One, 2, 3, turn + 2);
+        cell.Press(One, 3, 3, turn + 2);
         Assert.Equal([(One, No(3, FightRefusal.NoSuchAbility))], Turn(cell, turn + 2));
     }
 
@@ -351,7 +352,7 @@ public class CellFightPressTests
 
         for (var press = 0; press < times; press++)
         {
-            cell.Press(One, (byte)FightAbility.CoveringFire, 1, turn);
+            cell.Press(One, (byte)FightAbility.CoolingPulse, 1, turn);
         }
 
         if (first)
@@ -373,7 +374,7 @@ public class CellFightPressTests
     {
         var (cell, turn) = AtTheEdge();
         Assert.Equal(UpdateResult.Updated, cell.Update(One, new PlayerState(1, Inside)));
-        cell.Press(One, (byte)FightAbility.CoveringFire, 1, turn + 1);
+        cell.Press(One, (byte)FightAbility.CoolingPulse, 1, turn + 1);
         Assert.Equal([(One, No(1, FightRefusal.NoSuchAbility))], Turn(cell, turn + 1));
         Assert.Empty(cell.StoppedByTown());
     }
@@ -407,7 +408,7 @@ public class CellFightPressTests
         var turn = Run(cell, 0, FullOnStill, out _);
         Presses(cell, ++turn, Two, 1);
         Run(cell, turn, Pause - Kept - 1);
-        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(Two)!, 99, Ours.SuitTenths + Ours.BodyTenths - 1, []);
+        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(Two)!, 99, Ours.SuitTenths + Ours.BodyTenths - 1, FightAbility.ControlledBurst, []);
         Assert.Empty(Presses(cell, turn + Pause - Kept, Two, 2));
         Assert.Equal([(One, Went(1))], Presses(cell, turn + Pause - Kept + 1, One, 1));
         Assert.True(cell.FighterOf(Two)!.IsDown);
@@ -885,7 +886,7 @@ public class CellFightPressTests
     // Shot down from nowhere before the turn is run.
     private static void Fells(Cell cell, uint turn, int whom)
     {
-        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(whom)!, 99, 90_000, []);
+        new FightTurn(Ours, 1).Take(turn, cell.FighterOf(whom)!, 99, 90_000, FightAbility.ControlledBurst, []);
         cell.RunFight(turn);
         cell.Tick(turn);
         Assert.True(cell.FighterOf(whom)!.IsDown);

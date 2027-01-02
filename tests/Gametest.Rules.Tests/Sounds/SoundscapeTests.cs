@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Fights;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Sounds;
@@ -299,6 +300,97 @@ public class SoundscapeTests
         Assert.Contains(with.Blows, b => b.Sound == Sound.StepGravel);
     }
 
+    // Two windows on one machine, with N: the one that nobody presses in is heard where its player stands, and the one with the keys is silent.
+    [Fact]
+    public void TheWindowWithoutTheKeysHearsTheOther()
+    {
+        var alone = PlayFrames(4, t => Eventful(t));
+        var heard = PlayFrames(4, t => Eventful(t) with { Shares = true, Controls = false, OtherHears = true });
+
+        // All that a window by itself has, frame by frame, and nothing beside it.
+        Assert.Equal(alone.Select(Told), heard.Select(Told));
+        Sound[] his = [Sound.CarbineNear, Sound.StepGravel, Sound.SuitHit, Sound.BuoyCall];
+        Assert.Superset(his.ToHashSet(), heard.SelectMany(f => f.Blows).Where(b => b.Place is not null).Select(b => b.Sound).ToHashSet());
+        Assert.Contains(heard[^1].Loops, l => l is { Sound: Sound.AimTone, Place: { X: 20 }, ComesFirst: true });
+        Assert.Contains(heard[^1].Loops, l => l.Sound == Sound.RainHood);
+
+        // What the other does at the silo too, since its own window plays nothing.
+        Assert.Contains(heard[^1].Loops, l => l.Key == "work-other-3");
+        Assert.True((Eventful(0) with { Shares = true, Controls = false, OtherHears = true }).IsHeard);
+    }
+
+    [Fact]
+    public void TheOneWithTheKeysIsSilentThen()
+    {
+        var turned = new[] { 0.25, 3.0 };
+        SoundSeen Seen(double t, bool mayTurn) => Eventful(t) with { Shares = true, Controls = true, OtherHears = mayTurn && t >= turned[0] && t < turned[1] };
+
+        var (never, once) = (PlayFrames(5, t => Seen(t, false)), PlayFrames(5, t => Seen(t, true)));
+        var (from, to) = (once.FindIndex(f => f.Loops.Count == 0), once.FindLastIndex(f => f.Loops.Count == 0));
+        Assert.Equal(turned, new[] { from, to + 1 }.Select(i => Math.Round(i * Frame, 6)));
+        Assert.All(once[from..(to + 1)], f => Assert.Empty(f.Blows));
+
+        // It has listened all the time: from the picture that it is turned back in it plays what it would have played then, and nothing of what was between.
+        Assert.Contains(never[from..(to + 1)].SelectMany(f => f.Blows), b => b.Sound == Sound.BuoyCall);
+        Assert.Contains(never[from..(to + 1)].SelectMany(f => f.Blows), b => b.Sound == Sound.CarbineNear);
+        Assert.Equal(never[(to + 1)..].Select(Told), once[(to + 1)..].Select(Told));
+    }
+
+    // Nor does the other window, which played only its own until then, begin with what is old: a buoy that called before is not heard to call at the turn.
+    [Fact]
+    public void WhatIsOldIsNotPlayedWhereTheEarIsTurnedTo()
+    {
+        var alone = PlayFrames(4, t => Eventful(t));
+        var turned = PlayFrames(4, t => Eventful(t) with { Shares = true, Controls = false, OtherHears = t >= 2 });
+        var from = (int)Math.Round(2 / Frame);
+
+        Assert.DoesNotContain(turned.SelectMany(f => f.Blows), b => b.Sound == Sound.BuoyCall);
+
+        // All else is as in a window by itself from the turn on; only the feet come down when they do, for nobody listened to them.
+        Assert.Equal(alone[from..].Select(ButSteps), turned[from..].Select(ButSteps));
+        var (steps, stepsAlone) = (Steps(turned), Steps(alone));
+        Assert.True(steps > 0, "no step is heard after the turn");
+        Assert.InRange(steps, stepsAlone - 1, stepsAlone + 1);
+
+        int Steps(List<SoundFrame> frames) => frames[from..].SelectMany(f => f.Blows).Count(b => b.Sound == Sound.StepGravel);
+
+        static string ButSteps(SoundFrame frame) => Told(frame with { Blows = [.. frame.Blows.Where(b => b.Sound != Sound.StepGravel)] });
+    }
+
+    // Without N it is another matter: the window that gets the keys has its buoy call at once, as one that hears for the first time; and one that called just before the keys went is quiet for as long as it would have been.
+    [Fact]
+    public void WithoutItABuoyCallsAtOnceInTheWindowThatGetsTheKeys()
+    {
+        static List<double> Calls(Func<double, bool> controls) => [.. PlayFrames(12, t => Eventful(t) with { Shares = true, Controls = controls(t) })
+            .Select((f, i) => (Frame: f, At: Math.Round(i * Frame, 2))).Where(f => f.Frame.Blows.Any(b => b.Sound == Sound.BuoyCall)).Select(f => f.At)];
+
+        Assert.Equal([2, 11], Calls(t => t >= 2));
+        Assert.Equal([0.52, 9.52], Calls(t => t is < 2 or >= 5));
+    }
+
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public void WithoutItAllIsAsToday(bool shares, bool controls, bool ownOnly)
+    {
+        var seen = new SoundSeen { Shares = shares, Controls = controls };
+        Assert.Equal((false, ownOnly, false, false), (seen.OtherHears, seen.OwnOnly, seen.IsSilent, seen.IsHeard));
+
+        var frames = PlayFrames(4, t => Eventful(t) with { Shares = shares, Controls = controls });
+        Assert.Equal(!ownOnly, frames[^1].Loops.Any(l => l.Sound == Sound.RainHood));
+        Assert.Equal(!ownOnly, frames.SelectMany(f => f.Blows).Any(b => b.Sound == Sound.StepGravel));
+
+        // With no other window here there is none that could be heard in its place.
+        if (!shares)
+        {
+            var alone = seen with { OtherHears = true };
+            Assert.Equal((false, false, false), (alone.OwnOnly, alone.IsSilent, alone.IsHeard));
+            Assert.Equal(frames.Select(Told), PlayFrames(4, t => Eventful(t) with { Controls = controls, OtherHears = true }).Select(Told));
+        }
+    }
+
     [Fact]
     public void TheOtherHandsWorkIsHeardUnlessItsOwnWindowIsHere()
     {
@@ -355,6 +447,32 @@ public class SoundscapeTests
         new() { Seconds = t, Terrain = Terrain.Valley, Work = new SiloHeard { Place = new SoundPlace(metres, 0), Step = 1, Alarm = true } };
 
     private static List<SoundLayer> Shot(ShotSeen shot) => [.. ShotSounds.Of(shot, new SoundSeen { Terrain = Terrain.Valley })];
+
+    // Rain, an outpost, a buoy that hears from half a second on, one who jogs 20 m away and takes aim at this player all the time, his shot at 1.5 s and its hit, and his work.
+    private static SoundSeen Eventful(double t)
+    {
+        var east = new SoundPlace(20, 0);
+        return new SoundSeen
+        {
+            Seconds = t,
+            Weather = Weather.Rain,
+            Outpost = new SoundPlace(5, 0),
+            Walkers = [new WalkerSeen(2, new SoundPlace(5, 0), 5, GroundKind.Firm, Underfoot.Gravel)],
+            Buoys = [new BuoySeen(1, new SoundPlace(40, 0), t > 0.5)],
+            Aims = [new AimSeen(2, east, Math.Min(1, t / 4), AtYou: true)],
+            Fires = t is > 1.5 and < 2.5 ? [ShotSounds.Weapon with { Id = 1, Place = east }] : [],
+            Hits = t is > 1.6 and < 2.5 ? [new HitSeen(1, FightHeft.Hit, false, false, east)] : [],
+            Work = new SiloHeard { Place = AtSilo, Step = 1, Done = 1, Others = 8 },
+        };
+    }
+
+    private static string Told(SoundFrame frame) => string.Join('\n', frame.Loops.Select(l => l.ToString()).Append("--").Concat(frame.Blows.Select(b => b.ToString())));
+
+    private static List<SoundFrame> PlayFrames(double seconds, Func<double, SoundSeen> seen)
+    {
+        var ear = new Soundscape();
+        return [.. Enumerable.Range(0, (int)Math.Round(seconds / Frame) + 1).Select(i => ear.Hear(seen(i * Frame)))];
+    }
 
     private static (List<SoundLayer> Blows, IReadOnlyList<SoundLayer> LastLoops) Play(double seconds, Func<double, SoundSeen> seen)
     {

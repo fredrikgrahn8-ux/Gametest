@@ -704,6 +704,11 @@ public partial class Match
                 Fire(now);
             }
 
+            if (pressed.Covers)
+            {
+                Cover(now);
+            }
+
             if (pressed.TakesOut)
             {
                 Do(GuiDo.TakeOut);
@@ -767,6 +772,18 @@ public partial class Match
         }
     }
 
+    // The heavy shot, in a world with a fight alone. The town refuses it as it does the other.
+    private void Cover(ulong now)
+    {
+        if (outpost.RefusesShot(markHeld.ShotTarget((long)now)?.State))
+        {
+            says.Say(new Word(WordKind.Deal) { Told = new((byte)ToldWhat.NoShotsInTown) }, (long)now);
+            return;
+        }
+
+        PressCover((long)now);
+    }
+
     // Whether the server fires at the marked player, by its own rules: asked for the wait after the shot and for its sound alike.
     private bool ShotIsFired(Other target, double msSinceTheLast) =>
         leaving.MayShoot(serverTurn) && AimedShot.CanFire(
@@ -790,6 +807,7 @@ public partial class Match
         HoldsOn = workHold.HoldsOn,
         CanHandOver = handoff is not null,
         KeysElsewhere = slot is not null && !hasControls,
+        IsHeard = heardWindow.IsHeard,
         Carried = thingsCarried,
         MovingId = movingThingId,
         MovingTo = GearPlaces.IsPlace(movingTo) ? (GearPlace)movingTo : GearPlace.None,
@@ -824,6 +842,7 @@ public partial class Match
             Hands = (HandsHold)o.Hands,
             LiesDown = o.Body == (byte)BodyState.Downed,
             Leaves = o.Leaves,
+            TakesAimSeconds = o.AimsAtYou ? AimSecondsOf(o.PlayerId, (long)now) : null,
         })],
         Places = placesTold,
         Buoys = lastYou?.Sensors,
@@ -838,7 +857,7 @@ public partial class Match
         Night = dayClock.HasTime && DayClock.IsNight(dayClock.Now((long)now)),
         Weather = (Weather)weather,
         Helmet = (HelmetKind)(welcome?.Helmet ?? 0),
-        Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now), Reaches = ownSuit.Reaches((long)now) } : null,
+        Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) { Stood = ownSuit.Stood((long)now), Reaches = ownSuit.Reaches((long)now) } with { OnlyWalks = OnlyWalks } : null,
         LampWanted = lampWanted,
         LampThingId = lampThingId,
         Pace = pace.Shown,

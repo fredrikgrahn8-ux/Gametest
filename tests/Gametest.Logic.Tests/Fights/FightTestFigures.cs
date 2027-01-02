@@ -27,7 +27,7 @@ internal static class FightTestFigures
         Abilities = new Dictionary<FightAbility, FightAbilityFigures>
         {
             [FightAbility.ControlledBurst] = new(FightKind.Action, AimTurns: 0, HarmTenths: 210, Heat: 900, RecoveryTurns: 0, GoesWhenOver: false),
-            [FightAbility.CoveringFire] = new(FightKind.Heavy, AimTurns: 6, HarmTenths: 1000, Heat: 2500, RecoveryTurns: 55, GoesWhenOver: false),
+            [FightAbility.CoveringFire] = new(FightKind.Heavy, AimTurns: 6, HarmTenths: 1000, Heat: 2500, RecoveryTurns: 55, GoesWhenOver: false, OnlyWalksTurns: 15, OnlyWalksRestTurns: 12),
             [FightAbility.CoolingPulse] = new(FightKind.Reply, AimTurns: 0, HarmTenths: 0, Heat: -2000, RecoveryTurns: 90, GoesWhenOver: true),
         },
     };

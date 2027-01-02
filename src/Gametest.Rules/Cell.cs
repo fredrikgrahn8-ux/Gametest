@@ -104,7 +104,7 @@ public sealed partial class Cell
     // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns). Hands is what it had in
     // them; what it worked at ends with the cell that counted it. Strolls is whether it said that it strolls, Leaves whether it is leaving.
     // Wait is the wait for one who has stood up in a trial (Cell.Trial.cs).
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands, bool Strolls, bool Leaves, Wait? Wait)> bridges = [];
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands, bool Strolls, bool Leaves, Wait? Wait, BridgeFight Fight)> bridges = [];
 
     /// <summary>
     /// Makes a cell. With a <paramref name="ground"/> every member's state is checked as a step from its last good
@@ -2192,7 +2192,9 @@ public sealed partial class Cell
     /// <summary>
     /// As <see cref="Update(int, PlayerState)"/>, and when the cell has a ground and a member's step is refused,
     /// <paramref name="refusal"/> says why, whether the player is to be put back now (at most once every
-    /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. A member's
+    /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. One whom a shot has slowed is
+    /// held to a walk from <see cref="WalksFromTurns"/> turns after it, and put back at most once in three seconds for a step that was
+    /// none. A member's
     /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
     /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,
     /// at the last place, is a duplicate and is ignored; at another place it is stale and refused. Of one who has stood up
@@ -2232,12 +2234,23 @@ public sealed partial class Cell
             return heard;
         }
 
-        if ((heard == UpdateResult.Refused ? StepVerdict.TooFast
-            : Judge(member.State, wait is null ? member.LastTurn : null, message, member.Credit, CarriedG(playerId))) is { } refusedStep)
+        var onlyWalks = IsHeldToAWalk(playerId, member);
+        var putBack = Lately(member.PutBackToWalk);
+        if (message.Turn <= putBack?.HeardTurn)
         {
-            refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, BackTo(member.State, member.LastTurn, wait, message.Turn));
+            return UpdateResult.Ignored;
+        }
+
+        var verdict = JudgeAtItsPace(member.State, member.LastTurn, wait is not null, heard == UpdateResult.Refused, message, member.Credit, CarriedG(playerId), onlyWalks, ref putBack, out var credited);
+        if (verdict is { } refusedStep)
+        {
+            (refusal, member.PutBackToWalk) = refusedStep == StepVerdict.TooFast && (onlyWalks || putBack is not null)
+                ? RefuseAsNoWalk(member.Refusals, playerId, member.State, member.LastTurn, putBack, message.Turn)
+                : (member.Refusals.Refuse(refusedStep, Turn, playerId, BackTo(member.State, member.LastTurn, wait, message.Turn)), member.PutBackToWalk);
             return UpdateResult.Refused;
         }
+
+        member.PutBackToWalk = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null;
 
         if (member.Wait is not null)
         {
@@ -2245,8 +2258,14 @@ public sealed partial class Cell
             heardFromStart.Add(playerId);
         }
 
-        member.Take(message.State, message.Turn);
+        var hasWorked = HoldsTheWork(member);
+        member.Take(message.State, message.Turn, credited);
         member.Hear(message.Lamp, message.Working, message.Way, message.Strolls, Turn);
+        if (HoldsTheWork(member))
+        {
+            HasPutItsHandsTo(playerId, member, anew: !hasWorked);
+        }
+
         member.HearPress(message.Press);
         StaysIfItMoves(member);
         return UpdateResult.Updated;
@@ -2283,7 +2302,7 @@ public sealed partial class Cell
             : null;
         var waits = wait is not null && Heard(bridge.State, wait, message.State) != UpdateResult.Updated;
         var verdict = waits ? null
-            : hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, wentRound: true)
+            : hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0, out _, wentRound: true)
             : Stands(message.State);
         if (verdict is { } refused)
         {
@@ -2408,6 +2427,7 @@ public sealed partial class Cell
         if (he is not null)
         {
             locksBeginAnew.Add(playerId);
+            GoesOnFrom(playerId, member, saved?.Fight, letsAimGo: true);
         }
 
         var before = groundThings.Count;
@@ -2427,17 +2447,21 @@ public sealed partial class Cell
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
     // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
-    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing). One who may have gone round
-    // what is solid, while no server heard it, is asked only where it ends (EndsInSolid).
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, bool wentRound = false)
+    // top speed is the run, or the pace that a member is held to (IsHeldToAWalk), slowed by what the mover carries (a released bridge
+    // carries nothing). One who may have gone round
+    // what is solid, while no server heard it, is asked only where it ends (EndsInSolid). Over how many client turns the step was judged
+    // is told too.
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG, out uint over, bool wentRound = false, Pace pace = Pace.Run)
     {
+        var elapsed = fromTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
+        over = elapsed;
         if (ground is null)
         {
             return null;
         }
 
-        var elapsed = fromTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
         var credited = fromTurn is null ? elapsed : Math.Min(elapsed, credit.Available(Turn));
+        over = Math.Min(credited, StepCheck.MaxStepClientTurns);
         var verdict = StepCheck.Check(
             ground,
             from.XCm,
@@ -2446,7 +2470,7 @@ public sealed partial class Cell
             message.State.ZCm,
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
-            CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
+            CarriedLoad.SpeedCmPerSecond(FootSpeeds.Of(pace), carriedG),
             wentRound ? [] : Solids.Obstacles);
         verdict = wentRound && verdict == StepVerdict.Taken && EndsInSolid(from, message.State) ? StepVerdict.Blocked : verdict;
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
@@ -2551,7 +2575,7 @@ public sealed partial class Cell
     /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns. Its lock, if it had one, is
     /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
     /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it. In a
-    /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>), and a hit it
+    /// <see cref="Fight"/> its mark and its lock go too, with all else of the fighter (<see cref="HandOver.Fight"/>), an aim among it, and a hit it
     /// made on another cell is not lost: it goes along from here as before (<see cref="ShotsFor"/>). What it has been told of the last
     /// turns' shots goes with it too (<see cref="HandOver.Shots"/>).
     /// </summary>
@@ -2562,14 +2586,14 @@ public sealed partial class Cell
             return null;
         }
 
-        var fight = FightOf(playerId);
+        var fight = FightOf(playerId, member, isHandedOver: true);
         EndsFighting(playerId);
         waitingForThings.Remove(playerId);
         Forget(playerId);
         bridgeRefusals[playerId] = member.Refusals;
 
         var hands = Copy(playerId, member).Hands;
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands, member.Strolls, member.LeavesAt != 0, member.Wait);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands, member.Strolls, member.LeavesAt != 0, member.Wait, BridgeFight.Of(fight));
 
         // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
         var released = member.Carried.Select(id => CellThings.IsCell(KindOf(id)) ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
@@ -2659,7 +2683,7 @@ public sealed partial class Cell
             Away: member.Away,
             ReadyAt: member.ReadyAt,
             Lamp: member.Lamp,
-            Fight: FightOf(playerId));
+            Fight: FightOf(playerId, member, isHandedOver: false));
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2672,7 +2696,9 @@ public sealed partial class Cell
     /// As <see cref="UpdateBridge(int, PlayerState)"/>, and the state is judged as a step from the bridge's own last good
     /// state and turn, like a member's (<see cref="Update(int, PlayerState, out StepRefusal?)"/>). A refused state is not
     /// taken, so it is not handed over and not to be forwarded; <paramref name="refusal"/> says why and whether the player
-    /// is to be put back. Older turns, and players without a bridge, are <see cref="UpdateResult.Ignored"/>.
+    /// is to be put back. Older turns, and players without a bridge, are <see cref="UpdateResult.Ignored"/>. One whom a shot has slowed is
+    /// held to a walk here as at its server. Once its hand-over is sent (<see cref="Latest"/>) a step of such a one that is too fast is
+    /// ignored too, and to be forwarded: the server that has the player then judges it, so that one of the two puts it back, and once.
     /// </summary>
     /// <param name="playerId">The player.</param>
     /// <param name="message">The state it sent.</param>
@@ -2694,13 +2720,39 @@ public sealed partial class Cell
             return heard;
         }
 
-        if ((heard == UpdateResult.Refused ? StepVerdict.TooFast : Judge(bridge.State, wait is null ? bridge.LastTurn : null, message, bridge.Credit, 0)) is { } verdict)
+        var fight = bridge.Fight;
+        var onlyWalks = IsHeldToAWalk(fight.Slowed);
+        var putBack = Lately(fight.PutBack);
+        if (message.Turn <= putBack?.HeardTurn)
         {
-            refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, BackTo(bridge.State, bridge.LastTurn, wait, message.Turn));
+            return UpdateResult.Ignored;
+        }
+
+        if (JudgeAtItsPace(bridge.State, bridge.LastTurn, wait is not null, heard == UpdateResult.Refused, message, bridge.Credit, 0, onlyWalks, ref putBack, out _) is { } verdict)
+        {
+            if (verdict != StepVerdict.TooFast || !(onlyWalks || putBack is not null || fight.IsSentSlowed(Turn)))
+            {
+                refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, BackTo(bridge.State, bridge.LastTurn, wait, message.Turn));
+                return UpdateResult.Refused;
+            }
+
+            if (fight.IsSent)
+            {
+                return UpdateResult.Ignored;
+            }
+
+            (refusal, var put) = RefuseAsNoWalk(Refusals(playerId), playerId, bridge.State, bridge.LastTurn, putBack, message.Turn);
+            bridges[playerId] = bridge with { Fight = fight with { PutBack = put } };
             return UpdateResult.Refused;
         }
 
-        bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn, Wait = null };
+        bridges[playerId] = bridge with
+        {
+            State = message.State,
+            LastTurn = message.Turn,
+            Wait = null,
+            Fight = fight with { PutBack = putBack is { } answered ? answered with { HeardTurn = message.Turn } : null, HasWorked = fight.HasWorked || WorksAt(message.Working, message.State) },
+        };
         return UpdateResult.Updated;
     }
 
@@ -2718,7 +2770,8 @@ public sealed partial class Cell
 
     /// <summary>
     /// A held hand-over as it stands when it is sent: with the bridge's latest state and client turn, which become
-    /// the state the player was handed over with. Without a bridge it is returned unchanged.
+    /// the state the player was handed over with, and with where it was put back to meanwhile for a step that was no walk. From then on it
+    /// is the other server's to put back for such a step. Without a bridge it is returned unchanged.
     /// </summary>
     public HandOver Latest(HandOver handOver)
     {
@@ -2728,8 +2781,8 @@ public sealed partial class Cell
             return handOver;
         }
 
-        bridges[handOver.PlayerId] = bridge with { HandedOver = bridge.State };
-        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn };
+        bridges[handOver.PlayerId] = bridge with { HandedOver = bridge.State, Fight = bridge.Fight with { IsSent = true } };
+        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn, Fight = handOver.Fight is { } fight ? fight with { PutBack = bridge.Fight.PutBack, HasWorked = bridge.Fight.HasWorked } : null };
     }
 
     /// <summary>
@@ -2738,7 +2791,7 @@ public sealed partial class Cell
     /// that it has not been told of there.
     /// </summary>
     /// <param name="handOver">The player.</param>
-    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run.</param>
+    /// <param name="again">Whether it was sent again, or is taken back, because the server it went to fell, or was held too long before it was sent. Nobody saw the turns between, so whom it had marked it has marked still, and its lock begins anew in the next run. An aim is let go of, at no cost.</param>
     public void Adopt(HandOver handOver, bool again = false)
     {
         ArgumentNullException.ThrowIfNull(handOver);
@@ -2768,6 +2821,8 @@ public sealed partial class Cell
         {
             locksBeginAnew.Add(handOver.PlayerId);
         }
+
+        GoesOnFrom(handOver.PlayerId, member, handOver.Fight, letsAimGo: again);
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
@@ -2885,7 +2940,8 @@ public sealed partial class Cell
                 player.Hands,
                 player.Strolls,
                 player.Leaves,
-                null);
+                null,
+                default);
         }
     }
 
@@ -2964,7 +3020,7 @@ public sealed partial class Cell
         var seen = Seen();
         var inShot = AskWhoIsSeen(seen);
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
-            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen, inShot)], YouOf(m.Value), DayMs, (byte)Weather)))];
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen, inShot)], YouOf(m.Key, m.Value), DayMs, (byte)Weather)))];
         RememberWhoIsUp(states);
         RememberWhoLies(seen);
         locksCutByHit.Clear();
@@ -3083,8 +3139,10 @@ public sealed partial class Cell
         : turn <= shotTurn ? 0
         : (int)Math.Min(turn - shotTurn, int.MaxValue);
 
-    private You YouOf(Member member) =>
-        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature, ZoneOf(member.State));
+    private You YouOf(int playerId, Member member) =>
+        new(
+            (byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature,
+            ZoneOf(member.State), OnlyWalksTurnsOf(playerId));
 
     // A runner's footstep: at its place and heading, with the heat and vibration of its signature as of this turn's
     // decision (a downed member is still, so it lays none).
@@ -3252,9 +3310,9 @@ public sealed partial class Cell
             : Pace.Still;
 
     // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
-    // Perceiving.NearCm now; always the other it holds a mark on and an other whose lock on it warns it; and one it saw go
-    // down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees them, and does not only hear them or
-    // have them marked.
+    // Perceiving.NearCm now; always the other it holds a mark on, an other whose lock on it warns it and one whose heavy shot is
+    // about to hit it; and one it saw go down a moment ago. Of those that a shot is about (AskWhoIsSeen) it is noted whether it sees
+    // them, and does not only hear them or have them marked.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen, int[]? inShot)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
@@ -3273,6 +3331,7 @@ public sealed partial class Cell
                 NoticesYou = (byte)Signature.Perceive(movement, distanceCm),
                 YourLock = o.PlayerId == held?.Target ? (byte)(held.Value.Quality / 10) : (byte)0,
                 Marked = o.PlayerId == held?.Target,
+                AimsAtYou = o.AimGoesAt != 0 && o.LockTarget == playerId,
                 WarnPercent = o.LockTarget == playerId && Helmet.Warns(receiver.Helmet, o.LockQuality) ? (byte)(o.LockQuality / 10) : (byte)0,
                 Helmet = 0,
                 LockTarget = 0,
@@ -3286,9 +3345,10 @@ public sealed partial class Cell
                 HeardBy = 0,
             };
             var isSeen = SeesFallen(receiver, o);
+            var isAimedAt = !isSeen && IsAimedAt(receiver, shown);
             if (!isSeen)
             {
-                if (!shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
+                if (!isAimedAt && !shown.Marked && shown.WarnPercent == 0 && !IsNear(receiver.State, o.State) && !receiver.Perceives(o.PlayerId))
                 {
                     continue;
                 }
@@ -3301,7 +3361,9 @@ public sealed partial class Cell
                 receiver.SeesOneInShot(inShot[i]);
             }
 
-            yield return isSeen ? shown : NotSeen(shown);
+            yield return isSeen ? shown
+                : isAimedAt ? NotSeen(shown) with { AimGoesAt = shown.AimGoesAt, AimsAtYou = true }
+                : NotSeen(shown);
         }
     }
 
@@ -3397,7 +3459,8 @@ public sealed partial class Cell
             LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue),
             HeardBy: HeardBy(member),
             Strolls: member.Strolls,
-            Leaves: member.LeavesAt != 0);
+            Leaves: member.LeavesAt != 0,
+            AimGoesAt: fighters.TryGetValue(playerId, out var he) ? he.GoesAt : 0);
         return WithDoing(copy, member);
     }
 
@@ -3418,7 +3481,9 @@ public sealed partial class Cell
                 ShotTurn: b.Value.ShotTurn,
                 Hands: b.Value.Hands,
                 Strolls: b.Value.Strolls,
-                Leaves: b.Value.Leaves)),
+                Leaves: b.Value.Leaves,
+                LockTarget: b.Value.Fight.Marked,
+                AimGoesAt: b.Value.Fight.AimGoesAt)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
         return [.. seen.DistinctBy(o => o.PlayerId)];
@@ -3752,11 +3817,54 @@ public sealed partial class Cell
         public (State State, uint Turn)? Previous { get; private set; }
 
         /// <summary>
+        /// The most it moved between two states that came one after the other, of all that have come since the last run of the fight; null
+        /// when none has. So a step that is followed by a stop in the same turn is seen, which <see cref="Previous"/> does not show.
+        /// Whoever is farther than <see cref="AimHoldsWithinCm"/> from <see cref="AimBeganAt"/> has moved, however small his ways were.
+        /// </summary>
+        public Movement? MostMoved { get; private set; }
+
+        /// <summary>Where it stood when the aim it takes began; null without one.</summary>
+        public State? AimBeganAt { get; set; }
+
+        /// <summary>Whether it has come here with an aim, and the fight has not been run since.</summary>
+        public bool HasBroughtAim { get; set; }
+
+        /// <summary>It has come here with an aim that began on another server. A step it took on its way is one of the turn that comes.</summary>
+        public void BringsAim(State began)
+        {
+            HasBroughtAim = true;
+            AimBeganAt = began;
+            if (DistanceCm(began, State) > AimHoldsWithinCm)
+            {
+                MostMoved = Movement.Walking;
+            }
+        }
+
+        /// <summary>Whether two states of it tell here how it moves. Of one that has just come, or stood up, they do not yet.</summary>
+        public bool ShowsHowItMoves => Previous is not null;
+
+        /// <summary>The turn's fight has asked how it moved: what comes from now on is the next turn's.</summary>
+        public void ForgetMostMoved() => MostMoved = null;
+
+        /// <summary>
         /// Takes a state at a client turn no older than <see cref="LastTurn"/>. The current state becomes the previous
         /// one when the turn is newer; a state again at the same turn only replaces the current one.
         /// </summary>
-        public void Take(State state, uint turn)
+        /// <param name="state">The state.</param>
+        /// <param name="turn">The client turn it is from.</param>
+        /// <param name="over">
+        /// How many client turns the step to it was judged to take (<see cref="Judge"/>), for <see cref="MostMoved"/>. A step in no time
+        /// at all took one.
+        /// </param>
+        public void Take(State state, uint turn, uint over)
         {
+            var moved = Logic.Signature.MovementFromSpeed(SpeedCmPerSecond(State, state, Math.Max(over, 1)));
+            if (moved == Movement.Still && AimBeganAt is { } began && DistanceCm(began, state) > AimHoldsWithinCm)
+            {
+                moved = Movement.Walking;
+            }
+
+            MostMoved = MostMoved is { } most && most > moved ? most : moved;
             if (LastTurn is { } last && turn > last)
             {
                 Previous = (State, last);

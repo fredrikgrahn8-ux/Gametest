@@ -1,6 +1,7 @@
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Bodies;
+using Gametest.Rules.Fights;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -248,6 +249,144 @@ public class PersonDeedsTests
         Assert.Equal((true, true), PersonDeeds.OfOthers(own, [new() { LocksOnYou = true }]).Select(s => (s.Ready, s.Aims)).Single());
         Assert.Equal([(true, true), (true, false)], PersonDeeds.OfOthers(own, [new() { LocksOnYou = true, Speed = 5 }, new() { LocksOnYou = true, Speed = 8 }]).Select(s => (s.Ready, s.Aims)));
         Assert.False(PersonDeeds.OfOthers(own, [default]).Single().Ready);
+    }
+
+    // Whatever his lock is, and with nobody marked: the marked one may step out again.
+    [Fact]
+    public void WhoTakesAimAimsWithoutALock()
+    {
+        var own = First((JobNow?)null) with { Marks = true, TakesAim = true };
+        Assert.Equal((true, true, true), Shown(PersonDeeds.OfOwn(own)));
+        Assert.Equal((true, true, true), Shown(PersonDeeds.OfOwn(own with { Marks = false })));
+        Assert.Equal((true, true, true), Shown(PersonDeeds.OfOthers(own, [new() { TakesAim = true, TakesAimAtYou = true }]).Single()));
+        Assert.True(PersonDeeds.OfOthers(own, [new() { TakesAim = true, TakesAimAtYou = true }]).Single().MarksYou);
+
+        // At a run nobody holds a sight before the eye.
+        Assert.False(PersonDeeds.OfOwn(own with { Speed = 8 }).Aims);
+
+        static (bool TakesAim, bool Ready, bool Aims) Shown(PersonSeen seen) => (seen.TakesAim, seen.Ready, seen.Aims);
+    }
+
+    [Fact]
+    public void WhoTakesAimAtAnotherIsDrawnInTheStance()
+    {
+        var own = First((JobNow?)null);
+        var other = PersonDeeds.OfOthers(own, [new() { TakesAim = true }]).Single();
+        Assert.Equal((true, true, false), (other.TakesAim, other.Aims, other.MarksYou));
+
+        // Whoever locks on this player is ready for him, as before.
+        Assert.Equal((false, true, true), PersonDeeds.OfOthers(own, [new() { LocksOnYou = true }]).Select(s => (s.TakesAim, s.Ready, s.MarksYou)).Single());
+
+        // Both windows turn him toward the one he has marked by that, and he turns to nobody who only stands near.
+        Assert.Contains("nodes[i].Node.Marks) = (seen[i], seen[i].MarksYou ? own : null);", ClientProject.RepoFile("client", "Match.cs"), StringComparison.Ordinal);
+        Assert.Contains("(now.Aims || now.Ready) && around.Marked != 0 && around.Near is { } other", ClientProject.RepoFile("client", "PersonFigure.cs"), StringComparison.Ordinal);
+    }
+
+    // The weapon is down from the picture where the hands are put to something: the stance ends with it, before any server has said so.
+    [Fact]
+    public void NobodyTakesAimWithTheHandsAtWork()
+    {
+        var own = First((JobNow?)null) with { Marks = true, Locks = true, TakesAim = true };
+        Assert.Equal((true, true, true), Shown(PersonDeeds.OfOwn(own)));
+        Assert.Equal((false, false, false), Shown(PersonDeeds.OfOwn(own with { HandsBusy = true })));
+
+        OtherKnown aims = new() { TakesAim = true, TakesAimAtYou = true };
+        foreach (var busy in new[] { aims with { HoldsNoWeapon = true }, aims with { Step = 0 } })
+        {
+            var other = PersonDeeds.OfOthers(own, [busy]).Single();
+            Assert.Equal((false, false, false), Shown(other));
+            Assert.False(other.MarksYou);
+        }
+
+        static (bool TakesAim, bool Ready, bool Aims) Shown(PersonSeen seen) => (seen.TakesAim, seen.Ready, seen.Aims);
+    }
+
+    [Fact]
+    public void NobodyTakesAimWhoLiesOrIsNotConnected()
+    {
+        var own = First((JobNow?)null) with { TakesAim = true };
+        OtherKnown aims = new() { TakesAim = true, TakesAimAtYou = true };
+        Assert.True(PersonDeeds.OfOwn(own).TakesAim);
+        foreach (var gone in new[] { own with { IsDowned = true }, own with { IsConnected = false } })
+        {
+            Assert.Equal((false, false), (PersonDeeds.OfOwn(gone).TakesAim, PersonDeeds.OfOwn(gone).Aims));
+        }
+
+        Assert.Equal((false, false), PersonDeeds.OfOthers(own, [aims with { IsDowned = true }]).Select(s => (s.TakesAim, s.Aims)).Single());
+        Assert.Equal((false, false), PersonDeeds.OfOthers(own with { IsConnected = false }, [aims]).Select(s => (s.TakesAim, s.Aims)).Single());
+
+        // What is told is the turn; whether it is over by the window's own clock is said beside it.
+        var told = new Other(2, default, AimGoesAt: 30, AimsAtYou: true);
+        Assert.Equal((true, true), (OtherKnown.Of(told, 0, takesAim: true).TakesAim, OtherKnown.Of(told, 0, takesAim: true).TakesAimAtYou));
+        Assert.Equal((false, false), (OtherKnown.Of(told, 0).TakesAim, OtherKnown.Of(told, 0).TakesAimAtYou));
+    }
+
+    // Told in turn 94 that the shot goes in 100, and then nothing: five turns after that it is over, by the window's own clock.
+    [Theory]
+    [InlineData(0, true, 0.6)]
+    [InlineData(250, true, 0.35)]
+    [InlineData(500, true, 0.1)]
+    [InlineData(600, true, 0.1)]
+    [InlineData(899, true, 0.1)]
+    [InlineData(900, true, 0.1)]
+    [InlineData(1_099, true, 0.1)]
+    [InlineData(1_100, false, 0)]
+    public void AnAimWithNoMoreNewsEnds(long sinceMs, bool isOn, double left)
+    {
+        Assert.Equal(isOn, AimTold.IsOn(100, 94, sinceMs));
+        Assert.Equal(left, AimTold.SecondsLeft(100, 94, sinceMs), 9);
+
+        // One that nobody takes is not on, and one that is told of when the shot should have gone has what is left of the five turns.
+        Assert.False(AimTold.IsOn(0, 94, sinceMs));
+        Assert.Equal(0, AimTold.SecondsLeft(0, 94, sinceMs));
+        Assert.Equal(sinceMs < 300, AimTold.IsOn(100, 102, sinceMs));
+    }
+
+    // A server that has taken up somebody in the middle of an aim fires up to three turns late, and what it tells is a little on its way.
+    // So the window goes on for longer than the server, and what is shown of an aim never goes out just before the burst.
+    [Fact]
+    public void AWindowShowsAnAimForLongerThanAServerLetsItWait()
+    {
+        Assert.Equal((3, 5), (AimTold.LetGoAfterTurns, AimTold.EndsTurnsAfter));
+        foreach (var goesAt in new[] { 100u, 1u, uint.MaxValue })
+        {
+            Assert.Equal([false, false, false, true, true], new[] { -6, 0, 3, 4, 40 }.Select(late => AimTold.IsTooLate(goesAt, unchecked((uint)(goesAt + late)))));
+
+            // Told as it began, 0.6 s before; fired three turns late, and told 0.15 s after that.
+            Assert.True(AimTold.IsOn(goesAt, unchecked(goesAt - 6), 600 + 300 + 150));
+        }
+    }
+
+    // The turn that an aim was told in is tied to the client's clock by when that came, which may be late. Of two such pairs the one that leaves less came the sooner after its turn.
+    [Theory]
+    [InlineData(95, 100, false)] // in time, as the first
+    [InlineData(95, 130, false)] // later than the first
+    [InlineData(95, 70, true)] // sooner
+    [InlineData(94, 200, false)] // the same turn told again
+    [InlineData(97, 0, true)] // the first was 300 ms late
+    public void WhatLeavesLessOfAnAimCameTheSooner(uint toldNow, long sinceMs, bool leavesLess)
+    {
+        Assert.Equal(leavesLess, AimTold.LeavesLess(100, 94, sinceMs, toldNow));
+
+        // And over the turn's end, where the number begins again.
+        Assert.Equal(leavesLess, AimTold.LeavesLess(2, unchecked(2u - 6), sinceMs, unchecked(2u - (100 - toldNow))));
+    }
+
+    // Wiring: the own aim is what the keys say, and another's what AimTold does; and both stand so while the long burst comes out.
+    [Fact]
+    public void TheMatchTellsWhoTakesAim()
+    {
+        var (match, fight) = (ClientProject.RepoFile("client", "Match.cs"), ClientProject.RepoFile("client", "Match.Fight.cs"));
+        Assert.Contains("TakesAim = fight?.Aim is not null || shots.FiresLongAt(OwnId, now) is not null", match, StringComparison.Ordinal);
+        Assert.Contains("OtherKnownNow(o.Told, o.Node.ShownSpeed, now)", match, StringComparison.Ordinal);
+        Assert.Contains("AimTold.IsOn(aim.GoesAt, aim.ToldIn, now - aim.AtMs)", fight, StringComparison.Ordinal);
+        Assert.Contains("shots.FiresLongAt(playerId, now)", fight, StringComparison.Ordinal);
+        Assert.Contains("othersAim.Remove(playerId);", match, StringComparison.Ordinal);
+
+        // What is told of each is taken, each time; the aim goes when he takes none, and the pair that leaves less is kept.
+        Assert.Contains("othersTold[other.PlayerId] = other;\n            TakeAim(other, now);", match.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("if (told.AimGoesAt == 0)\n        {\n            othersAim.Remove(told.PlayerId);", fight.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("aim.GoesAt != told.AimGoesAt || AimTold.LeavesLess(aim.GoesAt, aim.ToldIn, now - aim.AtMs, serverTurn)", fight, StringComparison.Ordinal);
     }
 
     // The mark stands and the lock grows, but nothing is fired from hands at work: so no weapon is drawn at the eye, of oneself or of another. What they work at is drawn as before.

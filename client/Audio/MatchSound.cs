@@ -38,7 +38,6 @@ public partial class MatchSound(Func<double, SoundSeen?> sees, Func<double> faci
     public override void _Process(double delta)
     {
         seconds += delta;
-        player.Focused = DisplayServer.WindowIsFocused();
         if (failed)
         {
             return;
@@ -47,7 +46,9 @@ public partial class MatchSound(Func<double, SoundSeen?> sees, Func<double> faci
         try
         {
             player.FacingDegrees = facing();
-            player.Play(sees(seconds) is { } seen ? ear.Hear(seen) : SoundFrame.Silence);
+            var seen = sees(seconds);
+            player.Focused = DisplayServer.WindowIsFocused() || seen?.IsHeard == true;
+            player.Play(seen is null ? SoundFrame.Silence : ear.Hear(seen));
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or NullReferenceException)
         {

@@ -220,7 +220,7 @@ public class FightLeavingTests
 
     private static void Harms(Cell cell, int whom, int tenths, uint turn)
     {
-        new FightTurn(Ours.Figures, 1).Take(turn, cell.FighterOf(whom)!, 99, tenths, []);
+        new FightTurn(Ours.Figures, 1).Take(turn, cell.FighterOf(whom)!, 99, tenths, FightAbility.ControlledBurst, []);
         Turn(cell, turn);
     }
 

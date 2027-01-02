@@ -155,6 +155,9 @@ public sealed record GuiState
     /// <summary>Whether another window has the keys: then nothing on this screen is to be pressed now.</summary>
     public bool KeysElsewhere { get; init; }
 
+    /// <summary>Whether this window is the one that is heard, although the other has the keys (<see cref="HeardWindow"/>).</summary>
+    public bool IsHeard { get; init; }
+
     /// <summary>The suit and the body, or null when they are not known.</summary>
     public SuitNow? Suit { get; init; }
 
@@ -411,6 +414,9 @@ public sealed record AimedAt(int Percent, (GuiSide Side, int Metres)? From)
 {
     /// <summary>Whether it has been said for as long as it is said in a fight (<see cref="AimWarnings"/>), although they still aim. No other world reads it.</summary>
     public bool Rests { get; init; }
+
+    /// <summary>Who takes aim for a heavy shot at the player, by the place, 0 when it is not known, and the seconds until it goes; null when nobody does. It never rests.</summary>
+    public (byte Place, double SecondsLeft)? TakesAim { get; init; }
 }
 
 /// <summary>The suit and the body behind it.</summary>
@@ -423,6 +429,9 @@ public sealed record SuitNow(int Suit, BodyState Body)
 
     /// <summary>How far the piece that has gone still reaches, between the two; null for all of it.</summary>
     public double? Reaches { get; init; }
+
+    /// <summary>Whether a heavy hit holds the player to the walk for now.</summary>
+    public bool OnlyWalks { get; init; }
 }
 
 /// <summary>What the lamp does.</summary>
