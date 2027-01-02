@@ -208,7 +208,7 @@ internal sealed class PeopleTestForms : IDisposable
         var seen = Parts(figure).Where(p => p.Visible && p.Mesh is not null).ToList();
         var near = seen.Where(p => p.VisibilityRangeBegin <= 0).Select(p => new Part(p, p.Mesh, p.MaterialOverride, suit.Contains(p), true, ClothOf(p))).ToList();
         var second = (float)PersonLevels.Of(1).From;
-        var coarse = seen.Where(p => suit.Contains(p) && p.VisibilityRangeBegin.Equals(second)).Select(p => new Part(p, p.Mesh, p.MaterialOverride, true, false, Cloth.None)).ToList();
+        var coarse = seen.Where(p => suit.Contains(p) && Mathf.IsEqualApprox(p.VisibilityRangeBegin, second)).Select(p => new Part(p, p.Mesh, p.MaterialOverride, true, false, Cloth.None)).ToList();
         foreach (var part in near.Concat(coarse))
         {
             if (part.Mesh.GetSurfaceCount() != 1)
